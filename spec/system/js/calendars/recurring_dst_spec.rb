@@ -29,10 +29,10 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
   # before the clock change, so the change day is its second occurrence.
   def weeks
     {
-      forward: { title: { admin: "March 2027", staff: "Mar 14 – 20, 2027" }, middle: "2027-03-16T12:00:00.000Z",
+      forward: { title: { admin: "March 2027", staff: "Mar 14 – 20, 2027" }, middle: "2027-03-16",
                  now: [2027, 3, 16, 12], first: [2027, 3, 7, 2, 30], rule_start: "20270307T073000Z",
                  change_day: "2027-03-14", marker_day: [2027, 3, 17] },
-      back: { title: { admin: "November 2027", staff: "Nov 7 – 13, 2027" }, middle: "2027-11-09T17:00:00.000Z",
+      back: { title: { admin: "November 2027", staff: "Nov 7 – 13, 2027" }, middle: "2027-11-09",
               now: [2027, 11, 9, 12], first: [2027, 10, 31, 1, 30], rule_start: "20271031T053000Z",
               change_day: "2027-11-07", marker_day: [2027, 11, 10] }
     }
@@ -40,9 +40,9 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
 
   def pages
     {
-      admin: { title: "Sunday lab", storage_key: "fullCalendarDefaultDateAdmin",
+      admin: { title: "Sunday lab",
                occurrence: ".fc-daygrid-day[data-date='%s'] .fc-daygrid-event" },
-      staff: { title: "Sunday class", storage_key: "fullCalendarDefaultDateStaffUnavailabilities",
+      staff: { title: "Sunday class",
                occurrence: ".fc-timegrid-col[data-date='%s'] .fc-timegrid-event" }
     }
   end
@@ -78,12 +78,12 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
   end
 
   def open_calendar(page_kind, week)
-    storage = { pages.fetch(page_kind)[:storage_key] => weeks.fetch(week)[:middle] }
+    date = weeks.fetch(week)[:middle]
     if page_kind == :admin
-      log_in_as(admin, to: admin_calendar_index_path, local_storage: storage)
+      log_in_as(admin, to: admin_calendar_index_path(date:))
       wait_for_admin_calendar_scripts
     else
-      log_in_as(staff, to: staff_unavailabilities_path, local_storage: storage)
+      log_in_as(staff, to: staff_unavailabilities_path(date:))
     end
     show_week(page_kind, week)
   end

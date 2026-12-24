@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The event-type checkboxes in the admin calendar sidebar (Training, Meeting,
 # ...) show and hide events of that type. The week shown is Sun 2027-03-14 ..
-# Sat 2027-03-20, chosen through the page's own "recall dates" localStorage key.
+# Sat 2027-03-20, chosen by the date in the page's address.
 
 RSpec.describe "Admin calendar event types", type: :system do
   include ActiveSupport::Testing::TimeHelpers
@@ -25,7 +25,7 @@ RSpec.describe "Admin calendar event types", type: :system do
   around { |ex| travel_to(Time.zone.local(2027, 3, 16, 12)) { ex.run } }
 
   def show_admin_calendar(query = "")
-    log_in_as(admin, to: "#{admin_calendar_index_path}#{query}", local_storage: { fullCalendarDefaultDateAdmin: "2027-03-16T12:00:00.000Z" })
+    log_in_as(admin, to: "#{admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY)}#{query}")
   end
 
   def event_count(title)
@@ -68,7 +68,7 @@ RSpec.describe "Admin calendar event types", type: :system do
   end
 
   it "starts with a type hidden when the URL lists it", js: true, skip_bullet: true do
-    show_admin_calendar("?hidden_events=training")
+    show_admin_calendar("&hidden_events=training")
 
     expect_rendered_once("Team sync")
     expect(page).to have_no_css(".fc-timegrid-event", text: "training", visible: :all)

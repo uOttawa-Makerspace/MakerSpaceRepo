@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import interactionPlugin from "@fullcalendar/interaction";
 
+import { datedByAddress } from "../src/calendar_address.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import { pageCalendar } from "../src/page_calendar.js";
 import { editableUnavailability } from "../src/unavailability_event.js";
@@ -50,7 +51,7 @@ export default class extends TypedController {
   connect() {
     this.calendar = pageCalendar(
       this.calendarTarget,
-      this.calendarOptions(),
+      datedByAddress(this.calendarOptions()),
       interactionPlugin,
     );
     this.containerTarget.style.display = "block";
@@ -140,8 +141,6 @@ export default class extends TypedController {
           end: info.endStr,
         }),
       eventDidMount: (info) => this.fadeIn(info),
-      initialDate: localStorage.fullCalendarDefaultDateStaffUnavailabilities,
-      datesSet: (info) => this.rememberDate(info),
     };
   }
 
@@ -149,12 +148,5 @@ export default class extends TypedController {
     requestAnimationFrame(() => {
       info.el.classList.add("fade-in");
     });
-  }
-
-  // recall dates on refresh
-  rememberDate(info) {
-    const date = new Date(info.view.currentStart);
-    localStorage.fullCalendarDefaultDateStaffUnavailabilities =
-      date.toISOString();
   }
 }

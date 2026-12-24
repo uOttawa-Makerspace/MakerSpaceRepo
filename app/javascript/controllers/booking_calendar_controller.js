@@ -2,15 +2,9 @@ import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
 
 import { AccessorController } from "../src/accessor_controller.js";
+import { namedDay, today } from "../src/calendar_address.js";
 import { calendarTexts, pageCalendar } from "../src/page_calendar.js";
 import { serverError } from "../src/request_error";
-
-// The day the address names (start=2026-03-02), or today when it names none
-// or no real day.
-function firstDay(params) {
-  const day = new Date(params.get("start") ?? NaN);
-  return isNaN(day.getTime()) ? new Date() : day;
-}
 
 // A week of a room's bookings (the room and the first day come from the
 // address). Selecting a range or pressing Book opens the booking modal for a
@@ -51,7 +45,7 @@ export default class extends AccessorController {
   calendarOptions(params) {
     const modal = () => this.bookingModalOutlet;
     return {
-      initialDate: firstDay(params),
+      initialDate: namedDay(params, "start") ?? today(),
       height: "auto",
       headerToolbar: {
         left: "prev,today,next",

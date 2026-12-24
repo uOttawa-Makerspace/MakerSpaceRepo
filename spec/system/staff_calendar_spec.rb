@@ -5,9 +5,7 @@ require "rails_helper"
 # DOM-level characterization of the staff work calendar (/staff/my_calendar,
 # FullCalendar timeGridWeek). The server clock is frozen with travel_to (login
 # happens inside it so the session is valid). The browser keeps its real clock,
-# so the visible week is chosen through the page's own "recall dates on refresh"
-# localStorage key (fullCalendarDefaultDateStaffCalendar), set before the page
-# under test loads. The week shown is Sun 2027-03-14 .. Sat 2027-03-20, the week
+# so the visible week is chosen by the date in the page's address. The week shown is Sun 2027-03-14 .. Sat 2027-03-20, the week
 # in which Toronto springs forward.
 
 RSpec.describe "Staff calendar", type: :system do
@@ -31,7 +29,7 @@ RSpec.describe "Staff calendar", type: :system do
   around { |ex| travel_to(Time.zone.local(2027, 3, 16, 12)) { ex.run } }
 
   def show_week_of_march_14
-    log_in_as(staff, to: staff_my_calendar_index_path, local_storage: { fullCalendarDefaultDateStaffCalendar: "2027-03-16T12:00:00.000Z" })
+    log_in_as(staff, to: staff_my_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY))
   end
 
   # N+1 pinned (the JSON feed reads event_assignments per event)

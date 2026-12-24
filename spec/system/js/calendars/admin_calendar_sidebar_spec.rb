@@ -22,7 +22,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
   around { |ex| travel_to(Time.zone.local(2027, 3, 16, 12)) { ex.run } }
 
   def open_admin_calendar(query = "")
-    log_in_as(admin, to: "#{admin_calendar_index_path}#{query}", local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(admin, to: "#{admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY)}#{query}")
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
     wait_for_admin_calendar_scripts
   end
@@ -80,7 +80,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
     end
 
     it "starts with a staff member hidden when the address lists them", js: true, skip_bullet: true do
-      open_admin_calendar("?hidden_staff=#{worker.id}")
+      open_admin_calendar("&hidden_staff=#{worker.id}")
 
       expect(page).to have_unchecked_field("checkbox-#{worker.id}", visible: :all)
       expect(page).to have_unchecked_field(class: "all_checkbox", visible: :all)
@@ -116,7 +116,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       talk = create(:event, space: space, title: "Talk", event_type: "meeting", draft: false,
                             start_time: eastern.local(2027, 3, 18, 9), end_time: eastern.local(2027, 3, 18, 10, 20))
       create(:event_assignment, event: talk, user: admin)
-      log_in_as(admin, to: admin_calendar_index_path(locale: :fr), local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+      log_in_as(admin, to: admin_calendar_index_path(locale: :fr, date: CalendarJsHelpers::WEEK_DAY))
       wait_for_admin_calendar_scripts
 
       expect(find("#checkbox-#{admin.id}").ancestor("div.d-flex")).to have_css(".user-hours", exact_text: "1,3 h")
@@ -136,7 +136,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
     end
 
     it "unticks that staff member's events checkbox and hides their events when the address lists them", js: true, skip_bullet: true do
-      open_admin_calendar("?hidden_staff_events=#{worker.id}")
+      open_admin_calendar("&hidden_staff_events=#{worker.id}")
 
       expect(page).to have_unchecked_field("checkbox-events-#{worker.id}", visible: :all)
       expect(page).to have_no_css(".fc-timegrid-event", text: "Front desk", visible: :all)
@@ -186,7 +186,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
         .and_return(ics_feed(uid: "cls-1", summary: "Circuits class",
                              starts: Time.utc(2027, 3, 17, 15), ends: Time.utc(2027, 3, 17, 16)))
       group_id = Digest::MD5.hexdigest(url)
-      open_admin_calendar("?hidden_calendars=#{group_id}")
+      open_admin_calendar("&hidden_calendars=#{group_id}")
 
       expect(page).to have_unchecked_field("checkbox-#{group_id}", visible: :all)
       expect(page).to have_no_css(".fc-timegrid-event", text: "Circuits class", visible: :all)
@@ -229,7 +229,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
     end
 
     it "names its toggles, draft buttons and hours in French on a French page", js: true, skip_bullet: true do
-      log_in_as(admin, to: admin_calendar_index_path(locale: :fr), local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+      log_in_as(admin, to: admin_calendar_index_path(locale: :fr, date: CalendarJsHelpers::WEEK_DAY))
       wait_for_admin_calendar_scripts
 
       expect(page).to have_css(".fc-toggleWeekends-button", exact_text: "Masquer les fins de semaine")
@@ -245,7 +245,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
     end
 
     it "shows the page around the calendar in French on a French page", js: true, skip_bullet: true do
-      log_in_as(admin, to: admin_calendar_index_path(locale: :fr), local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+      log_in_as(admin, to: admin_calendar_index_path(locale: :fr, date: CalendarJsHelpers::WEEK_DAY))
       wait_for_admin_calendar_scripts
 
       expect(page).to have_css("h1", exact_text: "Calendrier de l'administration")
@@ -269,7 +269,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       find(".fc-next-button").click
 
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
-      visit admin_calendar_index_path
+      page.refresh
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
     end
 
