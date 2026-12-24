@@ -305,6 +305,22 @@ RSpec.describe IcsFetcher do
         .to raise_error(described_class::Refused, "feed too slow")
     end
 
+    it "keeps the error of a reader that is stopped in the middle of a feed" do
+      serve(answer("ffffff\r\nBEGIN:VCALENDAR", headers: ["Transfer-Encoding: chunked"]))
+      others = Thread.list
+      caller = Thread.new { described_class.get("http://cal.test/a.ics", timeout: 60) }
+      Timeout.timeout(10) { Thread.pass until reading_a_chunk(others) }
+      reader = reading_a_chunk(others)
+
+      caller.kill.join # stops the reader, as the time limit does
+      @answering.each(&:kill) # the reader waits for the end of its chunk until the server closes the connection
+      expect(reader.join(10)).to be(reader) # join raises an error that left the thread
+    end
+
+    def reading_a_chunk(others)
+      (Thread.list - others).find { |thread| thread.backtrace.to_a.join.include?("read_chunked") }
+    end
+
     it "hangs up on a feed over the time limit" do
       stub_const("IcsFetcher::MAX_SECONDS", 0.5)
       serve(answer("BEGIN:VCALENDAR", headers: ["Content-Length: 5000000"]))

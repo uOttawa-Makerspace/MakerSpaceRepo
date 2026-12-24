@@ -42,13 +42,18 @@ module IcsFetcher
   # fetched, or a feed that is too large or too slow; network errors are the caller's to rescue.
   def self.get(url, timeout: 10)
     # A thread of its own: at the limit the caller goes on, and only the reader waits for the connection to close.
+    # It hands its error over as a value, so one that comes after the limit stays in the thread.
     reader = Thread.new do
-      Thread.current.report_on_exception = false # join raises it in the caller
       follow(parse(url), timeout)
+    rescue StandardError => e
+      e
     end
     raise Refused, "feed too slow" unless reader.join(MAX_SECONDS)
 
-    reader.value
+    result = reader.value
+    raise result if result.is_a?(StandardError)
+
+    result
   ensure
     reader&.kill
   end
