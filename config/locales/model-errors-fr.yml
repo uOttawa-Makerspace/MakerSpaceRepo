@@ -215,10 +215,6 @@ fr:
               inclusion: "doit être l'un des types proposés par le calendrier"
             recurrence_rule:
               weekly_needs_days: "doit inclure des jours de la semaine lorsque la fréquence est hebdomadaire"
-        staff_external_unavailability:
-          attributes:
-            ics_url:
-              not_http_link: "doit être un lien http ou https"
         staff_needed_calendar:
           attributes:
             space_id:
@@ -361,6 +357,7 @@ fr:
           not_a_pdf: "Le fichier « %{slot} » doit être un fichier PDF. Supprimez-le, puis téléversez plutôt un fichier PDF."
       upload_type_unreadable: "illisible"
       messages:
+        not_http_link: "doit être un lien http ou https"
         upload_too_large: "%{filename} est trop volumineux (maximum : %{max_size})"
         upload_type_not_allowed: "%{filename} a un type de fichier non autorisé (%{detected_type})"
   # Password strength messages (see model-errors-en.yml). They read after the attribute name

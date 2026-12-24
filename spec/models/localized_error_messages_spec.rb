@@ -344,6 +344,15 @@ RSpec.describe "Localized model error messages" do
       expect_messages(record, :ics_url, "must be an http or https link", "doit être un lien http ou https")
     end
 
+    it "localizes the space's calendar link message, naming the field in French" do
+      record = StaffNeededCalendar.new(calendar_url: "ftp://example.test/cal.ics")
+      expect_messages(record, :calendar_url, "must be an http or https link", "doit être un lien http ou https")
+      I18n.with_locale(:fr) do
+        messages = record.tap(&:validate).errors.full_messages_for(:calendar_url)
+        expect(messages).to eq(["Lien ICS doit être un lien http ou https"])
+      end
+    end
+
     it "localizes the single open hours calendar message" do
       space = create(:space)
       StaffNeededCalendar.create!(space: space, calendar_url: "https://x.test/a.ics", role: "open_hours")

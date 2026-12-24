@@ -169,7 +169,7 @@
 2	Admin::SpacesController#update_keycode
 2	Admin::SpacesController#update_max_capacity
 2	Admin::SpacesController#update_name
-5	Admin::SpacesController#update_staff_needed_calendars
+2	Admin::SpacesController#update_staff_needed_calendars
 3	Admin::SpacesController#update_sub_space
 8	Admin::SpacesController#update_sub_space_limit
 5	Admin::TeamsController#add_member
