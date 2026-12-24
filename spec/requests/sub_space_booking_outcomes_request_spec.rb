@@ -266,6 +266,37 @@ RSpec.describe "Sub space booking outcomes",
     end
   end
 
+  describe "a deleted booker's name in the admin lists" do
+    it "has no link colour, as it is not a link" do
+      gone = create(:user, :regular_user, name: "Gone Booker", booking_approval: true)
+      [@pending_status, @approved_status, @declined_status].each_with_index do |status, index|
+        booking(status, owner: gone, day: index + 1)
+        booking(status, owner: gone, day: index + 1,
+                        start_time: DateTime.parse("2020-04-0#{index + 1} 10:00"),
+                        end_time: DateTime.parse("2020-04-0#{index + 1} 11:00"))
+      end
+      User.where(id: gone.id).update_all(deleted: true)
+      log_in!(admin)
+
+      get sub_space_booking_index_path
+
+      names = Nokogiri::HTML(response.body).css("#booking-admin-tab td span")
+                      .select { |span| span.text == "Gone Booker (deleted account)" }
+      expect(names.size).to eq(6)
+      expect(names.flat_map(&:classes)).not_to include("text-primary")
+    end
+
+    it "keeps the link colour on a live booker's name" do
+      booking(@approved_status)
+      log_in!(admin)
+
+      get sub_space_booking_index_path
+
+      link = Nokogiri::HTML(response.body).at_css("#booking-admin-tab a[href='#{user_path(booker.username)}']")
+      expect(link.classes).to include("text-decoration-none", "text-primary")
+    end
+  end
+
   describe "delete_remaining_recurring", mutant_expression: "SubSpaceBookingController#delete_remaining_recurring" do
     before { log_in!(booker) }
 
