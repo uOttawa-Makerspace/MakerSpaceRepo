@@ -16,7 +16,10 @@
 # RECURRENCE-ID (the instance is treated as one instance). An event with either is read without it.
 #
 # The feed's body, and the entries made from it, are cached for ten minutes, encrypted (a private link's calendar is
-# private): the body under a digest of the link, the entries under a digest of the body and of the code that made them.
+# private): the body under a digest of the link, the entries under digests of the link and of the body, and of the
+# code that made them.
+# The body's digest leaves out its plain DTSTAMP lines: some servers write the time of the download into every one,
+# and no entry takes anything from it, so the entries of a feed that did not change are found again.
 # A rule that does not pass the checks stored rules pass (value ranges, never repeating) is reported and the event is
 # shown once at its own start; an event that cannot be read at all is reported and left out; an event with no usable
 # start is reported and left out; so one bad event never empties the feed. A feed keeps its first MAX_EVENTS events.
@@ -29,6 +32,8 @@ class ImportedCalendar
   CIPHER = "aes-256-gcm"
   MAX_EVENTS = 5000
   MAX_UIDS_REPORTED = 5
+  # A plain DTSTAMP line: a date and time, after plain name=value parameters, on one line the next does not continue.
+  DOWNLOAD_STAMP = /^DTSTAMP(?:;[-A-Za-z0-9]+=[^\n:;]*)*:\d{8}T\d{6}Z?\r?\n(?![ \t])/
   # Changes whenever the code that makes entries changes, so a cached entry is never read by other code.
   VERSION = Digest::SHA256.hexdigest(%w[models/imported_calendar models/recurring_series validators/recurrence_rule_validator]
                                        .map { |name| Rails.root.join("app/#{name}.rb").read }.join)
@@ -163,9 +168,10 @@ class ImportedCalendar
 
   private
 
-  # Whether the feed is unreadable, and its entries: made once per body (and per version of this code), then kept.
+  # Whether the feed is unreadable, and its entries: made once per link, body and version of this code, then kept.
   def entries_of(body, fresh)
-    key = ["ics-entries", VERSION, Digest::SHA256.hexdigest(body)]
+    key = ["ics-entries", VERSION, Digest::SHA256.hexdigest(@url),
+           Digest::SHA256.hexdigest(body.b.gsub(DOWNLOAD_STAMP, ""))]
     self.class.cached(key, fresh: fresh) { read_calendars(body) }
   end
 

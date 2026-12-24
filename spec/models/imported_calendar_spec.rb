@@ -660,6 +660,61 @@ RSpec.describe ImportedCalendar do
       expect(load_calendar(fresh: true).entries.first.summary).to eq("Changed class")
     end
 
+    it "keeps the entries of a feed of which only the time of the download changed" do
+      stamped = ->(time, note) { body.sub("DTSTAMP:20270101T000000Z", "DTSTAMP:#{time}\r\nDESCRIPTION:Room\r\n #{note}") }
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10)
+        .and_return(stamped.call("20270101T000000Z", "DTSTAMP:1"), stamped.call("20270101T001000Z", "DTSTAMP:1"),
+                    stamped.call("20270101T002000Z", "DTSTAMP:2"))
+
+      2.times do
+        expect(load_calendar.entries.map(&:uid)).to eq(["a"])
+        store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      end
+      expect(Icalendar::Calendar).to have_received(:parse).once
+      # a folded line of a description that looks like one is not one
+      expect(load_calendar.entries.map(&:description)).to eq(["RoomDTSTAMP:2"])
+      expect(Icalendar::Calendar).to have_received(:parse).twice
+    end
+
+    it "keeps the entries per link and body" do
+      other = "https://calendar.example/two.ics"
+      allow(IcsFetcher).to receive(:get).with(other, timeout: 10).and_return(body)
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+
+      load_calendar
+      described_class.load(other, name: "x", color: "#000")
+
+      expect(Icalendar::Calendar).to have_received(:parse).twice
+    end
+
+    it "keeps each link's own entries when the bodies differ by a line that is not a plain download time" do
+      links = { url => "One", "https://calendar.example/two.ics" => "Two" }
+      links.each do |link, summary|
+        event = vevent("a", "DTSTART:20270215T150000Z", "DTSTAMP;;SUMMARY:#{summary}")
+        allow(IcsFetcher).to receive(:get).with(link, timeout: 10).and_return(ics(event))
+      end
+
+      summaries = links.keys.map { |link| described_class.load(link, name: "x", color: "#000").entries.map(&:summary) }
+
+      expect(summaries).to eq([["One"], ["Two"]])
+    end
+
+    it "does not leave out a stamp that is folded or cannot be read" do
+      stamps = ["DTSTAMP:20270101T000000Z\r\n 1", "DTSTAMP:20270101T000000Z\r\n 2", "DTSTAMP:soon", "DTSTAMP:later",
+                "DTSTAMP;;COLOR:20270101T000000Z", "DTSTAMP;;COLOR:20270102T000000Z"]
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10)
+        .and_return(*stamps.map { |stamp| body.sub("DTSTAMP:20270101T000000Z", stamp) })
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+
+      stamps.size.times do
+        load_calendar
+        store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      end
+
+      expect(Icalendar::Calendar).to have_received(:parse).exactly(stamps.size).times
+    end
+
     it "uses a different key for each kind of cached value",
        mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       expect(described_class.cipher("ics-body").encrypt_and_sign("x")).not_to eq(described_class.cipher("ics-entries").encrypt_and_sign("x"))
