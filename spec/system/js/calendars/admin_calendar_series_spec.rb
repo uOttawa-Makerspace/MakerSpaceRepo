@@ -207,13 +207,39 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
-  # None is stored. The page of the time of writing says so in the browser's console.
-  it "draws a series whose repeat cannot be read once, at its own start",
-    js: true, skip_bullet: true, js_errors: :allow do
+  it "draws a series whose repeat cannot be read once, at its own start", js: true, skip_bullet: true do
     series("Unread", at(4, 14, 10), at(4, 14, 11), "FREQ=DAILY").update_column(:recurrence_rule, "RRULE:FREQ=NOPE")
     open_admin_calendar(drawn: "Unread")
 
     expect(drawn_events).to eq([["2027-04-14", "10:00 - 11:00", "Unread"]])
+  end
+
+  describe "the dialog opened on a series whose repeat cannot be read" do
+    let!(:unread) do
+      event = series("Unread", at(4, 14, 10), at(4, 14, 11), "FREQ=DAILY")
+      event.tap { |stored| stored.update_column(:recurrence_rule, "RRULE:FREQ=NOPE") }
+    end
+
+    before do
+      open_admin_calendar(drawn: "Unread")
+      open_occurrence("2027-04-14", "Unread")
+      click_button "Delete"
+    end
+
+    it "deletes it whole with 'All events'", js: true, skip_bullet: true do
+      click_button "All events"
+
+      expect(page).to have_no_css(".fc-event", text: "Unread")
+      expect(Event).not_to exist(unread.id)
+    end
+
+    it "answers 'This event' with an alert and keeps it", js: true, skip_bullet: true do
+      expect(page).to have_no_button("This and following events")
+      click_button "This event"
+
+      expect(page).to have_text("Recurrence rule #{RecurrenceRuleValidator::UNPARSEABLE}")
+      expect(Event.find(unread.id).recurrence_rule).to eq("RRULE:FREQ=NOPE")
+    end
   end
 
   # The same Sunday series before and after each clock change keeps its clock time.

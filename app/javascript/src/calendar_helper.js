@@ -290,7 +290,7 @@ function openEventForEditing(eventImpl) {
 
   positionSaveButton(Boolean(series), true);
   showPublication(recordPath, props.draft, mode.publishable);
-  showDeletion(recordPath, Boolean(series), deletionStart(eventImpl));
+  showDeletion(recordPath, props, deletionStart(eventImpl));
 
   new Modal(byId("eventModal")).show();
 }
@@ -372,12 +372,13 @@ function deletionStart(eventImpl) {
   );
 }
 
-// The delete choices: "this and following" and "all" only for a series.
-function showDeletion(recordPath, repeats, startDate) {
+// The delete choices: "this and following" only for a series, "all" for one and for
+// a series whose repeat cannot be read.
+function showDeletion(recordPath, { series, unreadableSeries }, startDate) {
   byId("publish_and_delete_forms").style.display = "flex";
-  ["delete_following_form", "delete_all_form"].forEach((id) => {
-    byId(id).style.display = repeats ? "block" : "none";
-  });
+  byId("delete_following_form").style.display = series ? "block" : "none";
+  byId("delete_all_form").style.display =
+    series || unreadableSeries ? "block" : "none";
   document
     .querySelectorAll(".delete_start_date, .occurrence_start")
     .forEach((input) => {

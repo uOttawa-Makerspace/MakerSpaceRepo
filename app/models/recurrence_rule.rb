@@ -138,10 +138,10 @@ class RecurrenceRule
 
   private
 
-  # The series as the calendars expand it.
-  def series
-    starts_at = @series_start.in_time_zone(ZONE)
-    RecurringSeries.new(rule: @text, starts_at: starts_at, ends_at: starts_at)
+  # The series as the calendars expand it, or the one `text` would make from the same start.
+  def series(text = @text)
+    starts_at = (@series_start || @dtstart).in_time_zone(ZONE) # a rule with its own start needs no series start
+    RecurringSeries.new(rule: text, starts_at: starts_at, ends_at: starts_at)
   end
 
   # False for a rule that cannot be expanded: its end says nothing, and the cut replaces it.
@@ -219,8 +219,10 @@ class RecurrenceRule
     time.in_time_zone(ZONE).strftime(WALL_STAMP)
   end
 
-  # The rule written again through the rrule gem, with its start first.
+  # The rule written again through the rrule gem, with its start first. A rule that cannot be expanded is not cut:
+  # this raises RecurringSeries::UNREADABLE_RULE.
   def rewritten(rrule, *extra_lines)
+    series(rrule).check_readable
     rule = RRule::Rule.new(rrule, dtstart: @dtstart || @series_start)
     ([start_line(rule.dtstart), "RRULE:#{rule}"] + extra_lines + @other_lines).join("\n")
   end

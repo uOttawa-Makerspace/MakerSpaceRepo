@@ -334,6 +334,52 @@ RSpec.describe RecurringSeries do
   describe "#check_readable" do
     def check(rule) = series(rule, at(2027, 3, 1), at(2027, 3, 2)).check_readable
 
+    # The library fails on each of these with something else than its InvalidRRule, some only once it walks.
+    %w[COUNT COUNT= UNTIL BYDAY BYDAY= BYDAY=x BYDAY=mo BYDAY=,MO BYDAY=MO,1 BYMONTH= BYMONTHDAY BYYEARDAY=
+       BYWEEKNO BYSETPOS= BYHOUR BYHOUR=24 BYHOUR=-1 BYHOUR=9,99 BYMINUTE=60 BYSECOND=60].each do |part|
+      it "names a rule with #{part} unreadable" do
+        expect { check("RRULE:FREQ=WEEKLY;#{part}") }
+          .to raise_error(described_class::UnsupportedRule, "the repeat rule has a part that cannot be read: #{part}")
+      end
+    end
+
+    it "reads every part, not only the first it knows" do
+      expect { check("RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=") }.to raise_error(described_class::UnsupportedRule, /COUNT=/)
+    end
+
+    it "reads the values at the ends of each clock range, a trailing comma and a part the library ignores" do
+      ["BYHOUR=0,23;BYMINUTE=0,59;BYSECOND=0,59", "BYDAY=MO,TU,", "BYDAY=MO, TU", "WKST=SU",
+       "X-NOTE"].each do |parts|
+        expect(check("RRULE:FREQ=WEEKLY;#{parts}")).to be_nil, parts
+      end
+    end
+
+    # Walked, not only checked: the library fails on each of these with something else than its InvalidRRule. A month
+    # holds no more than the sixth of a weekday, a year the fifty-third; the walk runs from November into January,
+    # since a small ordinal too many fails only in December.
+    def walk(rule)
+      window = CalendarWindow.new(at(2027, 11, 1), at(2028, 2, 1))
+      series("RRULE:#{rule}", at(2027, 3, 1, 10), at(2027, 3, 1, 11)).occurrences_in(window)
+    end
+
+    ["FREQ=WEEKLY;BYDAY=MO;WKST=XX", "FREQ=WEEKLY;BYDAY=MO;WKST", "FREQ=WEEKLY;BYDAY=MO;WKST=",
+     "FREQ=MONTHLY;BYDAY=1XX", "FREQ=YEARLY;BYDAY=1MOX,1XX", "FREQ=MONTHLY;BYDAY=7MO", "FREQ=MONTHLY;BYDAY=-99MO",
+     "FREQ=YEARLY;BYMONTH=12;BYDAY=8MO", "BYMONTH=12;FREQ=YEARLY;BYDAY=8MO", "FREQ=YEARLY;BYDAY=55MO",
+     "FREQ=YEARLY;BYMONTH=13;BYDAY=1MO", "FREQ=YEARLY;BYMONTH=1,0;BYDAY=1MO"].each do |rule|
+      it "names #{rule} unreadable when it is walked" do
+        expect { walk(rule) }.to raise_error(described_class::UnsupportedRule, /a part that cannot be read/)
+      end
+    end
+
+    it "walks the weekdays, ordinals and months at the ends of what it reads" do
+      ["FREQ=MONTHLY;BYDAY=2MO", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=MONTHLY;BYDAY=+6MO,-6SU", "FREQ=YEARLY;BYDAY=53MO",
+       "FREQ=YEARLY;BYDAY=-53MO", "FREQ=YEARLY;BYMONTH=1,12;BYDAY=1SA",
+       "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;WKST=MO",
+       "FREQ=YEARLY;BYMONTHDAY=1;BYDAY=53MO"].each do |rule|
+        expect { walk(rule) }.not_to raise_error, rule
+      end
+    end
+
     it "raises what an expansion raises, for the end and for a rule the library cannot read" do
       expect { check("RRULE:FREQ=DAILY;UNTIL=garbage") }.to raise_error(described_class::UnsupportedRule)
       expect { check("RRULE:FREQ=DAILY;COUNT=abc") }.to raise_error(RRule::InvalidRRule)

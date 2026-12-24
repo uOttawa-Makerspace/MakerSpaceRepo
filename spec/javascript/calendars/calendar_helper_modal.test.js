@@ -312,6 +312,15 @@ describe("eventClick", () => {
     );
   });
 
+  it("offers to delete a series whose repeat cannot be read whole, and not from one day on", () => {
+    eventClick(fcEvent({ props: { unreadableSeries: true } }));
+
+    expect($("delete_all_form").style.display).toBe("block");
+    expect($("delete_following_form").style.display).toBe("none");
+    expect($("delete_single_form").style.display).not.toBe("none");
+    expect($("update_dropdown").style.display).toBe("none");
+  });
+
   it("restores a daily and a monthly rule", () => {
     eventClick(repeating("DAILY"));
     expect($("recurrence_frequency").value).toBe("DAILY");

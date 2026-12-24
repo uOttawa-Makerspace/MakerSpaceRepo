@@ -206,6 +206,18 @@ RSpec.describe RecurrenceRule do
   end
 
   describe "#without_occurrence" do
+    it "does not cut a rule that cannot be expanded" do
+      ["FREQ=DAILY;UNTIL=20271399", "FREQ=DAILY;UNTIL=garbage", "FREQ=DAILY;COUNT=", "FREQ=DAILY;BYDAY"].each do |body|
+        expect { rule("RRULE:#{body}").without_occurrence(Time.utc(2027, 3, 15, 15)) }
+          .to raise_error(RecurringSeries::UnsupportedRule), body
+      end
+    end
+
+    it "needs no series start for a rule that has its own" do
+      expect(described_class.new("DTSTART:20270301T150000Z\nRRULE:FREQ=DAILY", nil).without_occurrence(Time.utc(2027, 3, 2, 15)))
+        .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY\nEXDATE:20270302T150000Z")
+    end
+
     it "writes the excluded instant of a zoned time as its UTC stamp" do
       paris = Time.utc(2027, 3, 15, 14).in_time_zone("Europe/Paris")
       expect(rule.without_occurrence(paris)).to include("\nEXDATE:20270315T140000Z\n")

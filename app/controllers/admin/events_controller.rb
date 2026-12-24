@@ -51,8 +51,9 @@ class Admin::EventsController < AdminAreaController
     else dialog_done(alert: "Invalid delete scope: #{params[:scope]}")
     end
   rescue ActiveRecord::RecordInvalid => e
-    # A series stored with a sub-daily rule no longer validates.
     dialog_done(alert: validation_message(e.record, "failed_saves.event_update"))
+  rescue *RecurringSeries::UNREADABLE_RULE
+    refuse_unreadable_series(@event, "failed_saves.event_update")
   end
 
   def json

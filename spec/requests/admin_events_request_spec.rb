@@ -377,40 +377,80 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
     expect(Event.order(:id).last).to have_attributes(created_by_id: admin.id, updated_by_id: nil)
   end
 
-  it "delete_with_scope: non-recurring event simply destroyed" do
-    event = create(:event, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(event)
-    expect(flash[:notice]).to eq("Event deleted.")
-    expect(Event.find_by(id: event.id)).to be_nil
-  end
-
   it "copy: blank source range / target date flashes the fill-out-all-fields alert" do
     log_in!(admin)
     post copy_admin_events_path, params: { space_id: space.id }
     expect(flash[:alert]).to eq("Please fill out all fields before copying.")
   end
 
-  it "delete_with_scope single: a recurring event without a start_date is NOT deleted and flashes an alert" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "single" }
-    expect(flash[:alert]).to eq("Start date is required.")
-    expect(Event.exists?(recurring.id)).to be(true)
-  end
+  describe "delete_with_scope", mutant_expression: "Admin::EventsController#delete_with_scope" do
+    it "delete_with_scope: non-recurring event simply destroyed" do
+      event = create(:event, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(event)
+      expect(flash[:notice]).to eq("Event deleted.")
+      expect(Event.find_by(id: event.id)).to be_nil
+    end
 
-  it "delete_with_scope: unknown scope flashes error" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "bogus" }
-    expect(flash[:alert]).to eq("Invalid delete scope: bogus")
-  end
+    it "delete_with_scope single: a recurring event without a start_date is NOT deleted and flashes an alert" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "single" }
+      expect(flash[:alert]).to eq("Start date is required.")
+      expect(Event.exists?(recurring.id)).to be(true)
+    end
 
-  it "delete_with_scope: all scope nukes the series" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
-    expect(flash[:notice]).to eq("Event series deleted.")
-    expect(Event.find_by(id: recurring.id)).to be_nil
+    %w[single following].each do |scope|
+      it "delete_with_scope #{scope}: a series whose repeat cannot be read is kept as it is, with an alert" do
+        recurring = create(:event, :recurring, space: space)
+        recurring.update_column(:recurrence_rule, "RRULE:FREQ=NOPE")
+        log_in!(admin)
+
+        opened = recurring.start_time.utc.iso8601
+        delete delete_with_scope_admin_event_path(recurring), params: { scope: scope, start_date: opened }
+
+        expect(response).to have_http_status(:redirect)
+        expect(flash[:alert]).to eq("Failed to update event: Recurrence rule #{RecurrenceRuleValidator::UNPARSEABLE}")
+        expect(recurring.reload.recurrence_rule).to eq("RRULE:FREQ=NOPE")
+      end
+    end
+
+    it "delete_with_scope all: a series whose repeat cannot be read is deleted whole" do
+      recurring = create(:event, :recurring, space: space)
+      recurring.update_column(:recurrence_rule, "RRULE:FREQ=NOPE")
+      log_in!(admin)
+
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
+
+      expect(flash[:notice]).to eq("Event series deleted.")
+      expect(Event).not_to exist(recurring.id)
+    end
+
+    it "delete_with_scope: unknown scope flashes error" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "bogus" }
+      expect(flash[:alert]).to eq("Invalid delete scope: bogus")
+    end
+
+    it "delete_with_scope: all scope nukes the series" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
+      expect(flash[:notice]).to eq("Event series deleted.")
+      expect(Event.find_by(id: recurring.id)).to be_nil
+    end
+
+    it "delete_with_scope single: a series the model refuses to save is kept, with its message" do
+      recurring = create(:event, :recurring, space: space)
+      recurring.update_column(:recurrence_rule, "RRULE:FREQ=HOURLY")
+      log_in!(admin)
+
+      delete delete_with_scope_admin_event_path(recurring),
+             params: { scope: "single", start_date: recurring.start_time.utc.iso8601 }
+
+      expect(flash[:alert]).to start_with("Failed to update event: Recurrence rule")
+      expect(recurring.reload.recurrence_rule).to eq("RRULE:FREQ=HOURLY")
+    end
   end
 end

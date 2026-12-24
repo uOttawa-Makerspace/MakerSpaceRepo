@@ -27,11 +27,30 @@ class RecurringSeries
               "MONTHLY" => [:months, 1, MONTHS], "YEARLY" => [:months, 12, MONTHS] }.freeze
   NO_SHIFT = [:days, 1, ->(*) { 0 }].freeze
 
+  # What the repeat library needs of a part's value: without it, it fails with something other than its InvalidRRule,
+  # some of it only once the walk is under way. A part not listed here it refuses itself or walks without failing.
+  ANY_VALUE = ->(_value) { true }
+  NUMBERS = ->(range) { ->(value) { value.split(",").all? { |item| range.cover?(item.to_i) } } }
+  # A weekday, with or without its ordinal (2MO, -1FR), the ordinal no larger than `most`.
+  WEEKDAY = /\A\s*[+-]?(?<ordinal>\d*)(?:SU|MO|TU|WE|TH|FR|SA)\s*\z/
+  DAY_LIST = lambda do |most|
+    ->(value) { value.split(",").all? { |item| (day = WEEKDAY.match(item)) && day[:ordinal].to_i <= most } }
+  end
+  PART_VALUES = {
+    **%w[COUNT UNTIL BYMONTHDAY BYYEARDAY BYWEEKNO BYSETPOS].index_with(ANY_VALUE),
+    "BYDAY" => DAY_LIST.call(53), "BYMONTH" => NUMBERS.call(1..12),
+    "WKST" => ->(value) { RRule::WEEKDAYS.include?(value) },
+    "BYHOUR" => NUMBERS.call(0..23), "BYMINUTE" => NUMBERS.call(0..59), "BYSECOND" => NUMBERS.call(0..59)
+  }.freeze
+  # A rule that counts its weekdays within a month: there the library fails on an ordinal no month can hold.
+  WITHIN_A_MONTH = /FREQ=MONTHLY|FREQ=YEARLY.*BYMONTH=|BYMONTH=.*FREQ=YEARLY/
+  MONTH_PART_VALUES = PART_VALUES.merge("BYDAY" => DAY_LIST.call(6)).freeze
+
   class UnsupportedRule < ArgumentError; end
 
   # What a stored rule that cannot be expanded raises: the repeat library's InvalidRRule (COUNT, INTERVAL, an unknown
-  # FREQ) and UnsupportedRule (a rule finer than daily, or an UNTIL or EXDATE that is not a date). Anything else,
-  # an ArgumentError included, is a bug.
+  # FREQ) and UnsupportedRule (a rule finer than daily, an UNTIL or EXDATE that is not a date, or a part the library
+  # cannot take). Anything else, an ArgumentError included, is a bug.
   UNREADABLE_RULE = [RRule::InvalidRRule, UnsupportedRule].freeze
 
   Occurrence = Data.define(:starts_at, :ends_at, :all_day, :entry) do # entry: its ImportedCalendar::Entry, if imported
@@ -176,7 +195,20 @@ class RecurringSeries
       "UNTIL=#{reading_dates { @zone.parse("#{match[:date]}#{match[:time] || 'T235959'}") }.utc.strftime(RecurrenceRule::STAMP)}"
     end
     check_until(body)
+    check_parts(body)
     body
+  end
+
+  def check_parts(body)
+    values = body.match?(WITHIN_A_MONTH) ? MONTH_PART_VALUES : PART_VALUES
+    part = body.split(";").find { |candidate| unreadable_part?(candidate, values) } or return
+    raise UnsupportedRule, "the repeat rule has a part that cannot be read: #{part}"
+  end
+
+  def unreadable_part?(part, values)
+    name, value = part.split("=")
+    readable = values[name]
+    readable && !(value && readable.call(value))
   end
 
   # An UNTIL the library would read loosely (a time with no seconds, a Z after a date) is as unreadable as one it

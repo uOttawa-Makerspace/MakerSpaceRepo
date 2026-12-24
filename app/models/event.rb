@@ -248,17 +248,19 @@ class Event < ApplicationRecord
   # cannot be expanded is drawn once, at its own start.
   def series_rows(window, row)
     occurrences = RecurringSeries.for_record(self).occurrences_in(window)
-    row = row.merge(extendedProps: row[:extendedProps].merge(series: dialog_repeat))
+    row = with_props(row, series: dialog_repeat)
     # an occurrence has its own length: the series' for a timed one, the day's own for a whole day
     occurrences.map do |occurrence|
-      hours = hours_between(occurrence.starts_at, occurrence.ends_at)
-      own = row.merge(extendedProps: row[:extendedProps].merge(hours: hours))
+      own = with_props(row, hours: hours_between(occurrence.starts_at, occurrence.ends_at))
       occurrence.feed_row(feed_id, own, id_per_start: false)
     end
   rescue *RecurringSeries::UNREADABLE_RULE => e
-    Rails.error.report(e, handled: true, severity: :warning, context: { event_id: id })
-    [row]
+    Rails.error.report(e, context: { event_id: id }) # reported, not raised: the rest of the calendar still loads
+    # one row at the series' own start, marked so the dialog can still delete the whole series
+    [with_props(row, unreadableSeries: true)]
   end
+
+  def with_props(row, **props) = row.merge(extendedProps: row.fetch(:extendedProps).merge(props))
 
   # The real length, which the staff hours add up: on a night the clocks change it is not what their faces say.
   def hours_between(from, to) = (to - from) / 1.hour

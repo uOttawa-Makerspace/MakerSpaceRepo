@@ -399,20 +399,33 @@ RSpec.describe Event, type: :model do
       expect(event.feed_rows(week, {})).to eq([event.feed_row({})])
     end
 
+    it "draws the occurrences in the staff's colours" do
+      event = series_event("DTSTART:20270505T130000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE")
+      staff = create(:user, :staff)
+      create(:event_assignment, event: event, user: staff)
+
+      row = event.feed_rows(week, { staff.id => "#ffd700" }).sole
+
+      expect(row.dig(:extendedProps, :background)).to include("#ffd700")
+    end
+
     ["RRULE:FREQ=NOPE", "RRULE:FREQ=HOURLY", "RRULE:FREQ=DAILY\nEXDATE:20271399"].each do |rule|
-      it "draws a series stored as #{rule.inspect}, which cannot be expanded, once at its own start, and reports it" do
+      it "draws a series stored as #{rule.inspect}, which cannot be expanded, once at its own start, says so and reports it" do
         event = series_event("RRULE:FREQ=DAILY")
         event.update_column(:recurrence_rule, rule)
         reported = []
         subscriber = Object.new
-        subscriber.define_singleton_method(:report) { |_error, context:, **| reported << context }
+        subscriber.define_singleton_method(:report) do |_error, handled:, severity:, context:, **|
+          reported << [handled, severity, context]
+        end
         Rails.error.subscribe(subscriber)
 
         rows = event.feed_rows(week, {})
         Rails.error.unsubscribe(subscriber)
 
-        expect(rows).to eq([event.feed_row({})])
-        expect(reported).to include(hash_including(event_id: event.id))
+        row = event.feed_row({})
+        expect(rows).to eq([row.merge(extendedProps: row[:extendedProps].merge(unreadableSeries: true))])
+        expect(reported).to include([true, :warning, hash_including(event_id: event.id)])
       end
     end
   end
