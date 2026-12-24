@@ -143,6 +143,19 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
     expect(described_class.last).to have_attributes(title: "Once", recurrence_rule: nil, user_id: series.user_id)
   end
 
+  it "says it saved when no opened occurrence is named" do
+    expect(split_out(series)).to be(true)
+  end
+
+  it "keeps what was excluded from the series since it was loaded" do
+    series
+    described_class.find(series.id).update!(recurrence_rule: "#{rule}\nEXDATE:20270315T140000Z")
+
+    split_out(series)
+
+    expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270315T140000Z\nEXDATE:20270308T140000Z")
+  end
+
   it "changes nothing when the one-off entry is refused" do
     series
     expect { split_out(series, from: Time.utc(2027, 3, 8, 19), to: Time.utc(2027, 3, 8, 18)) }
@@ -153,10 +166,31 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
   end
 
   it "changes nothing when the series itself is refused" do
-    series.recurrence_rule = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY"
+    series.update_column(:recurrence_rule, "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY")
     expect { split_out(series) }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record).to eq(series) }
 
     expect(described_class.count).to eq(1)
+  end
+
+  describe "for the occurrence a dialog was opened on" do
+    let(:opened) { Time.utc(2027, 3, 8, 15) }
+    let(:one_off) do
+      { title: "Once", description: "", start_time: Time.utc(2027, 3, 9, 14), end_time: Time.utc(2027, 3, 9, 15) }
+    end
+
+    it "says it saved when the occurrence is still in the series" do
+      expect(series.split_out_occurrence!(opened, opened: opened, **one_off)).to be(true)
+      expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270308T150000Z")
+    end
+
+    it "saves nothing when it was taken out since the series was loaded" do
+      series
+      described_class.find(series.id).update!(recurrence_rule: "#{rule}\nEXDATE:20270308T150000Z")
+
+      expect(series.split_out_occurrence!(opened, opened: opened, **one_off)).to be(false)
+      expect(described_class.count).to eq(1)
+      expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270308T150000Z")
+    end
   end
 end
 

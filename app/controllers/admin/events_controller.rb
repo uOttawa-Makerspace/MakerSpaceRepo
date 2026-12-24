@@ -200,19 +200,30 @@ class Admin::EventsController < AdminAreaController
     RecurrenceRule.new(@event.recurrence_rule, @event.start_time)
   end
 
-  # Excludes the occurrence from the series and creates it as its own event, in one transaction (Event#split_occurrence!),
-  # so a refusal leaves the series and its events as they were. Both are pushed to Google once it has committed.
-  # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
+  # Excludes the occurrence the dialog was opened on from the series and creates it as its own event.
   def update_this_occurrence
-    excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?)
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
+    opened = opened_occurrence_start
+    excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?, opened: opened)
+    return refuse_gone_occurrence unless excluded
+
     replacement = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
                             recurrence_rule: nil, created_by_id: current_user.id)
-    raise ActiveRecord::RecordInvalid, replacement unless replacement.valid?
+    split_off(replacement, excluded, opened)
+  end
 
+  # The series and the replacement are written in one transaction (Event#split_occurrence!), so a refusal leaves the
+  # series and its events as they were. Both are pushed to Google once it has committed.
+  # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
+  def split_off(replacement, excluded, opened)
+    replacement.validate!
+    split = nil
     saved = refusing_invalid("failed_saves.event_update") do
-      @event.split_occurrence!(series_rule.appending_exdate(excluded), replacement, staff_ids, by: current_user)
+      split = @event.split_occurrence!(excluded, replacement, staff_ids, by: current_user, opened: opened)
     end
     return unless saved
+    return refuse_gone_occurrence unless split
 
     @event.push_to_google_later
     replacement.push_to_google_later

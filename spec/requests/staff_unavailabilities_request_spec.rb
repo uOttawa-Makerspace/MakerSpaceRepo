@@ -142,7 +142,12 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
     end
 
-    describe "update", mutant_expression: "Staff::UnavailabilitiesController#update" do
+    describe "update",
+      mutant_expression: %w[
+        Staff::UnavailabilitiesController#update
+        Staff::UnavailabilitiesController#update_this_occurrence
+        Staff::UnavailabilitiesController#split_opened_occurrence
+      ] do
       let!(:record) { create(:staff_unavailability, user: staff, title: "Old", start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "edits a non-recurring record as a whole when the scope 'this' is posted" do

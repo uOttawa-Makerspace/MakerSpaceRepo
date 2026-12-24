@@ -14,10 +14,14 @@ class StaffUnavailability < ApplicationRecord
 
   # Takes the occurrence starting at `excluded` out of this series and saves `attributes` as a one-off entry of the same
   # user in its place. Both happen or neither does; a refusal raises RecordInvalid for the record that was refused.
-  def split_out_occurrence!(excluded, **attributes)
-    transaction do
-      update!(recurrence_rule: RecurrenceRule.new(recurrence_rule, start_time).appending_exdate(excluded))
-      self.class.create!(**attributes, recurrence_rule: nil, user_id: user_id)
+  # False, and nothing saved, when the occurrence the dialog was opened on (`opened`) is gone.
+  def split_out_occurrence!(excluded, opened: nil, **attributes)
+    with_lock do
+      return false if occurrence_gone?(opened)
+
+      update!(recurrence_rule: rule_without(excluded))
+      self.class.create!(**attributes, user_id: user_id)
+      true
     end
   end
 

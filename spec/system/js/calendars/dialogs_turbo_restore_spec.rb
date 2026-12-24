@@ -27,7 +27,7 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
   it "empties the admin event dialog and drops its ready marks" do
     admin = create(:user, :admin, space_id: space.id)
     create(:staff_space, user: admin, space: space)
-    log_in_as(admin, to: admin_calendar_index_path, local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(admin, to: admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY))
     wait_for_admin_calendar_scripts
     click_button "+ Add Event"
     expect(page).to have_css("#eventModal[data-shown='true']")
@@ -44,7 +44,7 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
   it "empties the staff unavailability dialog" do
     staff = create(:user, :staff, space_id: space.id)
     create(:staff_space, user: staff, space: space)
-    log_in_as(staff, to: staff_unavailabilities_path, local_storage: { fullCalendarDefaultDateStaffUnavailabilities: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(staff, to: staff_unavailabilities_path(date: CalendarJsHelpers::WEEK_DAY))
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
     click_button "+ Add Unavailability"
     expect(page).to have_css("#unavailabilityModal.show")
