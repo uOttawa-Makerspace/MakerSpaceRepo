@@ -161,12 +161,12 @@ class TrainingSession < ApplicationRecord
   end
 
   # `failed` lists the trainees whose certification could not be saved and `reasons` maps each of them
-  # to why.
-  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, keyword_init: true) do
+  # to why. `deleted_skipped` counts the enrolled accounts that are deleted.
+  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, :deleted_skipped, keyword_init: true) do
     def certified? = failed.empty?
   end
 
-  # Certifies every enrolled user at the session level. The single implementation behind
+  # Certifies every enrolled user whose account is not deleted at the session level. The single implementation behind
   # Staff::TrainingSessionsController#certify_trainees and the /api/v1 certifications endpoint.
   #
   # The session row is locked for the whole check-then-create loop, so two concurrent calls
@@ -182,10 +182,14 @@ class TrainingSession < ApplicationRecord
   # The instructor (user_id, admins included) is never certified by their own session: if they
   # are among the trainees they are skipped and `self_skipped` is true. That is neither a
   # failure nor a duplicate, so `certified?` is unaffected.
+  #
+  # A deleted account stays enrolled and is not certified; certifying again after it is restored adds it.
+  # `deleted_skipped` says how many there are, which is neither a failure nor a duplicate.
   def certify_trainees!
     duplicates = 0
     failed = {}
     self_skipped = false
+    deleted_skipped = display_users.where(deleted: true).count
     # requires_new: the rollback below must hold even when a caller has its own transaction open.
     with_lock(requires_new: true) do
       # By username, so the refusals are named in the same order every time.
@@ -201,7 +205,8 @@ class TrainingSession < ApplicationRecord
       end
       raise ActiveRecord::Rollback if failed.any?
     end
-    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
+    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped,
+                      deleted_skipped: deleted_skipped)
   end
 
   # The enrolled users, deleted accounts included, by name as staff lists of people sort them (the letters' case and

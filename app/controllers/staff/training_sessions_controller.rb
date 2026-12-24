@@ -205,6 +205,8 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def certify_notice(result)
     notice = "Training Session Completed Successfully"
     notice += " (#{result.duplicates} duplicates skipped)" if result.duplicates > 0
+    skipped = result.deleted_skipped
+    notice += " (#{skipped} deleted #{'account'.pluralize(skipped)} skipped)" if skipped.positive?
     notice += " (you can't certify yourself)" if result.self_skipped
     notice
   end

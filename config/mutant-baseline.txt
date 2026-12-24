@@ -1863,7 +1863,7 @@
 9	Training#proficient_projects_by_level
 1	Training.all_skills_fr
 1	TrainingLevel#after
-1	TrainingSession#certify_trainees!
+3	TrainingSession#certify_trainees!
 1	TrainingSession#editable_by?
 1	TrainingSession#is_staff
 4	TrainingSession#level_allowed
