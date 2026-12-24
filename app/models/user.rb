@@ -1521,7 +1521,7 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space. The spaces added and removed are recorded in the change
   # history with `by`, the admin (nothing when none changed); so are those of add_spaces!.
   def assign_spaces!(space_ids, by: nil)
-    recording_space_changes(by) do
+    recording_space_changes(by, space_ids) do
       add_listed_spaces!(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
     end
@@ -1530,7 +1530,7 @@ class User < ApplicationRecord
   # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
   # adding nothing, when a chosen space does not exist.
   def add_spaces!(space_ids, by: nil)
-    recording_space_changes(by) { add_listed_spaces!(space_ids) }
+    recording_space_changes(by, space_ids) { add_listed_spaces!(space_ids) }
   end
 
   def internal?
@@ -1737,14 +1737,22 @@ class User < ApplicationRecord
   # Runs the block in a transaction and records the spaces it added and removed, if any. The user row is locked
   # first, so two admins changing the same member's spaces run one after the other and each records only its own
   # change.
-  def recording_space_changes(by)
+  def recording_space_changes(by, space_ids)
     transaction do
-      locked_row.pick(:id)
+      locked_row.load
+      hold_spaces(space_ids)
       before = StaffSpace.where(user_id: id).pluck(:space_id)
       yield
       after = StaffSpace.where(user_id: id).pluck(:space_id)
       record_space_changes(by, added: after - before, removed: before - after)
     end
+  end
+
+  # The spaces this change may touch (those chosen and those assigned now), held before any assignment row is:
+  # deleting a space holds the space and then its assignments, so taking them in the other order could deadlock.
+  # FOR KEY SHARE, which a new assignment takes anyway: only a deletion is waited for.
+  def hold_spaces(space_ids)
+    Space.where(id: space_ids).or(Space.where(id: staff_spaces.select(:space_id))).lock("FOR KEY SHARE").load
   end
 
   # Each space as id and name, as it is named now: the history shows the name it had when it changed.

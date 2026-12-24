@@ -21,9 +21,11 @@ class StaffNeededCalendar < ApplicationRecord
 
   # Writes the space's list of calendars again from the rows given (their attributes), all or nothing: raises
   # ActiveRecord::RecordInvalid for the first row refused, and the list stays as it was. A link the space already
-  # held, blanks around it aside, is not checked again.
+  # held, blanks around it aside, is not checked again. The space's row is held first, so two saves of its list run one
+  # after the other; rows that only refer to the space (a sign-in) do not wait.
   def self.replace_for_space!(space_id, rows)
     transaction do
+      Space.where(id: space_id).lock("FOR NO KEY UPDATE").load
       held = where(space_id: space_id).destroy_all.map { |calendar| calendar.calendar_url.strip }
       rows.each do |row|
         create!(row.merge(space_id: space_id, link_already_stored: held.include?(row.fetch(:calendar_url).to_s.strip)))
