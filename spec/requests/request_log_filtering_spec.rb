@@ -106,4 +106,50 @@ RSpec.describe "The request log", type: :request do
     get root_path, params: { external_calendar: ["https://cal.example/private/Address4823.ics"] }
     expect(logged.string).not_to include("Address482")
   end
+
+  it "leaves out what a learning module reports about a learner" do
+    learning_module = create(:learning_module, :with_scorm_object, training: create(:training))
+    learning_module.update_columns(scorm_status: LearningModule.scorm_statuses[:ready], scorm_prefix: "scorm/x")
+    post login_authentication_path, params: { username_email: user.username, password: password }
+    logged.truncate(0)
+
+    post scorm_commit_learning_area_path(learning_module.id),
+         params: { "cmi.suspend_data" => "Text4821", "cmi.comments_from_learner" => "Text4822" }, as: :json
+
+    expect(response).to have_http_status(:ok)
+    expect(log_lines("Parameters:")).to contain_exactly(
+      a_string_including('"cmi.suspend_data" => "[FILTERED]"', '"cmi.comments_from_learner" => "[FILTERED]"')
+    )
+    expect(logged.string).not_to include("Text482")
+  end
+
+  it "leaves the buyer out of an order webhook, and keeps the order's own fields",
+     mutant_expression: "CustomWebhooksController#process_action" do
+    address = { name: "Buyer4821", address1: "Buyer4822" }
+    signed_orders_paid(
+      { id: 9001, name: "#1042", email: "Buyer4823@example.com", phone: "Buyer4824",
+        contact_email: "Buyer4825@example.com",
+        browser_ip: "Buyer4826", note: "Buyer4827", note_attributes: [{ name: "n", value: "Buyer4828" }],
+        customer: { email: "Buyer4829@example.com" }, billing_address: address, shipping_address: address,
+        client_details: { user_agent: "Buyer4830" }, payment_details: { credit_card_number: "Buyer4831" },
+        order_status_url: "https://shop.test/Buyer4832", fulfillments: [{ email: "Buyer4833@example.com" }] }
+    )
+
+    expect(response).to have_http_status(:ok)
+    expect(logged.string).not_to include("Buyer48")
+    expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"name" => "#1042"', '"id" => 9001'))
+  end
+
+  it "keeps an e-mail address sent by any other page" do
+    get root_path, params: { email: "member@example.com" }
+
+    expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"email" => "member@example.com"'))
+  end
+
+  it "leaves out the card number of a tap" do
+    post "/rfid/card_number", params: { rfid: "Card4821", mac_address: "aa:bb:cc:dd:ee:ff" }, as: :json
+
+    expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"rfid" => "[FILTERED]"'))
+    expect(logged.string).not_to include("Card4821")
+  end
 end
