@@ -8,7 +8,7 @@ require "rails_helper"
 RSpec.describe "Staff dashboard import_excel",
   type: :request,
   mutant_expression: ["StaffDashboardController#import_excel", "StaffDashboardController#read_spreadsheet",
-                      "StaffDashboardController#listed_labels"] do
+                      "StaffDashboardController#listed_labels", "StaffDashboardController#sign_in_listed_users"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:space) { create(:space) }

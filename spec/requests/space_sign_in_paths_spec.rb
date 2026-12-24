@@ -67,7 +67,8 @@ RSpec.describe "Signing in and out of a space", type: :request, mutant_expressio
     end
   end
 
-  describe "import_excel", mutant_expression: "StaffDashboardController#import_excel" do
+  describe "import_excel",
+    mutant_expression: ["StaffDashboardController#import_excel", "StaffDashboardController#sign_in_listed_users"] do
     let(:sheet) do
       fixture_file_upload(
         Rails.root.join("spec/support/assets", "excel-login.xlsx"),
