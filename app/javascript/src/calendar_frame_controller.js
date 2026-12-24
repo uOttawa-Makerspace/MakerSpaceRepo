@@ -78,6 +78,9 @@ export default class CalendarFrameController extends TypedController {
         info.event.extendedProps.description,
       ),
       html: true,
+      // No fade: Bootstrap finishes a fading hide() later, and breaks if the
+      // event was taken off, and its tooltip disposed, in between.
+      animation: false,
     });
   }
 }
