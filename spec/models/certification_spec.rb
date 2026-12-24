@@ -579,6 +579,23 @@ RSpec.describe Certification, type: :model do
 
       expect(stored).to have_attributes(active: false, demotion_reason: "Left the team")
     end
+
+    it "keeps the reason and the person of a certification already taken out of use" do
+      stale = Certification.find(certification.id)
+      certification.deactivate(staff, "Unsafe")
+
+      expect(stale.deactivate(create(:user, :staff))).to be(true)
+
+      expect(stored).to have_attributes(active: false, demotion_reason: "Unsafe", demotion_staff_id: staff.id)
+    end
+
+    it "refuses a certification that names no member, and leaves it in use" do
+      certification.update_columns(user_id: nil)
+
+      expect(Certification.find(certification.id).deactivate(staff)).to be(false)
+
+      expect(stored).to be_active
+    end
   end
 
   describe "#badge_param" do

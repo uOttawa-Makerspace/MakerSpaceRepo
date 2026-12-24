@@ -11,7 +11,7 @@ RSpec.shared_context "a member's row" do
   # Referring rows first: they are deleted in this order.
   let(:rows) do
     [UserBookingApproval, Membership::DuplicateClosure, Membership, MembershipTier, VolunteerTaskRequest,
-     VolunteerTask, Space, Program, User]
+     VolunteerTask, Certification, TrainingSession, Training, Skill, Space, Program, User]
   end
 
   before { mark_ids(*rows) }
@@ -21,7 +21,10 @@ RSpec.shared_context "a member's row" do
     MembershipTier.find_by(title_en: "Custom Membership") || create(:membership_tier, title_en: "Custom Membership")
   end
 
-  after { delete_created_since_mark(*rows) }
+  after do
+    delete_join_rows_since_mark(:spaces_trainings, :space_id, Space)
+    delete_created_since_mark(*rows)
+  end
 
   def member_again
     User.find(member.id)
@@ -218,5 +221,42 @@ RSpec.describe VolunteerTaskRequest, type: :model do
     def expect_written = expect(VolunteerTaskRequest.where(user_id: member.id).count).to(eq(1))
 
     it_behaves_like "a write that takes its turn on the member's row"
+  end
+end
+
+RSpec.describe Certification, type: :model do
+  include_context "a member's row"
+
+  let!(:certification) { create(:certification, user: member) }
+
+  def stored = Certification.unscoped.find(certification.id)
+
+  def write = Certification.find(certification.id).deactivate(admin)
+
+  def expect_written = expect(stored.active).to(be(false))
+
+  describe "#lock_with_member!" do
+    it_behaves_like "a write that takes its turn on the member's row"
+
+    it "leaves an old certification that names no member to be refused" do
+      certification.update_columns(user_id: nil)
+
+      expect(write).to be(false)
+      expect(stored.active).to be(true)
+    end
+  end
+
+  describe "#deactivate" do
+    it "holds the member's row until the change is written" do
+      met = nil
+      allow(certification).to receive(:update).and_wrap_original do |original, *args|
+        met = in_thread { User.where(id: member.id).lock("#{User::GUARD_LOCK_MODE} NOWAIT").load }.value
+        original.call(*args)
+      end
+
+      certification.deactivate(admin)
+
+      expect(met).to be_a(ActiveRecord::LockWaitTimeout)
+    end
   end
 end

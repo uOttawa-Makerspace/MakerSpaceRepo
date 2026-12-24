@@ -464,6 +464,25 @@ RSpec.describe TrainingSession, type: :model do
       expect(Certification.unscoped.find(cert.id)).to have_attributes(active: false, demotion_staff: trainer)
     end
 
+    # Each deactivation locks its member's row, so they are taken in the house order of locks: admins first, then
+    # the others, each by id.
+    it "deactivates the dropped trainees' certifications admins first, then by account" do
+      later = create(:user)
+      admin = create(:user, :admin)
+      session.users << later << admin
+      [dropped, later, admin].each do |user|
+        create(:certification, user: user, training_session: session, training: session.training)
+      end
+      # Refused at the model boundary (as below), so the result names them in the order they were taken.
+      allow_any_instance_of(Certification).to receive(:deactivate).and_return(false)
+      User.where(id: dropped.id).update_all(updated_at: Time.current) # stored behind the later accounts
+      read_rows_in_stored_order
+
+      result = session.update_roster({}, added: [], dropped: [later, admin, dropped].map(&:username), by: trainer)
+
+      expect(result.failed_certifications).to eq([admin, dropped, later])
+    end
+
     # No stored certification can be made to refuse an update (the database and the model accept
     # every row they hold), so the one certification's deactivation is refused at the model boundary.
     def refuse_deactivation_of(cert)

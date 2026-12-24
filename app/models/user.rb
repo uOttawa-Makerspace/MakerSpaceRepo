@@ -629,6 +629,10 @@ class User < ApplicationRecord
   # by, a foreign key check of a row that only refers to the member (guarding_last_admin! says when that deadlocks).
   GUARD_LOCK_MODE = "FOR NO KEY UPDATE"
 
+  # The order several members' rows are locked in (see guarding_last_admin!): admin rows first, then the others,
+  # each by id.
+  scope :in_lock_order, -> { order(Arel.sql("(users.role = 'admin') IS TRUE DESC"), :id) }
+
   # Runs the block (a demotion, admin lock, soft delete or deactivation of `affected_ids`) only if
   # at least one usable admin remains outside them; otherwise raises LastAdminError
   # and the block never runs. Every such change must go through here.
@@ -654,7 +658,8 @@ class User < ApplicationRecord
   # the same mode.
   #
   # Global lock order, for every caller: admin rows, then the target rows, each
-  # ORDER BY id. change_roles! follows it, so two of them cannot deadlock.
+  # ORDER BY id (the in_lock_order scope). change_roles! follows it, so two of them
+  # cannot deadlock.
   #
   # Known, intentional gap: the automatic failed-login lockout (record_failed_attempt!)
   # does NOT go through here. It is a timed 5-minute lock bounded by the login rate

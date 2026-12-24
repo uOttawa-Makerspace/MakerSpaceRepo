@@ -238,7 +238,8 @@ class OrderItem < ApplicationRecord
   def deactivate_badge(staff)
     return if other_awarded_items.exists?
 
-    granted_certifications.where(active: true).find_each do |cert|
+    # Read again under these rows' own locks. Not the member's: cancel and checkout take that one before the order.
+    granted_certifications.where(active: true).order(:id).lock.each do |cert|
       cert.update!(active: false, demotion_reason: Certification::BADGE_REVOKED_REASON, demotion_staff: staff)
     end
   end
