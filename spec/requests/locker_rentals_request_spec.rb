@@ -709,6 +709,40 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(response.body).to include("Locker Inventory")
     end
 
+    describe "of a renter whose account was deleted" do
+      let(:renter) { create(:user, :regular_user, username: "gonerenter", email: "gone.renter@example.test") }
+      let!(:rental) { reviewing_rental!(tenant: renter) }
+
+      before do
+        renter.update_columns(deleted: true)
+        log_in!(staff)
+      end
+
+      it "names them as the other staff pages do" do
+        get locker_rental_path(rental)
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.text.squish).to include("gonerenter (deleted account)")
+        expect(page.css("a[href$='/gonerenter']")).to be_empty
+        expect(response.body).not_to include("gone.renter@example.test")
+        expect(page.css("li.list-group-item span.text-muted").map { |label| label.text.strip })
+          .not_to include(I18n.t("lockers.contact"))
+      end
+
+      it "shows a live renter as before" do
+        renter.update_columns(deleted: false)
+
+        get locker_rental_path(rental)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("a[href$='/gonerenter']").map { |link| link.text.strip }).to include("gonerenter")
+        expect(page.css("a[href='mailto:gone.renter@example.test']")).to be_present
+        expect(page.css("li.list-group-item span.text-muted").map { |label| label.text.strip })
+          .to include(I18n.t("lockers.contact"))
+      end
+    end
+
     it "renders the confirming staff action buttons disabled until the page script enables them" do
       log_in!(staff)
       get locker_rental_path(reviewing_rental!)

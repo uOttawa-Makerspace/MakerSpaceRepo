@@ -331,6 +331,20 @@ RSpec.describe RecurringSeries do
     end
   end
 
+  describe "#check_readable" do
+    def check(rule) = series(rule, at(2027, 3, 1), at(2027, 3, 2)).check_readable
+
+    it "raises what an expansion raises, for the end and for a rule the library cannot read" do
+      expect { check("RRULE:FREQ=DAILY;UNTIL=garbage") }.to raise_error(described_class::UnsupportedRule)
+      expect { check("RRULE:FREQ=DAILY;COUNT=abc") }.to raise_error(RRule::InvalidRRule)
+    end
+
+    it "is nil for a rule that can be read, without walking it" do
+      expect_any_instance_of(RRule::Frequency).not_to receive(:advance)
+      expect(check("RRULE:FREQ=DAILY")).to be_nil
+    end
+  end
+
   describe "a series that starts at the second 01:30 of the fall-back night" do
     let(:second) { at(2027, 11, 7, 1, 30) + 1.hour }
 

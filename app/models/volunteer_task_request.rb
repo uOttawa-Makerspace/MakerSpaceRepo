@@ -6,6 +6,9 @@ class VolunteerTaskRequest < ApplicationRecord
 
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
+  # Also a deleted account, which the request pages still list and staff still answer.
+  include DisplayUser
+  display_user_for :user
 
   # The hours paid for this request (see pay_award): the row of the same member and task that carries the time the
   # request was made.
@@ -55,7 +58,7 @@ class VolunteerTaskRequest < ApplicationRecord
   # hours are paid together: a row the database or a validation refuses raises RecordInvalid, which rolls back the
   # other row, so a rerun pays both.
   def pay_award
-    user.with_lock { pay_hours if !award_paid? && pay_cc_money }
+    display_user.with_lock { pay_hours if !award_paid? && pay_cc_money }
   end
 
   # Stores the member's request for the task's hours unless one is open or approved (a rejected one may be sent
@@ -71,7 +74,7 @@ class VolunteerTaskRequest < ApplicationRecord
   # The requests whose user name, username, task title or space name contain the text typed
   # (see SearchableByText); a blank text keeps every request.
   def self.filter_by_attribute(value)
-    left_outer_joins(:user, volunteer_task: :space)
+    left_outer_joins(:display_user, volunteer_task: :space)
       .matching_text(value, "users.name", "users.username", "volunteer_tasks.title", "spaces.name")
   end
 

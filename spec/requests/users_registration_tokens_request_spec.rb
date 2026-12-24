@@ -44,7 +44,13 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     }
   end
 
-  let(:expired_alert) { "This link has expired or has already been used. Please request a new one." }
+  # What the password reset and unlock links say.
+  let(:request_again_alert) { "This link has expired or has already been used. Please request a new one." }
+  # What the email confirmation links say.
+  let(:expired_alert) do
+    "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+      "Otherwise, request a new link."
+  end
 
   # A fixed name: the password rules compare the password with the sign-up's words, so a random
   # name could make a sign-up fail at random.
@@ -558,6 +564,51 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
   end
 
+  describe "an email confirmation link opened again", mutant_expression: "UsersController#email_link_expired_alert" do
+    let(:english) do
+      "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+        "Otherwise, request a new link."
+    end
+    let(:french) do
+      "Ce lien a expiré ou a déjà été utilisé. Si votre courriel est déjà confirmé, connectez-vous. " \
+        "Sinon, demandez un nouveau lien."
+    end
+    let(:used) do
+      user = create(:user, :regular_user_not_confirmed)
+      user.generate_token_for(:email_confirmation).tap { user.confirm_email! }
+    end
+
+    { "en" => :english, "fr" => :french }.each do |locale, text|
+      it "answers a used link and a made-up one the same, in the page's language (#{locale})" do
+        [used, "made-up"].each do |token|
+          get confirm_users_path(token:, locale:)
+          expect(flash[:alert]).to eq(send(text))
+
+          post confirm_users_path(locale:), params: { token: }
+          expect(flash[:alert]).to eq(send(text))
+        end
+      end
+
+      it "tells a signed-in member the same about a change of address (#{locale})" do
+        session_login!(create(:user, :regular_user))
+
+        get confirm_edited_email_users_path(token: "made-up", locale:)
+        expect(flash[:alert]).to eq(send(text))
+
+        post confirm_edited_email_users_path(locale:), params: { token: "made-up" }
+        expect(flash[:alert]).to eq(send(text))
+      end
+    end
+
+    it "keeps the unlock link's and the reset link's text" do
+      get unlock_account_users_path(token: "made-up")
+      expect(flash[:alert]).to eq("This link has expired or has already been used. Please request a new one.")
+
+      get reset_password_form_users_path(token: "made-up")
+      expect(flash[:alert]).to eq("This link has expired or has already been used. Please request a new one.")
+    end
+  end
+
   describe "password reset request (StaticPages#reset_password)",
     mutant_expression: ["StaticPagesController#forgot_password", "StaticPagesController#reset_password",
                         "SessionsController#mail_budget_left?"] do
@@ -648,7 +699,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       [{ token: "garbage" }, {}, { user_token: verifier.generate(user.id), expiry_date_token: verifier.generate(1.day.from_now) }].each do |params|
         get reset_password_form_users_path, params: params
         expect(response).to redirect_to(forgot_password_path)
-        expect(flash[:alert]).to eq(expired_alert)
+        expect(flash[:alert]).to eq(request_again_alert)
       end
     end
 
@@ -690,7 +741,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       params = reset_params(user)
       travel 121.minutes do
         patch reset_password_confirmation_users_path, params: params
-        expect(flash[:alert]).to eq(expired_alert)
+        expect(flash[:alert]).to eq(request_again_alert)
       end
       expect(user.reload.authenticate_password(password)).to be(true)
     end
@@ -706,7 +757,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     it "tampered token: expired alert, password unchanged" do
       p = reset_params(user)
       patch reset_password_confirmation_users_path, params: p.merge(token: p[:token] + "x")
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(user.reload.authenticate_password(password)).to be(true)
     end
 
@@ -717,7 +768,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(flash[:notice]).to start_with("Your password has been updated")
       patch reset_password_confirmation_users_path,
             params: p.merge(password: "SecondPassw0rd!x#7", password_confirmation: "SecondPassw0rd!x#7")
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(user.reload.authenticate_password("NewPassw0rd!x#9")).to be(true)
     end
 
@@ -758,7 +809,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
             params: { token: verifier.generate(user.id), user_token: verifier.generate(user.id),
                       expiry_date_token: verifier.generate(1.day.from_now),
                       password: "NewPassw0rd!x#9", password_confirmation: "NewPassw0rd!x#9" }
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(user.reload.authenticate_password(password)).to be(true)
     end
 
@@ -904,7 +955,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       p = reset_params(user, pw: "abc", confirm: "abd")
       patch reset_password_confirmation_users_path, params: p.merge(token: "garbage")
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       patch reset_password_confirmation_users_path, params: p
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("Your password and password confirmation do not match.")
@@ -982,7 +1033,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       p = reset_params(u)
       u.update_columns(deleted: true)
       patch reset_password_confirmation_users_path, params: p
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
     end
   end
 
@@ -1267,7 +1318,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       token = unlock_token
       post unlock_account_users_path, params: { token: token }
       post unlock_account_users_path, params: { token: token }
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
     end
 
     it "expires after 1 hour" do
@@ -1275,7 +1326,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       travel 61.minutes do
         post unlock_account_users_path, params: { token: token }
       end
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(locked_user.reload.locked).to be(true)
     end
 
@@ -1289,18 +1340,18 @@ RSpec.describe "User registration and tokens (HTTP contract)",
 
     it "invalid token" do
       post unlock_account_users_path, params: { token: "nope" }
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
     end
 
     it "a legacy 'unlock' verifier token is refused with the expired message" do
       post unlock_account_users_path, params: { token: Rails.application.message_verifier("unlock").generate(locked_user.id) }
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(locked_user.reload.locked).to be(true)
     end
 
     it "a confirmation token does not unlock" do
       post unlock_account_users_path, params: { token: locked_user.generate_token_for(:email_confirmation) }
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(locked_user.reload.locked).to be(true)
     end
 
@@ -1370,7 +1421,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     it "GET /unlock_account with a bad token shows the expired alert and changes nothing" do
       get unlock_account_users_path, params: { token: "nope" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:alert]).to eq(request_again_alert)
       expect(locked_user.reload.locked).to be(true)
     end
 

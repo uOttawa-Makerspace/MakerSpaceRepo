@@ -789,7 +789,7 @@ class ReportGenerator
 
         table_header(sheet, %w[Name Email])
 
-        session.display_users.each do |student|
+        session.trainees_by_name.each do |student|
           sheet.add_row [person_name(student), DisplayUser.staff_email(student)], types: TEXT
         end
       end

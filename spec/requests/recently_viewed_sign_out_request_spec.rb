@@ -53,6 +53,33 @@ RSpec.describe "Recently opened projects and sign-out", type: :request,
     end
   end
 
+  describe "signing in while a session is open" do
+    before do
+      content_login!(member)
+      open_project
+    end
+
+    it "starts a new list for another member" do
+      content_login!(create(:user, :regular_user))
+      expect(cookies[:recently_viewed]).to be_blank
+
+      get root_path
+      expect(response.body).not_to include(project_link)
+    end
+
+    it "keeps the list of the same member" do
+      content_login!(member)
+      get root_path
+      expect(response.body).to include(project_link)
+    end
+
+    it "keeps the list when the sign-in is refused" do
+      other = create(:user, :regular_user)
+      post login_authentication_path, params: { username_email: other.username, password: "not the password" }
+      expect(cookies[:recently_viewed]).to be_present
+    end
+  end
+
   it "keeps what a guest opened when they sign in" do
     open_project
     content_login!(member)

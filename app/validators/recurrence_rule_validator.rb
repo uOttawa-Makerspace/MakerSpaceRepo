@@ -6,9 +6,10 @@
 #
 # Requires the "RRULE:" line format the forms produce: an optional start line, either
 # "DTSTART;TZID=America/Toronto:<wall time>" or "DTSTART:<UTC stamp>Z" (older rules), then
-# "RRULE:FREQ=...;BYDAY=..;UNTIL=..;COUNT=..", plus EXDATE lines added by the occurrence editors. The RRULE and
-# DTSTART lines are checked (a DTSTART must be readable by RecurrenceRule); EXDATE lines are not. A bare "FREQ=.."
-# is refused because the series edits (RecurrenceRule) cannot read it.
+# "RRULE:FREQ=...;BYDAY=..;UNTIL=..;COUNT=..", plus EXDATE lines added by the occurrence editors. A stored rule holds
+# only those lines (STORED_LINE); the RRULE line is checked part by part, a DTSTART must be readable by
+# RecurrenceRule, and the server's expansion is asked whether its dates are real. A bare "FREQ=.." is refused
+# because the series edits (RecurrenceRule) cannot read it.
 #
 #   validates :recurrence_rule, recurrence_rule: true
 class RecurrenceRuleValidator < ActiveModel::EachValidator
@@ -53,14 +54,28 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
   }.transform_values { |item| LIST.call(item) }.freeze
   # What a rule may contain, by where it comes from. Stored rules have never allowed BYWEEKNO and BYSETPOS (see
   # PART_ERRORS); an imported calendar's rules may have them, with values in range.
-  STORED = { part_errors: PART_ERRORS, formats: VALUE_FORMATS }.freeze
+  STORED = { part_errors: PART_ERRORS, formats: VALUE_FORMATS, stored: true }.freeze
+  # An imported rule is the RRULE line made from the file, so it is not held to the form of a stored rule.
   IMPORTED = {
+    stored: false,
     part_errors: PART_ERRORS.except("BYWEEKNO", "BYSETPOS"),
     formats: VALUE_FORMATS.merge(
       "BYWEEKNO" => LIST.call("[+-]?(?:[1-9]|[1-4]\\d|5[0-3])"),
       "BYSETPOS" => LIST.call("[+-]?(?:[1-9]\\d?|[12]\\d\\d|3[0-5]\\d|36[0-6])")
     )
   }.freeze
+
+  # What a stored rule looks like, line by line: what the forms and the series edits write, which the server and the
+  # browser's rrule.js both read (rrule.js refuses much that Ruby takes). No space, no empty part, capital letters,
+  # short numbers with no leading zero (a count of zero is left to the "never repeats" message).
+  DATE_OR_STAMP = "[1-9]\\d{7}(?:T\\d{6}Z?)?"
+  CHECKED_PART = "INTERVAL=[1-9]\\d{0,3}|COUNT=[+-]?(?:0+|[1-9]\\d{0,5})|UNTIL=#{DATE_OR_STAMP}".freeze
+  RRULE_PART = "(?:#{CHECKED_PART}|(?!INTERVAL=|COUNT=|UNTIL=)[A-Z]+=[A-Z0-9,+-]+)".freeze
+  STORED_LINE = Regexp.union(
+    /\ADTSTART[;:]/, # its value is read by RecurrenceRule (readable_starts?)
+    /\ARRULE:#{RRULE_PART}(?:;#{RRULE_PART})*\z/,
+    %r{\AEXDATE(?:;TZID=America/Toronto|;VALUE=DATE)?:#{DATE_OR_STAMP}(?:,#{DATE_OR_STAMP})*\z}
+  )
 
   # Rule part names are upper case and known; anything else is not a repeat rule.
   KNOWN_PARTS = (%w[FREQ COUNT UNTIL INTERVAL BYDAY] + PART_ERRORS.keys + VALUE_FORMATS.keys).freeze
@@ -74,7 +89,22 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
     return UNPARSEABLE if bodies.empty? || !readable_starts?(value)
     return I18n.t("errors.calendar.rule_one_line") if bodies.size > 1 # a series only ever uses the first
 
-    body_error(bodies.first, start, mode)
+    start = start.in_time_zone(RecurrenceRule::ZONE) # the rule is judged from the Toronto date and time of the start
+    mode.fetch(:stored) ? stored_error(value, bodies.first, start) : body_error(bodies.first, start, mode)
+  end
+
+  # nil when a stored rule is allowed, else the message.
+  def self.stored_error(value, body, start)
+    return UNPARSEABLE unless RecurrenceRule.lines(value).all? { |line| line.match?(STORED_LINE) }
+
+    body_error(body, start, STORED) || reading_error(value, start)
+  end
+
+  # nil when the server can expand the whole rule, its dates included, else the message.
+  def self.reading_error(value, start)
+    RecurringSeries.new(rule: value, starts_at: start, ends_at: start).check_readable
+  rescue *RecurringSeries::UNREADABLE_RULE
+    UNPARSEABLE
   end
 
   # nil when one RRULE body is allowed, else the message.
@@ -102,7 +132,6 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
   # start's month, so the rule is judged as the calendar repeats it.
   def self.never_repeats?(values, body, start)
     pattern = body.gsub(/;?UNTIL=[^;]*/, "")
-    start = start.in_time_zone(RecurrenceRule::ZONE)
     series = RecurringSeries.new(rule: pattern, starts_at: start, ends_at: start + 1.hour)
     horizon = start + [HORIZON_YEARS * values["INTERVAL"].to_i.clamp(1, 100), RecurringSeries::MAX_YEARS].min.years
     series.occurrences_starting_in(start..horizon, limit: 1).occurrences.empty?

@@ -111,7 +111,7 @@ class UsersController < SessionsController
   def confirm
     return if User.find_by_token_for(:email_confirmation, params[:token])
 
-    flash[:alert] = LINK_EXPIRED_ALERT
+    flash[:alert] = email_link_expired_alert
     redirect_to root_path
   end
 
@@ -124,7 +124,7 @@ class UsersController < SessionsController
         :notice
       ] = 'The email has been confirmed, you can now fully use your Makerepo Account !'
     else
-      flash[:alert] = LINK_EXPIRED_ALERT
+      flash[:alert] = email_link_expired_alert
     end
     redirect_to root_path
   end
@@ -609,6 +609,11 @@ class UsersController < SessionsController
     end
   end
 
+  # For the links that confirm an email address. A confirmed account's link says the same as a made-up one.
+  def email_link_expired_alert
+    t('users.email_link_expired')
+  end
+
   def email_updated_notice
     flash[:notice] = "The email has been updated to #{@user.email} !"
   end
@@ -617,7 +622,7 @@ class UsersController < SessionsController
   # otherwise.
   def email_change_token_for_current_user?(user)
     alert = if user.nil?
-              LINK_EXPIRED_ALERT
+              email_link_expired_alert
             elsif user != @user
               EMAIL_CHANGE_OTHER_ACCOUNT_ALERT
             end

@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe SpreadsheetFile do
   let(:package) do
-    Axlsx::Package.new.tap { |pkg| pkg.workbook.add_worksheet(name: "Report") { |sheet| sheet.add_row(["a"]) } }
+    Axlsx::Package.new(created_at: Time.utc(2027, 1, 4, 9)).tap { |pkg| pkg.workbook.add_worksheet(name: "Report") { |sheet| sheet.add_row(["a"]) } }
   end
   let(:file) { described_class.new(package, "report.xlsx") }
 

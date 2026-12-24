@@ -51,6 +51,16 @@ RSpec.describe ReportGenerator do
         .to contain_exactly(["Stan Stays", stays.email], ["Lee Left (deleted account)", nil])
     end
 
+    it "lists the trainees by name, whatever order they enrolled in" do
+      session.users = [person("zed Zimmer"), left, stays, person("amy Adams")]
+      left.soft_delete!
+
+      report = rows(described_class.generate_training_session_report(session.id), "Report")
+
+      expect(report.drop(9).map(&:first))
+        .to eq(["amy Adams", "Lee Left (deleted account)", "Stan Stays", "zed Zimmer"])
+    end
+
     it "marks an instructor whose account is deleted" do
       session.user.soft_delete!
 

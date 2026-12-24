@@ -46,13 +46,8 @@ class MakesController < SessionsController
   end
 
   def set_repository
-    @repository =
-      Repository.includes(:owner).find_by!(
-        owner: {
-          username: params[:user_username]
-        },
-        id: params[:id]
-      )
+    @repository = Repository.find(params[:id])
+    raise ActiveRecord::RecordNotFound unless @repository.addressed_as?(params[:user_username])
   end
 
   # The files the make form posts as images[] (each becomes a Photo checked by

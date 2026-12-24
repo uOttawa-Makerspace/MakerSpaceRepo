@@ -84,7 +84,6 @@ class StaffSpace < ApplicationRecord
   # How the staff lists order names: whatever the case, an accented letter as its letter. A letter the table does not
   # have stays itself.
   def self.name_order(name) = I18n.transliterate(name, replacement: :none).downcase
-  private_class_method :name_order
 
   # A colour passed in is kept; a blank one gets the first palette entry still free in the space.
   def ensure_color

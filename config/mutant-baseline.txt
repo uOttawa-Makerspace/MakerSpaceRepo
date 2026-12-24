@@ -63,7 +63,7 @@
 1	Admin::EventsController#refusing_invalid
 2	Admin::EventsController#series_rule
 2	Admin::EventsController#update
-4	Admin::EventsController#update_this_occurrence
+3	Admin::EventsController#update_this_occurrence
 1	Admin::EventsController#view_range_action?
 1	Admin::JobOptionsController#create
 13	Admin::JobOptionsController#destroy
@@ -357,7 +357,7 @@
 2	ApplicationHelper#reset_auth_memo
 10	ApplicationHelper#role_flag
 14	ApplicationHelper#session_user
-27	ApplicationHelper#sign_in
+29	ApplicationHelper#sign_in
 2	ApplicationHelper#sign_out
 2	ApplicationHelper#signed_in?
 4	ApplicationHelper#turbo_visit?
@@ -1044,7 +1044,7 @@
 38	MakesController#create
 9	MakesController#make_params
 1	MakesController#photo_attributes
-3	MakesController#set_repository
+2	MakesController#set_repository
 3	Membership#mark_paid_if_pending
 1	Membership#membership_title
 1	Membership.grant!
@@ -1504,7 +1504,7 @@
 10	RequestLocale#with_request_locale
 5	RequireTrainingsController#remove_trainings
 1	RequireTrainingsController#task_page
-13	Reschedulable#occurrence_near
+6	Reschedulable#occurrence_near
 1	Reschedulable#on_date_at_clock_time
 3	Reschedulable#times_after_update
 16	Rfid.find_or_create_card
@@ -1781,7 +1781,6 @@
 9	StaffSpace.conflicts
 14	StaffSpacesController#bulk_add_users
 2	StaffUnavailability#feed_rows
-2	StaffUnavailability#split_out_occurrence!
 2	StaffUnavailability#start_time_must_be_before_end_time
 1	StaffUnavailability#weekly_frequency_must_contain_days
 5	StaffUnavailability.occurrences_for
@@ -1861,7 +1860,7 @@
 9	Training#proficient_projects_by_level
 1	Training.all_skills_fr
 1	TrainingLevel#after
-1	TrainingSession#certify_trainees!
+3	TrainingSession#certify_trainees!
 1	TrainingSession#editable_by?
 1	TrainingSession#is_staff
 4	TrainingSession#level_allowed
@@ -1870,6 +1869,7 @@
 8	TrainingSession#replace_roster
 2	TrainingSession#save_edits
 20	TrainingSession#space_workable_by?
+1	TrainingSession#trainees_by_name
 12	TrainingSession#training_offered_in_space
 1	TrainingSession#update_roster
 10	TrainingSession.filtered_by
@@ -2053,10 +2053,10 @@
 2	VolunteerTaskRequestsController#already_approved?
 13	VolunteerTaskRequestsController#apply_approval
 4	VolunteerTaskRequestsController#create_request
-54	VolunteerTaskRequestsController#index
+27	VolunteerTaskRequestsController#index
 1	VolunteerTaskRequestsController#own_approval?
-32	VolunteerTaskRequestsController#search_pending
-34	VolunteerTaskRequestsController#search_processed
+23	VolunteerTaskRequestsController#search_pending
+28	VolunteerTaskRequestsController#search_processed
 5	VolunteerTaskRequestsController#update_approval
 2	VolunteerTasksController#complete_task
 1	VolunteerTasksController#create

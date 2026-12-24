@@ -7,9 +7,8 @@ require "rails_helper"
 # button from Turbo's page cache.
 #
 # The server clock is frozen with travel_to; the browser keeps its real clock,
-# so the visible week (Sun 2026-11-08 .. Sat 2026-11-14) is chosen through the
-# page's own "recall dates on refresh" localStorage key
-# (fullCalendarDefaultDateStaffCalendar), set at login before any page loads.
+# so the visible week (Sun 2026-11-08 .. Sat 2026-11-14) is chosen by the date
+# in the page's address.
 
 RSpec.describe "Staff calendar under Turbo navigation", type: :system do
   include ActiveSupport::Testing::TimeHelpers
@@ -24,8 +23,10 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
 
   around { |ex| travel_to(Time.zone.local(2026, 11, 11, 12)) { ex.run } }
 
+  let(:calendar_path) { staff_my_calendar_index_path(date: "2026-11-11") }
+
   def start_on(path)
-    log_in_as(staff, to: path, local_storage: { fullCalendarDefaultDateStaffCalendar: "2026-11-11T12:00:00.000Z" })
+    log_in_as(staff, to: path)
     expect(page).to have_current_path(path)
   end
 
@@ -39,16 +40,16 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
 
   it "draws the calendar after a Turbo visit from another staff page", js: true, skip_bullet: true do
     start_on(staff_dashboard_index_path)
-    turbo_visit_and_wait(staff_my_calendar_index_path)
+    turbo_visit_and_wait(calendar_path)
     expect_drawn_once
   end
 
   it "draws the calendar once when the back button restores it from the cache", js: true, skip_bullet: true do
-    start_on(staff_my_calendar_index_path)
+    start_on(calendar_path)
     expect_drawn_once
     turbo_visit_and_wait(staff_dashboard_index_path)
     page.go_back
-    expect(page).to have_current_path(staff_my_calendar_index_path)
+    expect(page).to have_current_path(calendar_path)
     expect_drawn_once
   end
 end

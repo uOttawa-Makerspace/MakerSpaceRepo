@@ -144,6 +144,8 @@ class JobOrdersController < SessionsController
   def user_approval
     if change_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES)
       notify_user_decision(rendered: false)
+      # The team is mailed, the customer's confirmation is dropped.
+      warn_customer_not_mailed("job_orders.alerts.customer_not_emailed_deleted")
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -625,10 +627,10 @@ class JobOrdersController < SessionsController
 
   # For staff, beside the usual answer of an action whose customer mail ApplicationMailer drops: it was not sent, and
   # nothing failed.
-  def warn_customer_not_mailed
+  def warn_customer_not_mailed(key = "job_orders.alerts.no_email_customer_deleted")
     return unless @job_order.display_user&.deleted?
 
-    flash[:alert_yellow] = t("job_orders.alerts.no_email_customer_deleted")
+    flash[:alert_yellow] = t(key)
   end
 
   def notice_status_updated(rendered: false)

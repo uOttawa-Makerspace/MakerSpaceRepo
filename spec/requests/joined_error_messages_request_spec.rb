@@ -170,6 +170,21 @@ RSpec.describe "Alerts naming several problems", type: :request do
     expect(flash[:alert]).to eq("No one was certified. ada: A level is required. bob: A level is required.")
   end
 
+  it "names the trainees who were not certified by username, however they were enrolled" do
+    space = create(:space)
+    trainer = sign_in_as(:staff, space: space)
+    session = create(:training_session, user: trainer, space: space, level: "Beginner")
+    %w[cy bob ada].each { |name| session.users << create(:user, username: name) }
+    allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+      original.call(**attributes.merge(level: "Expert"))
+    end
+
+    post certify_trainees_staff_training_session_path(session)
+
+    expect(flash[:alert]).to eq("No one was certified. ada: A level is required. bob: A level is required. " \
+      "cy: A level is required.")
+  end
+
   {
     "en" => ["Your password was not changed:",
              "Password is too short. Password does not have enough unique characters."],

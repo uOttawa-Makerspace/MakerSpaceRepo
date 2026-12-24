@@ -7,6 +7,7 @@ import { Tooltip } from "bootstrap";
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import { applyEventBackground } from "../src/calendar_background.js";
+import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
 import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
 
@@ -21,14 +22,18 @@ const escapeHtml = (text) =>
   );
 
 // A repeating row's rule as rrule.js writes it back, which is how the page has
-// always handed it to the calendar; a rule it cannot read is drawn as sent.
-function readRule(row) {
+// always handed it to the calendar. The row of a rule it cannot read is drawn
+// once, at its own start: the calendar's plugin cannot read that rule either.
+export function readRule(row) {
   if (!row.rrule) return row;
   try {
     return { ...row, rrule: rrulestr(row.rrule).toString() };
   } catch (error) {
     console.error("Error parsing rrule:", error, row.rrule);
-    return row;
+    const once = { ...row };
+    delete once.rrule;
+    delete once.duration;
+    return once;
   }
 }
 
@@ -89,7 +94,7 @@ export default class extends TypedController {
     this.texts = calendarTexts(this.calendarTarget);
     this.calendar = pageCalendar(
       this.calendarTarget,
-      this.calendarOptions(),
+      datedByAddress(this.calendarOptions()),
       rrulePlugin,
       interactionPlugin,
     );
@@ -217,18 +222,18 @@ export default class extends TypedController {
   // The address lists the unticked boxes of each kind, so a reload or a
   // shared link shows the same calendar.
   rememberHidden() {
-    const url = new URL(window.location.href);
-    Object.entries({
-      hidden_staff: this.staffTargets,
-      hidden_staff_events: this.staffEventsTargets,
-      hidden_events: this.eventTypeTargets,
-      hidden_calendars: this.importedCalendarTargets,
-    }).forEach(([param, boxes]) => {
-      const hidden = [...unticked(boxes)];
-      if (hidden.length) url.searchParams.set(param, hidden.join(","));
-      else url.searchParams.delete(param);
+    replaceAddress((params) => {
+      Object.entries({
+        hidden_staff: this.staffTargets,
+        hidden_staff_events: this.staffEventsTargets,
+        hidden_events: this.eventTypeTargets,
+        hidden_calendars: this.importedCalendarTargets,
+      }).forEach(([param, boxes]) => {
+        const hidden = [...unticked(boxes)];
+        if (hidden.length) params.set(param, hidden.join(","));
+        else params.delete(param);
+      });
     });
-    window.history.pushState({}, "", url.toString());
   }
 
   calendarOptions() {
@@ -254,7 +259,6 @@ export default class extends TypedController {
       eventDidMount: (info) => this.decorate(info),
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
-      initialDate: localStorage.fullCalendarDefaultDateAdmin,
       datesSet: (info) => this.showRange(info),
       eventsSet: (events) => this.showHours(events),
       eventSources: [...this.edited, this.importedSource()],
@@ -287,11 +291,8 @@ export default class extends TypedController {
     }
   }
 
-  // Remembers the date shown, and gives the draft buttons the range shown.
+  // Gives the draft buttons the range shown.
   showRange(info) {
-    localStorage.fullCalendarDefaultDateAdmin = new Date(
-      info.view.currentStart,
-    ).toISOString();
     this.viewStartTargets.forEach((field) => (field.value = info.startStr));
     this.viewEndTargets.forEach((field) => (field.value = info.endStr));
     const { publishDrafts, deleteDrafts } = this.texts;

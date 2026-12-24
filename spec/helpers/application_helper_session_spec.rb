@@ -54,6 +54,25 @@ RSpec.describe ApplicationHelper do
     expect(host.session[:user_id]).to eq(second.id)
   end
 
+  it "drops the recently opened projects when another member signs in" do
+    host.session[:user_id] = first.id
+    host.cookies[:recently_viewed] = "list"
+
+    host.sign_in(second.username, password)
+
+    expect(host.cookies).not_to have_key(:recently_viewed)
+  end
+
+  it "keeps the recently opened projects of a visitor, of the same member, and after a refusal" do
+    host.cookies[:recently_viewed] = "list"
+
+    host.sign_in(second.username, password)
+    host.sign_in(second.username, password)
+    host.sign_in(first.username, "wrong")
+
+    expect(host.cookies[:recently_viewed]).to eq("list")
+  end
+
   it "a failed sign_in leaves the memoized user alone" do
     host.session[:user_id] = first.id
     expect(host.current_user).to eq(first)

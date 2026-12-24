@@ -11,7 +11,7 @@
 <% end %>
 
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t("msr_mailer.account.hello", name: @staff.name) %></p>
-<% trainee = DisplayUser.marked(@user.name.titleize, deleted: @user.deleted?) %>
+<% trainee = DisplayUser.marked(@user.name, deleted: @user.deleted?) %>
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
   <%= t(".responsible") %>
   <b><%= t(".session", training: @training_session.training.localized_name, date: l(@training_session.created_at, format: :exam_session_mail)) %></b> </br>
@@ -21,7 +21,7 @@
   <% elsif @result == :failed_no_questions %>
     <%= t(".no_retake") %>
   <% else %>
-    <% unless @exam.status == "passed" %>
+    <% unless @exam.status == "passed" || @result == :failed_account_deleted %>
       <%= t(".retry") %> <br />
     <% end %>
     <%= t(".no_action") %>

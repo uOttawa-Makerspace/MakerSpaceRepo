@@ -1,6 +1,6 @@
 <section class="page-contents">
   <div>
-    <h2 class="text-center pt-2 mb-5">Viewing <strong><%= "#{@user.name.titleize}'s" %></strong> Training Sessions</h2>
+    <h2 class="text-center pt-2 mb-5">Viewing <strong><%= "#{@user.name}'s" %></strong> Training Sessions</h2>
     <div class="input-group w-50 mx-auto">
     <input type="text" class="form-control " id="query" onkeyup="findSession('sessions-table')" placeholder=" Find by: date, training, course, username  ">
     <i class="fa-solid fa-magnifying-glass input-group-text fa-2x pe-2"></i>
@@ -60,7 +60,7 @@
                  <div class="count-holder" style="display:inline">
                   <%= sesh.display_users.length %>
                   <div id="sesh-users" style="display:inline" data-floating-popup-target="popup">
-                    <% sesh.display_users.each do |user| %>
+                    <% sesh.trainees_by_name.each do |user| %>
                       <div class="clickable-username">
                         <%= staff_user_link(user, class: 'user-link') %> <br>
                       </div>

@@ -66,6 +66,8 @@
                     <%= f.hidden_field :utc_end_time, id: "utc_end_time", data: { unavailability_form_target: "utcEnd" } %>
                     <%= f.hidden_field :recurrence_rule, id: "recurrence_rule_field", data: { unavailability_form_target: "ruleField" } %>
                     <%= hidden_field_tag :keep_series_times, "1", id: "keep_series_times", disabled: true, data: { unavailability_form_target: "keepTimes" } %>
+                    <%# The occurrence the dialog was opened on, for "update this"; filled like the delete forms' %>
+                    <%= hidden_field_tag :start_date, nil, id: nil, data: { unavailability_form_target: "occurrenceStart" } %>
 
                     <div id="accordion" class="accordion mt-3">
                         <div class="accordion-item">
@@ -125,13 +127,13 @@
                     <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
                         <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_single_form", data: { unavailability_form_target: "deleteForm" } } do %>
                             <%= hidden_field_tag :scope, "single" %>
-                            <%= hidden_field_tag :start_date, nil, class: "delete_start_date", data: { unavailability_form_target: "deleteStartDate" } %>
+                            <%= hidden_field_tag :start_date, nil, class: "delete_start_date", data: { unavailability_form_target: "occurrenceStart" } %>
                             <%= submit_tag "This event", class: "dropdown-item py-2 text-start" %>
                         <% end %>
 
                         <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_following_form", data: { unavailability_form_target: "deleteForm", repeating_only: true } } do %>
                             <%= hidden_field_tag :scope, "following" %>
-                            <%= hidden_field_tag :start_date, nil, class: "delete_start_date", data: { unavailability_form_target: "deleteStartDate" } %>
+                            <%= hidden_field_tag :start_date, nil, class: "delete_start_date", data: { unavailability_form_target: "occurrenceStart" } %>
                             <%= submit_tag "This and following events", class: "dropdown-item py-2 text-start" %>
                         <% end %>
 

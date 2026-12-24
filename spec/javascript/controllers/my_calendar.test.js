@@ -118,6 +118,7 @@ afterEach(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
   tooltips.length = 0;
   disposed.length = 0;
   globalThis.requestAnimationFrame = (fn) => fn();
@@ -175,25 +176,27 @@ describe("my calendar", () => {
     );
   });
 
-  it("starts at the remembered date and overlap setting", async () => {
+  it("starts at the date in the address and the remembered overlap setting", async () => {
     localStorage.fullCalendarEventOverlap = "true";
-    localStorage.fullCalendarDefaultDateStaffCalendar = "2026-03-02T00:00:00Z";
+    window.history.replaceState(null, "", "/?date=2026-03-02");
     const cal = await boot();
     expect(cal.options.slotEventOverlap).toBe(true);
-    expect(cal.options.initialDate).toBe("2026-03-02T00:00:00Z");
+    expect(cal.options.initialDate).toEqual(new Date("2026-03-02"));
     expect(cal.options.customButtons.toggleEventOverlap.text).toBe(
       "Disable Event Overlap",
     );
   });
 
-  it("remembers the first day of the view", async () => {
+  it("keeps the date shown in the address", async () => {
     const cal = await boot();
     cal.options.datesSet({
-      view: { currentStart: new Date("2026-11-02T00:00:00Z") },
+      view: {
+        currentStart: new Date("2020-11-01T00:00:00Z"),
+        currentEnd: new Date("2020-11-08T00:00:00Z"),
+        calendar: { getDate: () => new Date("2020-11-02T00:00:00Z") },
+      },
     });
-    expect(localStorage.fullCalendarDefaultDateStaffCalendar).toBe(
-      "2026-11-02T00:00:00.000Z",
-    );
+    expect(window.location.search).toBe("?date=2020-11-02");
   });
 
   it("toggles event overlap, remembers it and relabels the button", async () => {

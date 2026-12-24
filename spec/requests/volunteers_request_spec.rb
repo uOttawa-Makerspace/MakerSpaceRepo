@@ -194,11 +194,10 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
 
       active = listed("active-volunteers")
       inactive = listed("inactive-volunteers")
-      expect(active.map(&:first)).to eq(%w[Amy Dora])
-      expect(inactive.map(&:first)).to eq(%w[Anna Ben])
+      expect(active.map(&:first)).to eq(%w[amy Dora])
+      expect(inactive.map(&:first)).to eq(%w[anna Ben])
       (active + inactive).each do |name, text|
-        label = names.keys.find { |given| given.casecmp?(name) }
-        expect(text).to include("Session of #{label}", "Project of #{label}", "Chore of #{label}")
+        expect(text).to include("Session of #{name}", "Project of #{name}", "Chore of #{name}")
       end
       expect(response.body).not_to include("Aaron Other")
       expect(response.body).not_to include("Abel Other")

@@ -198,6 +198,47 @@ RSpec.describe RecurrenceRuleValidator do
     end
   end
 
+  describe "a value the calendars cannot read" do
+    # One list for both sides: the browser half is spec/javascript/calendars/recurrence_rule_texts.test.js, which gives
+    # each `feed` text (what the events feed sends) to rrule.js.
+    texts = JSON.parse(File.read(File.expand_path("../fixtures/files/recurrence_rule_texts.json", __dir__)))
+    refused = texts["refused_and_unreadable_by_the_browser"].map { |text| text["stored"] } + texts["refused"]
+
+    refused.each do |rule|
+      it "is refused: #{rule.inspect}" do
+        expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE])
+      end
+    end
+
+    texts["refused_by_name"].each do |name, rule|
+      it "is refused: #{name}" do
+        expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE])
+      end
+    end
+
+    texts["accepted"].each do |text|
+      it "is not one of these: #{text['stored'].inspect}" do
+        expect(errors_for(text["stored"])).to be_empty
+      end
+    end
+
+    it "is sent to the browser as the shared list has it" do
+      (texts["accepted"] + texts["refused_and_unreadable_by_the_browser"]).each do |text|
+        sent = RecurrenceRule.new(text["stored"], Time.utc(2027, 3, 1, 15)).in_toronto_time
+        expect(sent).to eq(text["feed"]), text["stored"]
+      end
+    end
+
+    it "keeps the message a rule already had" do
+      expect(errors_for("RRULE:FREQ=HOURLY\nEXDATE:20271308")).to eq([RecurrenceRuleValidator::MESSAGE])
+    end
+
+    it "is judged by none of this in an imported calendar, whose rules are as before" do
+      start = RecurrenceRule::ZONE.local(2027, 1, 5, 9)
+      expect(described_class.error_for("RRULE:FREQ=DAILY;UNTIL= 20270331", start, described_class::IMPORTED)).to be_nil
+    end
+  end
+
   describe "a rule that never has an occurrence" do
     let(:never) { I18n.t("errors.calendar.rule_never_repeats") }
     let(:start) { RecurrenceRule::ZONE.local(2027, 1, 31, 9) }

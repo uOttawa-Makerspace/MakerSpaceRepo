@@ -51,7 +51,7 @@
 
               <td class="username">
                 <% if q.user %>
-                  <%= link_to q.user.name.titleize, user_path(q.user.username) %>
+                  <%= link_to q.user.name, user_path(q.user.username) %>
                 <% else %>
                   <%= t('users.deleted_user') %>
                 <% end %>

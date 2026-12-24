@@ -119,7 +119,7 @@
                         </div>
                         <div>
                           <%= link_to user_path(v.username), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" do %>
-                            <%= v.name.to_s.titleize %>
+                            <%= v.name %>
                           <% end %>
                           <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, class: "mt-1") do %>
                             <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.list.active') %>
@@ -240,7 +240,7 @@
                         </div>
                         <div>
                           <%= link_to user_path(v.username), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" do %>
-                            <%= v.name.to_s.titleize %>
+                            <%= v.name %>
                           <% end %>
                           <%= render BadgeComponent.new(kind: :neutral, look: :soft, pill: true, small: true, class: "mt-1") do %>
                             <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.list.inactive') %>
