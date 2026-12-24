@@ -231,6 +231,15 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Saturday shift")
     end
 
+    it "opens with the calendar brought up the window", js: true, skip_bullet: true do
+      page.driver.browser.manage.window.resize_to(1280, 700)
+      open_admin_calendar
+
+      wait_until("the page did not scroll to the calendar") do
+        page.evaluate_script("document.getElementById('calendar').getBoundingClientRect().top").round == 180
+      end
+    end
+
     it "remembers the event overlap setting in the browser", js: true, skip_bullet: true do
       open_admin_calendar
 

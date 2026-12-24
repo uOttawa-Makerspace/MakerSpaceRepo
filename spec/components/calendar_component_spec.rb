@@ -14,9 +14,13 @@ RSpec.describe CalendarComponent, type: :component do
     page = draw
 
     expect(page.css(".calendar-frame > #calendar_container[hidden][#{target}=container]")).to be_present
-    status = "#calendar_container > .alert.alert-warning[role=status][hidden]"
+    column = "#calendar_container > div > div"
+    status = "#{column} > [role=status] > .alert.alert-warning[hidden]"
     expect(page.css("#{status}[#{target}=failures]")).to be_present
-    expect(page.css("#calendar_container > #calendar[#{target}=calendar]")).to be_present
+    area = "#{column} > .calendar-frame-area"
+    expect(page.css("#{area} > #calendar[#{target}=calendar]")).to be_present
+    sign = ".calendar-frame-loading[hidden][aria-hidden=true][#{target}=loading]"
+    expect(page.css("#{area} > #{sign}")).to be_present
     spinner = page.css(".calendar-frame > #spinner_container.calendar-frame-spinner[#{target}=spinner]")
     expect(spinner.css("> .spinner-border[role=status]")).to be_present
   end
@@ -40,18 +44,21 @@ RSpec.describe CalendarComponent, type: :component do
   it "puts the above slot before the calendar" do
     page = draw { |frame| frame.with_above { "<button>Add</button>".html_safe } }
 
-    expect(page.css("#calendar_container > button:first-child + .alert + #calendar")).to be_present
+    column = "#calendar_container > button:first-child + div > div"
+    expect(page.css("#{column} > [role=status] + .calendar-frame-area")).to be_present
   end
 
   it "gives the calendar the whole row when there is no sidebar" do
-    expect(draw.at_css("#calendar")["class"]).to be_nil
+    expect(draw.css("#calendar_container > .row, #calendar_container .col-md-9")).to be_empty
   end
 
   it "sets the sidebar slot in a column beside the calendar" do
     page = draw { |frame| frame.with_sidebar { "<p>Staff</p>".html_safe } }
 
     expect(page.css("#calendar_container > .row > .col-md-3 > p")).to be_present
-    expect(page.css("#calendar_container > .row > .col-md-3 + #calendar.col-md-9")).to be_present
+    beside = "#calendar_container > .row > .col-md-3 + .col-md-9"
+    expect(page.css("#{beside} > .calendar-frame-area > #calendar")).to be_present
+    expect(page.css(".col-md-9 > [role=status] + .calendar-frame-area")).to be_present
   end
 
   it "takes the page's attributes on the frame, and no unknown option" do

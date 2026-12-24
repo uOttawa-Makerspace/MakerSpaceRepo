@@ -1,14 +1,21 @@
 <%= tag.div(**html_attributes(class: "calendar-frame")) do %>
   <%= tag.div(id: "#{@id}_container", hidden: true, data: target("container")) do %>
     <%= above %>
-    <%= tag.div(class: "alert alert-warning", role: "status", hidden: true, data: target("failures")) %>
-    <% if sidebar? %>
-      <div class="row">
+    <%= tag.div(class: ("row" if sidebar?)) do %>
+      <% if sidebar? %>
         <div class="col-md-3"><%= sidebar %></div>
-        <%= calendar_element %>
-      </div>
-    <% else %>
-      <%= calendar_element %>
+      <% end %>
+      <%= tag.div(class: ("col-md-9 w-md-100" if sidebar?)) do %>
+        <%# In the calendar's own column, so that it is on screen with it on a narrow window. %>
+        <div role="status">
+          <%= tag.div(class: "alert alert-warning", hidden: true, data: target("failures")) %>
+        </div>
+        <div class="calendar-frame-area">
+          <%# Beside the calendar element, not in it: the script empties the element it draws on. %>
+          <%= tag.div(class: "calendar-frame-loading spinner-border", hidden: true, aria: { hidden: true }, data: target("loading")) %>
+          <%= tag.div(id: @id, data: target("calendar").merge(helpers.calendar_texts_data)) %>
+        </div>
+      <% end %>
     <% end %>
   <% end %>
   <% if @drawable %>

@@ -23,6 +23,20 @@
   }
 }
 
+// Over the calendar, so that nothing moves and nothing under it is kept from a
+// click.
+.calendar-frame-area {
+  position: relative;
+}
+
+.calendar-frame-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .calendar-frame-spinner {
   height: 50vh;
   display: grid;

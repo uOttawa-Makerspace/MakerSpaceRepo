@@ -58,7 +58,8 @@ class Page extends CalendarFrame {
 const PAGE = `
 <div data-controller="page" data-page-feed-value="/feed">
   <div id="container" data-page-target="container" hidden>
-    <div data-page-target="failures" hidden></div>
+    <div id="failures" data-page-target="failures" hidden></div>
+    <div id="loading" data-page-target="loading" hidden></div>
     <div data-page-target="calendar" ${textsAttribute("fr")}><p id="stale">old</p></div>
   </div>
   <div id="spinner" data-page-target="spinner"></div>
@@ -114,6 +115,41 @@ describe("the calendar frame", () => {
     await settle();
 
     expect(calendar.destroyed).toBe(true);
+  });
+
+  it("shows the sign while a feed is on its way", async () => {
+    const calendar = await boot();
+    const sign = document.getElementById("loading");
+
+    calendar.options.loading(true);
+    expect(sign.hidden).toBe(false);
+    calendar.options.loading(false);
+    expect(sign.hidden).toBe(true);
+  });
+
+  it("lists what each failed feed is missing, until that feed answers", async () => {
+    const calendar = await boot();
+    const line = document.getElementById("failures");
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector("[data-controller]"),
+      "page",
+    );
+    const lines = () => [...line.children].map((child) => child.textContent);
+
+    controller.setFailures("events", ["no <b>events</b>"]);
+    controller.failureHandlers("imported").failure();
+    expect(lines()).toEqual([
+      "no <b>events</b>",
+      "Les calendriers importés n'ont pas pu être chargés. Essayez de recharger la page.",
+    ]);
+    expect(line.querySelector("b")).toBeNull();
+
+    controller.failureHandlers("events").success();
+    expect(lines()).toHaveLength(1);
+    expect(line.hidden).toBe(false);
+    controller.failureHandlers("imported").success();
+    expect(line.hidden).toBe(true);
+    expect(calendar.rendered).toBe(true);
   });
 
   it("colours an event and gives it a tooltip of text, disposed with it", async () => {

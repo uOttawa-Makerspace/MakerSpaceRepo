@@ -45,6 +45,15 @@ export const CALENDAR_TEXTS = {
       counting: "Counting drafts…",
       failed: "The drafts could not be counted. Close this menu and try again.",
     },
+    loadFailed: {
+      events: "Events could not be loaded. Try reloading the page.",
+      unavailabilities:
+        "Unavailabilities could not be loaded. Try reloading the page.",
+      imported:
+        "Imported calendars could not be loaded. Try reloading the page.",
+      shifts: "Your work schedule could not be loaded. Try reloading the page.",
+      calendar: "Your calendar could not be loaded. Try reloading the page.",
+    },
     hours: "{hours} hrs",
     book: "Book",
   },
@@ -92,6 +101,18 @@ export const CALENDAR_TEXTS = {
       counting: "Décompte des brouillons…",
       failed:
         "Impossible de compter les brouillons. Fermez ce menu et réessayez.",
+    },
+    loadFailed: {
+      events:
+        "Les événements n'ont pas pu être chargés. Essayez de recharger la page.",
+      unavailabilities:
+        "Les indisponibilités n'ont pas pu être chargées. Essayez de recharger la page.",
+      imported:
+        "Les calendriers importés n'ont pas pu être chargés. Essayez de recharger la page.",
+      shifts:
+        "Votre horaire de travail n'a pas pu être chargé. Essayez de recharger la page.",
+      calendar:
+        "Votre calendrier n'a pas pu être chargé. Essayez de recharger la page.",
     },
     hours: "{hours} h",
     book: "Réserver",

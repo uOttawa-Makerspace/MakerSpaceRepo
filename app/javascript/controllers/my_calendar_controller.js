@@ -1,5 +1,6 @@
 import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { relabel } from "../src/page_calendar.js";
+import { rangeSource } from "../src/range_source.js";
 
 // Stimulus defines the value accessors at runtime; this tells the type checker.
 const TypedController = /** @type {new () => CalendarFrameController & {
@@ -13,6 +14,12 @@ export default class extends TypedController {
 
   connect() {
     this.onlyShowMyShifts = false;
+    this.feed = rangeSource(
+      "shifts",
+      this.feedUrlValue,
+      (rows) => rows,
+      (rows) => rows,
+    );
     super.connect();
   }
 
@@ -30,7 +37,7 @@ export default class extends TypedController {
           click: () => this.toggleOthersShifts(),
         },
       },
-      events: this.feedUrlValue,
+      events: { ...this.feed, ...this.failureHandlers("shifts") },
     };
   }
 

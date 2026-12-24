@@ -84,7 +84,8 @@ export default class extends TypedController {
     // At once: the page asks for smooth scrolling, and a click aimed at the
     // sidebar while the page is still moving lands on whatever passes under it.
     window.scrollTo({
-      top: this.calendarTarget.offsetTop - 180,
+      top:
+        this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,
       behavior: "instant",
     });
   }
@@ -242,9 +243,11 @@ export default class extends TypedController {
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
-      loading: (isLoading) => this.setLoading(isLoading),
       eventsSet: (events) => this.showHours(events),
-      eventSources: [...this.edited, this.importedSource()],
+      eventSources: [...this.edited, this.importedSource()].map((source) => ({
+        ...source,
+        ...this.failureHandlers(source.id),
+      })),
     };
   }
 
@@ -294,6 +297,7 @@ export default class extends TypedController {
   // While a feed loads, FullCalendar leaves the earlier events drawn, so what
   // is on screen is not known until it has finished.
   setLoading(isLoading) {
+    super.setLoading(isLoading);
     this.loading = isLoading;
     // FullCalendar 6.1.20 calls this before it redraws, in the same call.
     queueMicrotask(() => this.writeQuestion());

@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Application } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
+import {
+  answer,
+  askWeek,
+  delivered,
+  holdRequests,
+} from "../calendars/feed_requests.js";
 
 const created = [];
 vi.mock("@fullcalendar/core", () => ({
@@ -69,6 +75,8 @@ const page = (lang) => `
     <div id="calendar" data-my-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </div>
   <div id="spinner_container" data-my-calendar-target="spinner"></div>
+  <div id="failures" data-my-calendar-target="failures" hidden></div>
+  <div data-my-calendar-target="loading" hidden></div>
 </div>
 <span class="fc-toggleOthersShifts-button" id="foreign"></span>`;
 
@@ -112,6 +120,7 @@ const { default: MyCalendar } =
 let application;
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   application?.stop();
   document.body.innerHTML = "";
 });
@@ -162,13 +171,66 @@ describe("my calendar", () => {
 
   it("reads the events of the space and shows the calendar", async () => {
     const cal = await boot();
-    expect(cal.options.events).toBe("/staff/my_calendar/json/3");
+    holdRequests();
+    askWeek(cal);
+    expect(fetch).toHaveBeenCalledWith(
+      "/staff/my_calendar/json/3?start=2027-03-14&end=2027-03-14%2B7",
+      { headers: { Accept: "application/json" } },
+    );
     expect(cal.rendered).toBe(true);
     expect(document.getElementById("calendar_container").hidden).toBe(false);
     expect(document.getElementById("spinner_container").hidden).toBe(true);
     expect(cal.options.customButtons.toggleEventOverlap.text).toBe(
       "Enable Event Overlap",
     );
+  });
+
+  const failed =
+    "Your work schedule could not be loaded. Try reloading the page.";
+
+  it("says that the shifts could not be loaded, until they are", async () => {
+    const cal = await boot();
+    const line = document.getElementById("failures");
+    const requests = holdRequests();
+
+    const first = askWeek(cal);
+    requests[0](answer([], { status: 500 }));
+    await first;
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toBe(failed);
+
+    const again = askWeek(cal);
+    requests[1](answer([]));
+    await again;
+    expect(line.hidden).toBe(true);
+  });
+
+  it("says nothing of a failure of a week no longer shown", async () => {
+    const cal = await boot();
+    const requests = holdRequests();
+    askWeek(cal, "2027-03-14");
+    const shown = askWeek(cal, "2027-03-21");
+
+    requests[1](answer([]));
+    await shown;
+    requests[0](answer([], { status: 500 }));
+    await delivered();
+
+    expect(document.getElementById("failures").hidden).toBe(true);
+  });
+
+  it("keeps the line of the week shown when an earlier week answers late", async () => {
+    const cal = await boot();
+    const requests = holdRequests();
+    askWeek(cal, "2027-03-14");
+    const shown = askWeek(cal, "2027-03-21");
+
+    requests[1](answer([], { status: 500 }));
+    await shown;
+    requests[0](answer([]));
+    await delivered();
+
+    expect(document.getElementById("failures").textContent).toBe(failed);
   });
 
   it("starts at the date in the address and the remembered overlap setting", async () => {

@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Application, Controller } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
+import {
+  answer,
+  askWeek,
+  delivered,
+  holdRequests,
+} from "../calendars/feed_requests.js";
 
 const created = [];
 vi.mock("@fullcalendar/core", () => ({
@@ -50,13 +56,14 @@ const { default: UnavailabilitiesCalendar } =
   await import("../../../app/javascript/controllers/unavailabilities_calendar_controller.js");
 
 const PAGE = `
-<div data-controller="unavailabilities-calendar" data-unavailabilities-calendar-feed-url-value="/staff/unavailabilities/json" data-unavailabilities-calendar-failure-template-value="{host} could not be loaded" data-unavailabilities-calendar-unknown-host-value="a linked calendar" data-unavailabilities-calendar-feed-failure-value="Your calendar could not be loaded" data-unavailabilities-calendar-unavailability-form-outlet="#modal" data-unavailabilities-calendar-imported-event-details-outlet="#details">
+<div data-controller="unavailabilities-calendar" data-unavailabilities-calendar-feed-url-value="/staff/unavailabilities/json" data-unavailabilities-calendar-failure-template-value="{host} could not be loaded" data-unavailabilities-calendar-unknown-host-value="a linked calendar" data-unavailabilities-calendar-unavailability-form-outlet="#modal" data-unavailabilities-calendar-imported-event-details-outlet="#details">
   <div id="calendar_container" data-unavailabilities-calendar-target="container" hidden>
     <button id="addUnavailabilityButton" data-action="click->unavailabilities-calendar#addUnavailability"></button>
     <div id="calendar" data-unavailabilities-calendar-target="calendar" ${textsAttribute()}><p id="stale">old</p></div>
   </div>
   <div id="spinner_container" data-unavailabilities-calendar-target="spinner"></div>
   <div id="failures" data-unavailabilities-calendar-target="failures" hidden></div>
+  <div data-unavailabilities-calendar-target="loading" hidden></div>
 </div>
 <div id="modal" data-controller="unavailability-form"></div>
 <div id="details" data-controller="imported-event-details"></div>`;
@@ -102,6 +109,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   application?.stop();
   document.body.innerHTML = "";
 });
@@ -119,7 +127,13 @@ describe("staff unavailabilities calendar", () => {
     expect(document.getElementById("stale")).toBeNull();
     document.dispatchEvent(new Event("turbo:load"));
     expect(created).toHaveLength(1);
-    expect(cal.options.events.url).toBe("/staff/unavailabilities/json");
+    const requests = holdRequests();
+    askWeek(cal);
+    expect(requests).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "/staff/unavailabilities/json?start=2027-03-14&end=2027-03-14%2B7",
+      { headers: { Accept: "application/json" } },
+    );
     expect(cal.rendered).toBe(true);
     expect(document.getElementById("calendar_container").hidden).toBe(false);
     expect(document.getElementById("spinner_container").hidden).toBe(true);
@@ -134,6 +148,25 @@ describe("staff unavailabilities calendar", () => {
     await settle();
     expect(closeSaved).toHaveBeenCalledWith(document.getElementById("modal"));
     expect(cal.refetched).toBe(true);
+  });
+
+  it("asks the server again for the week shown after a save", async () => {
+    const cal = await boot();
+    const requests = holdRequests();
+    const before = askWeek(cal);
+    requests[0](answer([{ id: "old" }]));
+    expect((await before).rows).toEqual([{ id: "old" }]);
+
+    application
+      .getControllerForElementAndIdentifier(
+        document.querySelector("[data-controller]"),
+        "unavailabilities-calendar",
+      )
+      .saved();
+    const after = askWeek(cal);
+    requests[1](answer([{ id: "old" }, { id: "new" }]));
+
+    expect((await after).rows).toEqual([{ id: "old" }, { id: "new" }]);
   });
 
   it("destroys the calendar when the element leaves the page", async () => {
@@ -205,22 +238,29 @@ describe("staff unavailabilities calendar", () => {
   });
 
   describe("linked calendars that could not be loaded", () => {
-    const response = (value) => ({
-      headers: new Headers(
-        value ? { "X-Failed-Calendars": JSON.stringify(value) } : {},
-      ),
-    });
     const failures = () => document.getElementById("failures");
+    const lines = () => [...failures().children].map((c) => c.textContent);
+    const named = (value) => ({
+      headers: value ? { "X-Failed-Calendars": JSON.stringify(value) } : {},
+    });
+    let week = 0;
+
+    // Loads another week, answered with these rows and this header.
+    async function load(cal, options, rows = []) {
+      const requests = holdRequests();
+      const asked = askWeek(cal, `week-${(week += 1)}`);
+      requests[0](answer(rows, options));
+      return asked;
+    }
 
     it("names each failed host as text and shows the area", async () => {
       const cal = await boot();
-      const kept = cal.options.events.success(
-        [{ id: "e" }],
-        response(["a.example", "<b>b</b>.example"]),
-      );
-      expect(kept).toBeUndefined();
+      const loaded = await load(cal, named(["a.example", "<b>b</b>.example"]), [
+        { id: "e" },
+      ]);
+      expect(loaded.rows).toEqual([{ id: "e" }]);
       expect(failures().hidden).toBe(false);
-      expect([...failures().children].map((c) => c.textContent)).toEqual([
+      expect(lines()).toEqual([
         "a.example could not be loaded",
         "<b>b</b>.example could not be loaded",
       ]);
@@ -229,7 +269,7 @@ describe("staff unavailabilities calendar", () => {
 
     it("names a link whose host could not be read as a linked calendar", async () => {
       const cal = await boot();
-      cal.options.events.success([], response([null]));
+      await load(cal, named([null]));
       expect(failures().textContent).toBe(
         "a linked calendar could not be loaded",
       );
@@ -237,11 +277,11 @@ describe("staff unavailabilities calendar", () => {
 
     it("replaces earlier lines with one message when the feed itself fails", async () => {
       const cal = await boot();
-      cal.options.events.success([], response(["a.example"]));
-      cal.options.events.failure(new Error("down"));
+      await load(cal, named(["a.example"]));
+      await load(cal, { status: 500 });
       expect(failures().hidden).toBe(false);
-      expect([...failures().children].map((c) => c.textContent)).toEqual([
-        "Your calendar could not be loaded",
+      expect(lines()).toEqual([
+        "Your calendar could not be loaded. Try reloading the page.",
       ]);
     });
 
@@ -249,8 +289,8 @@ describe("staff unavailabilities calendar", () => {
       const cal = await boot();
       const events = [{ id: "e" }];
       for (const raw of ["not json", '{"a":1}', '"host"', "[1]", '["a",{}]']) {
-        const answer = { headers: new Headers({ "X-Failed-Calendars": raw }) };
-        expect(() => cal.options.events.success(events, answer)).not.toThrow();
+        const headers = { "X-Failed-Calendars": raw };
+        expect((await load(cal, { headers }, events)).rows).toEqual(events);
         expect(failures().hidden).toBe(true);
         expect(failures().children).toHaveLength(0);
       }
@@ -258,16 +298,46 @@ describe("staff unavailabilities calendar", () => {
 
     it("shows a host with replacement patterns exactly as it is", async () => {
       const cal = await boot();
-      cal.options.events.success([], response(["a$&b$1.example"]));
+      await load(cal, named(["a$&b$1.example"]));
       expect(failures().textContent).toBe("a$&b$1.example could not be loaded");
     });
 
     it("clears the names again when every calendar loads", async () => {
       const cal = await boot();
-      cal.options.events.success([], response(["a.example"]));
-      cal.options.events.success([], response(null));
+      await load(cal, named(["a.example"]));
+      await load(cal, named(null));
       expect(failures().hidden).toBe(true);
       expect(failures().children).toHaveLength(0);
+    });
+
+    it("says nothing of a failure of a week no longer shown", async () => {
+      const cal = await boot();
+      const requests = holdRequests();
+      askWeek(cal, "2027-03-14");
+      const shown = askWeek(cal, "2027-03-21");
+
+      requests[1](answer([]));
+      await shown;
+      requests[0](answer([], { status: 500 }));
+      await delivered();
+
+      expect(failures().hidden).toBe(true);
+    });
+
+    it("keeps the line of the week shown when an earlier week answers late", async () => {
+      const cal = await boot();
+      const requests = holdRequests();
+      askWeek(cal, "2027-03-14");
+      const shown = askWeek(cal, "2027-03-21");
+
+      requests[1](answer([], { status: 500 }));
+      await shown;
+      requests[0](answer([], named(["a.example"])));
+      await delivered();
+
+      expect(lines()).toEqual([
+        "Your calendar could not be loaded. Try reloading the page.",
+      ]);
     });
   });
 

@@ -142,6 +142,8 @@ function page({ hidden = {}, lang = "en" } = {}) {
     <div id="calendar" data-admin-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </section>
   <div id="spinner_container" data-admin-calendar-target="spinner"></div>
+  <div id="failures" data-admin-calendar-target="failures" hidden></div>
+  <div id="busy" data-admin-calendar-target="loading" hidden></div>
   <div id="eventModal" data-admin-calendar-target="dialog"></div>
 </div>`;
 }

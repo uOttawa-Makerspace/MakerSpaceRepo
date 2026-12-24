@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 # The frame of a full calendar: the spinner shown until the calendar is drawn, a status line, and the calendar
-# element with its words (calendar_texts_data). The page's wrapper names the Stimulus controller that fills it,
-# one built on app/javascript/src/calendar_frame_controller.js.
+# element with its words (calendar_texts_data) under the sign that a feed is loading. The page's wrapper names the
+# Stimulus controller that fills it, one built on app/javascript/src/calendar_frame_controller.js.
 #
-# controller: that controller's identifier; the frame writes its targets (container, failures, calendar, spinner).
+# controller: that controller's identifier; the frame writes its targets (container, failures, loading, calendar,
+#             spinner).
 # id:         the id of the calendar element, which the id of its container starts with.
 # drawable:   false for a page that has no calendar to draw, which gets no spinner.
 #
@@ -30,9 +31,4 @@ class CalendarComponent < ApplicationComponent
   def spinner_id = @id == "calendar" ? "spinner_container" : "#{@id}_spinner"
 
   def target(name) = { "#{@controller}-target" => name }
-
-  def calendar_element
-    data = target("calendar").merge(helpers.calendar_texts_data)
-    tag.div(id: @id, class: sidebar? ? "col-md-9 w-md-100" : nil, data: data)
-  end
 end

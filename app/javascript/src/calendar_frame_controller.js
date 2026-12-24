@@ -18,6 +18,12 @@ function tooltipContent(title, description) {
   return content;
 }
 
+function textLine(text) {
+  const line = document.createElement("div");
+  line.textContent = text;
+  return line;
+}
+
 // Stimulus defines the target accessors at runtime; this tells the type
 // checker.
 const TypedController = /** @type {new () => Controller<HTMLElement> & {
@@ -25,16 +31,20 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   containerTarget: HTMLElement,
   spinnerTarget: HTMLElement,
   failuresTarget: HTMLElement,
+  loadingTarget: HTMLElement,
 }} */ (/** @type {unknown} */ (Controller));
 
 // What the calendar pages share: a FullCalendar drawn in the frame of
 // CalendarComponent and destroyed when the element leaves the page. A page's
-// controller extends this one and adds to plugins(), calendarOptions() and
-// decorate(); Stimulus merges its targets and values with these.
+// controller extends this one and adds to plugins(), calendarOptions(),
+// setLoading() and decorate(); Stimulus merges its targets and values with
+// these.
 export default class CalendarFrameController extends TypedController {
-  static targets = ["calendar", "container", "spinner", "failures"];
+  static targets = ["calendar", "container", "spinner", "failures", "loading"];
 
   connect() {
+    // the lines of each feed that could not be loaded
+    this.failedFeeds = new Map();
     this.texts = calendarTexts(this.calendarTarget);
     this.calendar = pageCalendar(
       this.calendarTarget,
@@ -61,6 +71,30 @@ export default class CalendarFrameController extends TypedController {
       initialView: "timeGridWeek",
       eventDidMount: (info) => this.decorate(info),
       eventWillUnmount: (info) => Tooltip.getInstance(info.el)?.dispose(),
+      loading: (isLoading) => this.setLoading(isLoading),
+    };
+  }
+
+  // Shows the sign over the calendar while a feed is on its way.
+  setLoading(isLoading) {
+    this.loadingTarget.hidden = !isLoading;
+  }
+
+  // The status line: what each feed that failed is missing, until that feed
+  // answers again (an empty list).
+  setFailures(feed, lines) {
+    this.failedFeeds.set(feed, lines);
+    const all = [...this.failedFeeds.values()].flat();
+    this.failuresTarget.replaceChildren(...all.map(textLine));
+    this.failuresTarget.hidden = all.length === 0;
+  }
+
+  // What a feed's source is given so that its failure is told, under the name
+  // the calendar's words have for it.
+  failureHandlers(feed) {
+    return {
+      success: () => this.setFailures(feed, []),
+      failure: () => this.setFailures(feed, [this.texts.loadFailed[feed]]),
     };
   }
 
