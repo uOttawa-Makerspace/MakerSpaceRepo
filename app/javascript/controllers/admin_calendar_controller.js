@@ -186,11 +186,15 @@ export default class extends TypedController {
     );
   }
 
-  // The dialog saved or deleted: close it and ask the feeds again.
+  // The dialog saved or deleted: close it and ask the feeds again, and the
+  // server about the drafts of a menu opened meanwhile.
   saved() {
     closeSaved(this.dialogTarget);
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
+    if (!this.menu) return;
+    const { toggle: target, kind } = this.menu;
+    this.countDrafts({ target, params: { kind } });
   }
 
   toggleStaff({ target }) {

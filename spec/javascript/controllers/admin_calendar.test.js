@@ -1134,4 +1134,34 @@ describe("the question of a drafts button", () => {
     );
     expect(confirm("publish").hidden).toBe(true);
   });
+
+  it("counts again for the open menu after a dialog saved", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1");
+    drafts.delete = ["event-1"];
+    await open("delete");
+    let answer;
+    const answers = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url) =>
+      url.startsWith("/admin/events/drafts/")
+        ? new Promise((resolve) => (answer = () => resolve(answers(url))))
+        : answers(url),
+    );
+    drafts.delete = ["event-1", "event-2"];
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<span data-controller="calendar-saved" data-calendar-saved-admin-calendar-outlet="[data-controller~=admin-calendar]"></span>`,
+    );
+    await loading(calendar, true);
+    draw(calendar, "event-2");
+    await loading(calendar, false);
+    expect(question("delete").textContent).toBe("Counting drafts…");
+    expect(confirm("delete").hidden).toBe(true);
+    answer();
+    await settle();
+
+    expect(question("delete").textContent).toBe("Delete 2 drafts?");
+    expect(confirm("delete").hidden).toBe(false);
+  });
 });
