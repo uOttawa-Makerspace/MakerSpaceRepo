@@ -30,6 +30,7 @@ Rails.application.config.filter_parameters += %i[
   ics_url
   calendar_url
   flag_message
+  flag_msg
   emergency_contact
   phone_number
   telephone

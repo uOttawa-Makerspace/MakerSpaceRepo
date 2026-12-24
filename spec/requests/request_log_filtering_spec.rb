@@ -152,4 +152,22 @@ RSpec.describe "The request log", type: :request do
     expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"rfid" => "[FILTERED]"'))
     expect(logged.string).not_to include("Card4821")
   end
+
+  it "leaves out the text of a flag, added or removed" do
+    member = create(:user, :regular_user)
+    post login_authentication_path, params: { username_email: create(:user, :admin).username, password: password }
+    logged.truncate(0)
+
+    post flag_users_path, params: { flagged_user: member.id, flag_message: "Text4821" }
+    put remove_flag_users_path(repo_user_id: member.id), params: { flag_msg: "Text4821" }
+
+    expect(member.reload.flag_message).to be_blank
+    expect(log_lines("Parameters:")).to match(
+      [
+        a_string_including('"flag_message" => "[FILTERED]"'),
+        a_string_including('"flag_msg" => "[FILTERED]"')
+      ]
+    )
+    expect(logged.string).not_to include("Text4821")
+  end
 end
