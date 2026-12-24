@@ -191,7 +191,7 @@
                     <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
                       <%= viewer_user_label(person) { person&.name }&.first&.upcase || "S" %>
                     </div>
-                    <%= viewer_user_label(person) { staff_user_link(person, titleize: true, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
+                    <%= viewer_user_label(person) { staff_user_link(person, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-primary text-white rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.staff') %></span>
                   </div>
                 <% end %>
@@ -214,7 +214,7 @@
                     <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
                       <%= viewer_user_label(person) { person&.name }&.first&.upcase || "V" %>
                     </div>
-                    <%= viewer_user_label(person) { staff_user_link(person, titleize: true, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
+                    <%= viewer_user_label(person) { staff_user_link(person, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.volunteer') %></span>
                   </div>
                 <% end %>

@@ -82,7 +82,7 @@ RSpec.describe "Printer pages queries", :aggregate_failures, type: :request,
       PrinterType.find_each do |type|
         last = type.printer_sessions.order(created_at: :desc).first
         expect(response.body).to include(
-          "Last Update: Printer Number: #{last.printer.number} | User: #{last.user.username.capitalize}"
+          "Last Update: Printer Number: #{last.printer.number} | User: #{last.user.username}"
         )
       end
     end
@@ -93,13 +93,14 @@ RSpec.describe "Printer pages queries", :aggregate_failures, type: :request,
       newer = create(:printer, number: "02", printer_type: type)
       unused = create(:printer, number: "01", printer_type: create(:printer_type, :Random))
       create(:printer_session, printer: newer, created_at: 2.days.ago)
-      latest = create(:printer_session, printer: older, created_at: 1.day.ago)
+      user = create(:user, :regular_user, username: "JeanLuc")
+      create(:printer_session, printer: older, user: user, created_at: 1.day.ago)
 
       get staff_printers_printers_path
 
       sections = doc.css("h2").to_h { |h2| [h2.text, h2.parent.text.squish] }
       expect(sections[type.name]).to include(
-        "Last Update: Printer Number: 01 | User: #{latest.user.username.capitalize}"
+        "Last Update: Printer Number: 01 | User: JeanLuc"
       )
       expect(sections[unused.printer_type.name]).not_to include("Last Update")
     end

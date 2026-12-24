@@ -36,11 +36,11 @@ RSpec.describe "Authors on the announcement pages",
 
         expect(response).to have_http_status(:ok)
         link = author_places(path).css("a").sole
-        expect(link.text).to eq("Ada Author")
+        expect(link.text).to eq("ada author")
         expect(link["href"]).to eq(user_path("adaauthor"))
       end
 
-      { "en" => "Ada Author (deleted account)", "fr" => "Ada Author (compte supprimé)" }.each do |locale, label|
+      { "en" => "ada author (deleted account)", "fr" => "ada author (compte supprimé)" }.each do |locale, label|
         it "shows '#{label}' without a link once the author's account is deleted (#{locale})" do
           author.update_columns(deleted: true)
 

@@ -16,7 +16,7 @@
     <tbody>
     <% @demotions.each do |demotion| %>
       <tr>
-        <td class="username"><%= link_to demotion.user.name.titleize, user_path(demotion.user.username) %></td>
+        <td class="username"><%= link_to demotion.user.name, user_path(demotion.user.username) %></td>
         <% earned_on = l(demotion.created_at, format: :admin_date) %>
         <% if (source = demotion.earned_through) %>
           <td>
