@@ -28,8 +28,7 @@ RSpec.describe "Admin calendar: moving one occurrence to another date", type: :s
   end
 
   def open_week
-    week = { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY }
-    log_in_as(admin, to: admin_calendar_index_path, local_storage: week)
+    log_in_as(admin, to: admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY))
     wait_for_admin_calendar_scripts
   end
 
