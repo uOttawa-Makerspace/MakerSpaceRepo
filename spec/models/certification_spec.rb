@@ -452,8 +452,9 @@ RSpec.describe Certification, type: :model do
     let(:certification) { create(:certification) }
 
     it "keeps the certification unchanged when the user flag cannot be written" do
-      # No real input makes this write fail, so the user's write is made to raise at its boundary.
-      allow(certification.user).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
+      # No real input makes this write fail, so the user's write is made to raise at its boundary, once both exist.
+      [certification, staff]
+      allow_any_instance_of(User).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
       expect do
         certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: staff)
       end.to raise_error(ActiveRecord::StatementInvalid)

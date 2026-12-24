@@ -56,9 +56,10 @@ class VolunteerTaskRequest < ApplicationRecord
   # the volunteer's row lock, so two requests of one user for one task approved at the same moment pay once; the
   # unique index on cc_moneys is the backstop, and an award it refuses counts as already paid. The CC money and the
   # hours are paid together: a row the database or a validation refuses raises RecordInvalid, which rolls back the
-  # other row, so a rerun pays both.
+  # other row, so a rerun pays both. The lock leaves the row open to foreign keys: completing a join holds the
+  # approver's row that way, so two staff approving each other would otherwise each wait for the other.
   def pay_award
-    display_user.with_lock { pay_hours if !award_paid? && pay_cc_money }
+    display_user.with_lock(User::GUARD_LOCK_MODE) { pay_hours if !award_paid? && pay_cc_money }
   end
 
   # Stores the member's request for the task's hours unless one is open or approved (a rejected one may be sent

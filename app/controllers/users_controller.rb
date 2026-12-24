@@ -187,15 +187,7 @@ class UsersController < SessionsController
   def flag
     if params[:flagged_user].present? and params[:flag_message].present?
       @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.flagged = true
-
-      if @flagged_user.flag_message.blank?
-        @flagged_user.flag_message = "; #{params[:flag_message]}"
-      else
-        @flagged_user.flag_message += "; #{params[:flag_message]}"
-      end
-
-      @flagged_user.save
+      @flagged_user.add_flag(params[:flag_message])
       redirect_to user_path(@flagged_user.username) and return
     else
       redirect_to user_path(@user.username) and return
@@ -205,7 +197,7 @@ class UsersController < SessionsController
   def unflag
     if params[:flagged_user].present?
       @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.update(flagged: false, flag_message: nil)
+      @flagged_user.clear_flags
       redirect_to user_path(@flagged_user.username) and return
     else
       redirect_to user_path(@user.username) and return
@@ -214,10 +206,7 @@ class UsersController < SessionsController
 
   def remove_flag
     @repo_user = User.find(params[:repo_user_id])
-    msg = params[:flag_msg]
-    @repo_user.flag_message = @repo_user.flag_message.gsub("; #{msg}", '')
-    @repo_user.flagged = (@repo_user.flag_message.blank? ? false : true)
-    @repo_user.save
+    @repo_user.remove_flag(params[:flag_msg])
     redirect_to user_path(@repo_user.username)
   end
 

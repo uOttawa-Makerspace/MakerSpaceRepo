@@ -44,13 +44,16 @@ class Certification < ApplicationRecord
   # is recorded in the user's change history with `by`; a change of the reason alone is not.
   def update_standing!(attributes, by:)
     transaction do
+      # The member's row first (the house order of locks), then this one. Both are read again, so a flag added or a
+      # demotion or restore sent at the same moment is seen.
+      user.lock!(User::GUARD_LOCK_MODE)
+      lock!
       other_flags = flag_message_without_demotion
       assign_attributes(attributes)
       self.demotion_staff = by unless active
       save!
       record_standing_change(by) if saved_change_to_active?
-      user.assign_attributes(active ? cleared_flag(other_flags) : demotion_flag(other_flags))
-      user.save!(validate: false)
+      write_user_flags(other_flags)
     end
   end
 
@@ -348,6 +351,11 @@ class Certification < ApplicationRecord
 
     sentences = [training.name_en, training.name_fr].map { |name| demotion_sentence(name, demotion_reason) }
     message.sub(sentences.find { |sentence| message.include?(sentence) }.to_s, "")
+  end
+
+  def write_user_flags(other_flags)
+    user.assign_attributes(active ? cleared_flag(other_flags) : demotion_flag(other_flags))
+    user.save!(validate: false)
   end
 
   def cleared_flag(other_flags)

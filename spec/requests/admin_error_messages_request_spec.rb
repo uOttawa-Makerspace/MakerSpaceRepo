@@ -159,14 +159,19 @@ RSpec.describe "Admin error messages", type: :request,
 
   # The controller loads the row itself, so the instance it gets is the one that refuses the save.
   def refuse_certification_save(certification)
-    allow(Certification).to receive(:unscoped).and_wrap_original do |original|
-      original.call.tap do |relation|
-        allow(relation).to receive(:find).and_return(certification)
-      end
-    end
+    hand_out(certification)
     allow(certification).to receive(:save!) do
       certification.errors.add(:base, "Refused for the spec")
       raise ActiveRecord::RecordInvalid, certification
+    end
+  end
+
+  # Certification.unscoped.find gives this instance; with a block it is the row being read again.
+  def hand_out(certification)
+    found = Certification.unscoped
+    allow(found).to receive(:find).and_return(certification)
+    allow(Certification).to receive(:unscoped).and_wrap_original do |original, &block|
+      block ? original.call(&block) : found
     end
   end
 

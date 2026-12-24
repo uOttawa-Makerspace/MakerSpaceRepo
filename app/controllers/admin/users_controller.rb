@@ -71,6 +71,8 @@ class Admin::UsersController < AdminAreaController
   def update
     rfid_error = nil
     saved = User.transaction do
+      # Read again under its lock: of two saves sent at once, only the first finds a new username to mail.
+      @edit_admin_user.lock!(User::GUARD_LOCK_MODE)
       # Handle RFID assignment separately
       rfid_error = assign_rfid_if_present
       raise ActiveRecord::Rollback if rfid_error
@@ -211,7 +213,8 @@ class Admin::UsersController < AdminAreaController
       return
     end
 
-    if user.update(username: params[:rename])
+    # Under the row lock, which reads the row again: of two equal requests at once only the first renames and mails.
+    if user.with_lock(User::GUARD_LOCK_MODE) { user.update(username: params[:rename]) }
       renamed = user.saved_change_to_username?
       flash[:notice] = renamed ? t("admin_area.users.flash.renamed") : t("admin_area.users.flash.username_unchanged")
       mail_username_change(user)
@@ -414,10 +417,14 @@ class Admin::UsersController < AdminAreaController
   # in between must not be overwritten with a stale decision.
   def toggle_user_lock_status(user)
     User.guarding_last_admin!([user.id], message: User::LAST_ADMIN_LOCK_MESSAGE,
-                                         only_if: -> { !user.lock!(User::GUARD_LOCK_MODE).locked }) do
-      user.locked ? user.admin_unlock!(by: current_user) : user.admin_lock!(by: current_user)
+                                         only_if: -> { lock_wanted?(user.lock!(User::GUARD_LOCK_MODE)) }) do
+      lock_wanted?(user) ? user.admin_lock!(by: current_user) : user.admin_unlock!(by: current_user)
     end
   end
+
+  # The state the button names. A page opened before this release posts none and still flips what is stored, for one
+  # release; remove the flip after that.
+  def lock_wanted?(user) = params.fetch(:locked) { !user.locked }.to_s == "true"
 
   # ============================================
   # Role Management

@@ -885,7 +885,8 @@ RSpec.describe "Users profile (HTTP contract)",
   end
 
   describe "flags (staff moderation)",
-    mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag"] do
+    mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag",
+                        "Flaggable*"] do
     it "staff can flag, appending messages" do
       login!(staff)
       post flag_users_path, params: { flagged_user: user.id, flag_message: "late" }
@@ -945,6 +946,102 @@ RSpec.describe "Users profile (HTTP contract)",
         expect(user.reload.flagged).to be(false)
         expect(user.flag_message).to eq("")
       end
+    end
+
+    def flag_member(text)
+      post flag_users_path, params: { flagged_user: user.id, flag_message: text }
+    end
+
+    def remove(text)
+      put remove_flag_users_path, params: { repo_user_id: user.id, flag_msg: text }
+      expect(response).to redirect_to(user_path(user.username))
+    end
+
+    def stored_flag
+      user.reload.slice(:flagged, :flag_message).symbolize_keys
+    end
+
+    it "lists a flag once, however often it is sent" do
+      login!(staff)
+      ["late", "late", "again", "late"].each { |text| flag_member(text) }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late; again")
+    end
+
+    it "adds a text that is only part of an entry already listed" do
+      user.update_columns(flagged: true, flag_message: "; late again")
+      login!(staff)
+      flag_member("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late again; late")
+    end
+
+    it "keeps a text that holds the separator as two entries, and lists it once" do
+      login!(staff)
+      2.times { flag_member("keys; late") }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys; late")
+    end
+
+    it "flags again a member whose listed message was left unflagged" do
+      user.update_columns(flagged: false, flag_message: "; late")
+      login!(staff)
+      flag_member("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late")
+    end
+
+    it "removes whole entries only" do
+      user.update_columns(flagged: true, flag_message: "; late again; late; keys late")
+      login!(staff)
+      remove("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late again; keys late")
+    end
+
+    it "removes every entry with the same text, so that pressing twice removes nothing more" do
+      user.update_columns(flagged: true, flag_message: "; late; keys; late")
+      login!(staff)
+      2.times { remove("late") }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys")
+    end
+
+    it "answers a repeated removal of the last entry, and one for a member who was never flagged" do
+      user.update_columns(flagged: true, flag_message: "; late")
+      login!(staff)
+      2.times { remove("late") }
+      expect(stored_flag).to eq(flagged: false, flag_message: "")
+
+      user.update_columns(flagged: nil, flag_message: nil)
+      remove("late")
+      expect(stored_flag).to eq(flagged: nil, flag_message: nil)
+    end
+
+    it "keeps text written before the first entry" do
+      user.update_columns(flagged: true, flag_message: "Owes a key; late")
+      login!(staff)
+      remove("Owes a key")
+      expect(stored_flag).to eq(flagged: true, flag_message: "Owes a key; late")
+
+      remove("late")
+      expect(stored_flag).to eq(flagged: true, flag_message: "Owes a key")
+    end
+
+    it "flags, removes and clears the flags of an account whose other fields no longer pass" do
+      user.update_columns(gender: "Bogus")
+      expect(user.reload).not_to be_valid
+      login!(staff)
+
+      flag_member("late")
+      flag_member("keys")
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late; keys")
+
+      remove("late")
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys")
+
+      post unflag_users_path, params: { flagged_user: user.id }
+      expect(stored_flag).to eq(flagged: false, flag_message: nil)
     end
 
     it "guest cannot remove a flag" do

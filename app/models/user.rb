@@ -19,6 +19,7 @@ class User < ApplicationRecord
   include SearchableByText
   include MailedLinks
   include EmailRequests
+  include Flaggable
 
   # ============================================
   # Constants
