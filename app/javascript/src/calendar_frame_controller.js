@@ -4,6 +4,7 @@ import { Tooltip } from "bootstrap";
 import { keptInAddress } from "./calendar_address.js";
 import { applyEventBackground } from "./calendar_background.js";
 import { calendarTexts, pageCalendar } from "./page_calendar.js";
+import { readableText } from "./readable_text.js";
 
 // The title and description are free text, so they go in as text nodes and
 // never as markup.
@@ -98,19 +99,17 @@ export default class CalendarFrameController extends TypedController {
     };
   }
 
-  // Gives the event the staff colours.
+  // Gives the event the staff colours, and text that reads on them.
   decorate(info) {
     applyEventBackground(info.el, info.event.extendedProps.background);
+    readableText(info.el);
   }
 
-  // A tooltip with the event's title and description, disposed when the
-  // event is taken off.
-  addTooltip(info) {
+  // A tooltip with the event's title (or the one given) and description,
+  // disposed when the event is taken off.
+  addTooltip(info, title = info.event.title) {
     new Tooltip(info.el, {
-      title: tooltipContent(
-        info.event.title,
-        info.event.extendedProps.description,
-      ),
+      title: tooltipContent(title, info.event.extendedProps.description),
       html: true,
       // No fade: Bootstrap finishes a fading hide() later, and breaks if the
       // event was taken off, and its tooltip disposed, in between.

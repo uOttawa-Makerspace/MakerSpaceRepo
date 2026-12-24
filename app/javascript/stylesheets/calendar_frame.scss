@@ -21,6 +21,26 @@
   .fc-event-main {
     text-align: center;
   }
+
+  // Black or white text, chosen from the colour behind (readable_text.js).
+  .fc-event[data-ink="dark"] {
+    --fc-event-text-color: var(--bs-black);
+    color: var(--bs-black);
+  }
+
+  .fc-event[data-ink="light"] {
+    --fc-event-text-color: var(--bs-white);
+    color: var(--bs-white);
+  }
+
+  // Neither reads on every stripe: the text gets a background of its own.
+  .fc-event[data-ink="plate"] {
+    .fc-event-title,
+    .fc-event-time {
+      background: rgba(var(--bs-black-rgb), 0.75);
+      color: var(--bs-white);
+    }
+  }
 }
 
 // Over the calendar, so that nothing moves and nothing under it is kept from a

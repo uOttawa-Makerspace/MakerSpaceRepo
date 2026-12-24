@@ -11,8 +11,23 @@ body:has(#admin_calendar) .container {
     overscroll-behavior: contain;
   }
 
+  // An unavailability is a thin strip in a faded staff colour, with the name
+  // only, so that shifts and events stand out.
   .unavailability {
-    outline: 2px solid red;
+    --fc-event-text-color: var(--bs-body-color);
+    color: var(--bs-body-color);
+    border-inline-start-width: 0.3em;
+    // an edge of its own: a nearly white staff colour fades into the page
+    box-shadow: 0 0 0 1px var(--bs-border-color);
+  }
+
+  .fc-timegrid-event-harness:has(> .unavailability) {
+    max-width: 1.6em;
+  }
+
+  .fc-timegrid-event.unavailability .fc-event-title {
+    writing-mode: vertical-rl;
+    margin-inline: auto;
   }
 
   .calendar-filter {

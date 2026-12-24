@@ -697,6 +697,67 @@ describe("calendar options", () => {
     );
   });
 
+  it("shows an unavailability by name only, its whole title kept for screen readers", async () => {
+    const calendar = await boot();
+    const event = {
+      title: "🚫 Ann <b> - Lecture",
+      extendedProps: { staffName: "Ann <b>" },
+    };
+    const drawn = (type, timeText = "9:00 - 12:00") =>
+      calendar.options
+        .eventContent({ event, timeText, view: { type } })
+        .domNodes.map((node) => node.textContent);
+    const { domNodes } = calendar.options.eventContent({
+      event,
+      timeText: "",
+      view: { type: "timeGridWeek" },
+    });
+
+    expect(drawn("timeGridWeek")).toEqual([
+      "Ann <b>",
+      "9:00 - 12:00 🚫 Ann <b> - Lecture",
+    ]);
+    expect(drawn("dayGridMonth", "9a")).toEqual([
+      "9a Ann <b>",
+      "9a 🚫 Ann <b> - Lecture",
+    ]);
+    // a whole day has no time to say
+    expect(drawn("dayGridMonth", "")).toEqual([
+      "Ann <b>",
+      "🚫 Ann <b> - Lecture",
+    ]);
+    expect(domNodes[0].getAttribute("aria-hidden")).toBe("true");
+    expect(domNodes[1].className).toBe("visually-hidden");
+    expect(
+      calendar.options.eventContent({
+        event: { title: "Shift", extendedProps: {} },
+      }),
+    ).toBe(true);
+  });
+
+  it("fades an unavailability into the page, and leaves its ink to the stylesheet", async () => {
+    const calendar = await boot();
+    const el = document.createElement("div");
+    // happy-dom does not read color-mix(), so what is set is kept as written
+    const style = { backgroundColor: "" };
+    Object.defineProperty(el, "style", { value: style });
+    calendar.options.eventDidMount({
+      el,
+      timeText: "9:00 - 12:00",
+      event: {
+        title: "Away",
+        backgroundColor: "#ffd700",
+        extendedProps: { staffName: "Ann" },
+      },
+    });
+    expect(tooltips.at(-1).options.title.textContent).toBe("9:00 - 12:00 Away");
+
+    expect(style.backgroundColor).toBe(
+      "color-mix(in srgb, #ffd700 30%, var(--bs-body-bg))",
+    );
+    expect(el.dataset.ink).toBeUndefined();
+  });
+
   it("leaves a plain event undecorated", async () => {
     const calendar = await boot();
     const el = document.createElement("div");

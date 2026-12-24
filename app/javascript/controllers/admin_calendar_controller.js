@@ -223,6 +223,7 @@ export default class extends TypedController {
   calendarOptions() {
     return {
       ...super.calendarOptions(),
+      eventContent: (content) => nameOnly(content),
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
@@ -346,10 +347,17 @@ export default class extends TypedController {
     return ids.filter((id) => !drawn.has(id)).length;
   }
 
+  // An unavailability is faded and its tooltip says when; any other event
+  // takes the frame's colours.
   decorate(info) {
     this.markDrawn(info);
-    super.decorate(info);
-    this.addTooltip(info);
+    if (isUnavailability(info.event)) {
+      fadeUnavailability(info);
+      this.addTooltip(info, withTime(info.timeText, info.event.title));
+    } else {
+      super.decorate(info);
+      this.addTooltip(info);
+    }
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
     }
@@ -398,6 +406,34 @@ export default class extends TypedController {
   }
 }
 
+const isUnavailability = (event) => Boolean(event.extendedProps.staffName);
+
+// FullCalendar's words for an event's hours are empty for a whole day.
+const withTime = (timeText, text) => [timeText, text].filter(Boolean).join(" ");
+
+// What an unavailability shows: the staff member's name, after the time in
+// month view, where the strip's place does not tell it. The time and whole
+// title stay for screen readers, and in the tooltip. Any other event is drawn
+// as usual.
+function nameOnly({ event, timeText, view }) {
+  if (!isUnavailability(event)) return true;
+  const { staffName } = event.extendedProps;
+  const shown = document.createElement("div");
+  shown.className = "fc-event-title";
+  shown.setAttribute("aria-hidden", "true");
+  shown.textContent =
+    view.type === "dayGridMonth" ? withTime(timeText, staffName) : staffName;
+  const whole = document.createElement("span");
+  whole.className = "visually-hidden";
+  whole.textContent = withTime(timeText, event.title);
+  return { domNodes: [shown, whole] };
+}
+
+// Fades an unavailability into the page, in either theme.
+function fadeUnavailability({ el, event }) {
+  el.style.backgroundColor = `color-mix(in srgb, ${event.backgroundColor} 30%, var(--bs-body-bg))`;
+}
+
 // An unavailability row (an occurrence the server expanded) in its staff
 // member's colour. Only a stored one carries the type that opens the event
 // dialog; one from an external calendar is not editable here.
@@ -405,6 +441,10 @@ function unavailabilityRow(member, row) {
   return {
     ...row,
     color: member.color,
-    extendedProps: { ...row.extendedProps, userId: member.id },
+    extendedProps: {
+      ...row.extendedProps,
+      userId: member.id,
+      staffName: member.name,
+    },
   };
 }
