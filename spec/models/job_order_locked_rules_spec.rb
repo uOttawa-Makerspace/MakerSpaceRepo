@@ -296,8 +296,8 @@ RSpec.describe JobOrder, "locked operations", type: :model,
         expect(complete_with(ActiveRecord::Deadlocked).reason).to eq(:deadlock)
       end
 
-      expect(captured.map(&:context).map { |context| context.slice(:job_order_id, :reason, :where) })
-        .to eq([{ job_order_id: order.id, reason: :deadlock, where: "JobOrder#transition!" }])
+      expect(captured.map(&:context).map { |context| context.slice(:job_order_id, :refusal, :where) })
+        .to eq([{ job_order_id: order.id, refusal: :deadlock, where: "JobOrder#transition!" }])
       expect(captured.first.context[:operation]).to start_with("transition! ")
         .and include("Currently being Processed", "-> Completed (Waiting for Payment)")
     end

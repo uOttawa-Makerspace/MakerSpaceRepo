@@ -145,7 +145,7 @@ RSpec.describe ProcessedOrder, "scheduling", type: :model,
       expect(held.first.message).to eq("a run of order 1 failed without holding it (ArgumentError)")
       expect(held.last).to eq(handled: true, severity: :warning,
                               context: { shopify_order_id: "1", status: "applied", error_class: "ArgumentError",
-                                         note: "failure of a run that no longer holds the order" })
+                                         summary: "failure of a run that no longer holds the order" })
       expect(gone.first.message).to eq("a run of order #{order.id + 1000} failed without holding it (ArgumentError)")
     end
 

@@ -132,7 +132,8 @@ RSpec.describe "The request log", type: :request do
         browser_ip: "Buyer4826", note: "Buyer4827", note_attributes: [{ name: "n", value: "Buyer4828" }],
         customer: { email: "Buyer4829@example.com" }, billing_address: address, shipping_address: address,
         client_details: { user_agent: "Buyer4830" }, payment_details: { credit_card_number: "Buyer4831" },
-        order_status_url: "https://shop.test/Buyer4832", fulfillments: [{ email: "Buyer4833@example.com" }] }
+        order_status_url: "https://shop.test/Buyer4832", fulfillments: [{ email: "Buyer4833@example.com" }],
+        landing_site: "/invoices/Buyer4834", refunds: [{ transactions: [{ receipt: { payer: "Buyer4835" } }] }] }
     )
 
     expect(response).to have_http_status(:ok)
