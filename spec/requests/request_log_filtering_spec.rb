@@ -5,7 +5,7 @@ require "rails_helper"
 # The page to go back to (back_to, return_to) is a whole address and can hold a link's token in its query, so the
 # request log shows neither: not in the parameters line, the redirect line or the request line. The old address of
 # the rewards page, which claim links in earlier mails use, does not show their token either. Nor does it show the
-# code of a space or of a key.
+# code of a space or of a key, or the addresses of linked calendars.
 RSpec.describe "The request log", type: :request do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user, :regular_user) }
@@ -84,5 +84,26 @@ RSpec.describe "The request log", type: :request do
       ]
     )
     expect(logged.string).not_to include("Code482")
+  end
+
+  it "leaves out the addresses of linked calendars, and keeps the fields sent beside them" do
+    space = create(:space)
+    post login_authentication_path, params: { username_email: create(:user, :admin).username, password: password }
+    logged.truncate(0)
+
+    patch update_external_unavailabilities_staff_unavailabilities_path,
+          params: { external_calendar: ["https://cal.example/private/Address4821.ics"] }
+    put update_staff_needed_calendars_admin_spaces_path,
+        params: { space_id: space.id, staff_needed_calendar: ["https://cal.example/private/Address4822.ics"],
+                  staff_needed_calendar_name: ["Hours"] }
+
+    expect(log_lines("Parameters:")).to match(
+      [
+        a_string_including('"external_calendar" => "[FILTERED]"'),
+        a_string_including('"staff_needed_calendar" => "[FILTERED]"', '"staff_needed_calendar_name" => ["Hours"]')
+      ]
+    )
+    get root_path, params: { external_calendar: ["https://cal.example/private/Address4823.ics"] }
+    expect(logged.string).not_to include("Address482")
   end
 end

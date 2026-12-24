@@ -14,10 +14,12 @@
 # refresh_token / access_token bodies, the X-Refresh-Token header and the
 # X-Shopify-Hmac-Sha256 webhook signature header, and the page to go back to and the
 # referring page, whose addresses can hold a link's token, the cookies, which hold
-# the session, and the code of a space or of a key. A named setting so a spec can pin it
-# (the configure block below only runs with credentials).
+# the session, the code of a space or of a key, and the addresses of linked calendars (not the names, colours and
+# roles sent beside them). A named setting so a spec can pin it (the configure block below only runs with
+# credentials).
 Rails.application.config.x.airbrake_blocklist_keys = [/password/i, /authorization/i, /token/i, /refresh/i, /hmac/i,
-                                                    /back_to/i, /return_to/i, /referer/i, /cookie/i, /keycode/i].freeze
+                                                    /back_to/i, /return_to/i, /referer/i, /cookie/i, /keycode/i,
+                                                    /\A(?:external_calendar|staff_needed_calendar)(?:\z|\[|%5B)/i].freeze
 
 project_id = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_id)
 project_key = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_key)
