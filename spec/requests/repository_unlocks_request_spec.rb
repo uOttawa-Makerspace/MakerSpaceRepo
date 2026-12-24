@@ -113,6 +113,20 @@ RSpec.describe "A private project's typed password", type: :request,
       expect(page_open?).to be(true)
     end
 
+    it "keeps the project open when the same member signs in again" do
+      content_login!(visitor)
+      type_password
+      content_login!(visitor)
+      expect(page_open?).to be(true)
+    end
+
+    it "starts a new list of opened projects when another member signs in" do
+      content_login!(visitor)
+      type_password
+      content_login!(create(:user, :regular_user))
+      expect(page_open?).to be(false)
+    end
+
     it "closes the project when the visitor signs out" do
       content_login!(visitor)
       type_password
