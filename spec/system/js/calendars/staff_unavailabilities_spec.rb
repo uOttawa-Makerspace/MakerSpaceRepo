@@ -379,12 +379,16 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       open_entry("Class", index: 1)
       open_custom_values
       fill_in "title", with: "Class (moved)"
+      # another day than the one opened, Wednesday the 17th
+      fill_datetime "start_time_field", "2027-03-18T10:00"
+      fill_datetime "end_time_field", "2027-03-18T11:00"
       find("#update_dropdown > button").click
       click_button "Update"
 
       wait_until("expected: StaffUnavailability.where(title: \"Class (moved)\").exists?") { StaffUnavailability.where(title: "Class (moved)").exists? }
-      expect(StaffUnavailability.where(title: "Class (moved)", recurrence_rule: nil).count).to eq(1)
-      expect(series.reload.recurrence_rule).to include("EXDATE")
+      expect(StaffUnavailability.where(title: "Class (moved)", recurrence_rule: nil).pluck(:start_time))
+        .to eq([eastern.local(2027, 3, 18, 10)])
+      expect(series.reload.recurrence_rule.scan(/EXDATE:\S+/)).to eq(["EXDATE:20270317T140000Z"])
     end
 
     it "updates the whole series with 'Update all events'", js: true, skip_bullet: true do

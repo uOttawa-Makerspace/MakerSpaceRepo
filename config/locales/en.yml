@@ -279,6 +279,7 @@ en:
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."
     start_date_required: "Start date is required."
+    occurrence_gone: "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
   key_request_mailer:
     denied:
       subject: "Key request denied"

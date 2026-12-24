@@ -63,7 +63,7 @@
 1	Admin::EventsController#refusing_invalid
 2	Admin::EventsController#series_rule
 2	Admin::EventsController#update
-4	Admin::EventsController#update_this_occurrence
+3	Admin::EventsController#update_this_occurrence
 1	Admin::EventsController#view_range_action?
 1	Admin::JobOptionsController#create
 13	Admin::JobOptionsController#destroy
@@ -1506,7 +1506,7 @@
 10	RequestLocale#with_request_locale
 5	RequireTrainingsController#remove_trainings
 1	RequireTrainingsController#task_page
-13	Reschedulable#occurrence_near
+6	Reschedulable#occurrence_near
 1	Reschedulable#on_date_at_clock_time
 3	Reschedulable#times_after_update
 16	Rfid.find_or_create_card
@@ -1783,7 +1783,6 @@
 9	StaffSpace.conflicts
 14	StaffSpacesController#bulk_add_users
 2	StaffUnavailability#feed_rows
-2	StaffUnavailability#split_out_occurrence!
 2	StaffUnavailability#start_time_must_be_before_end_time
 1	StaffUnavailability#weekly_frequency_must_contain_days
 5	StaffUnavailability.occurrences_for
