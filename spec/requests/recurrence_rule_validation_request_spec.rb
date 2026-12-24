@@ -22,7 +22,8 @@ RSpec.describe "Recurrence rule validation",
     "DTSTART:20270301T150000Z\nRRULE:FREQ=MONTHLY;COUNT=6"
   ].freeze
   RRV_REFUSED = [RRV_MINUTELY, "FREQ=SECONDLY", "RRULE:FREQ=HOURLY;COUNT=3", "garbage", "COUNT=3",
-                 "DTSTART:20270301T150000Z\nRRULE:FREQ=DAILY;COUNT="].freeze
+                 "DTSTART:20270301T150000Z\nRRULE:FREQ=DAILY;COUNT=",
+                 "DTSTART:20270301T150000Z\nRRULE:FREQ=DAILY\nEXDATE:20271308T150000Z"].freeze
 
   describe "admin events",
     mutant_expression: [
