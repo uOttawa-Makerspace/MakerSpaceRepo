@@ -707,13 +707,16 @@ RSpec.describe User, type: :model do
     let(:first) { create(:user, :staff) }
     let(:second) { create(:user, :staff) }
 
-    it "sets the spaces of every staff member and skips users who are not staff" do
+    it "sets the spaces of the staff members given, leaves the others' alone and skips users who are not staff" do
       regular = create(:user, :regular_user)
+      not_given = create(:user, :staff)
+      StaffSpace.create!(user: not_given, space: other)
       described_class.assign_spaces_to!({ first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
                                           regular.id.to_s => [space.id], "0" => [space.id] })
       expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
       expect(second.staff_spaces.pluck(:space_id)).to contain_exactly(space.id, other.id)
       expect(regular.staff_spaces).to be_empty
+      expect(not_given.staff_spaces.pluck(:space_id)).to eq([other.id])
     end
 
     it "changes nobody and names the user when a later user's space does not exist" do
@@ -723,6 +726,25 @@ RSpec.describe User, type: :model do
         .to raise_error(User::SpacesNotAssignedError) { |error| expect(error.user).to eq(second) }
       expect(first.staff_spaces.pluck(:space_id)).to eq([other.id])
       expect(second.staff_spaces).to be_empty
+    end
+
+    # Each member's row is locked in turn, so the order is the one every change of several members uses. The first
+    # member reached is the one a refusal names.
+    it "takes admins first, then the others, each by id" do
+      lower = first
+      higher = second
+      admin = create(:user, :admin)
+      User.where(id: lower.id).update_all(updated_at: Time.current) # stored behind the others
+      read_rows_in_stored_order
+      missing = Space.maximum(:id).to_i + 1000
+      named_first = lambda do |*users|
+        described_class.assign_spaces_to!(users.to_h { |user| [user.id.to_s, [missing.to_s]] })
+      rescue User::SpacesNotAssignedError => e
+        e.user
+      end
+
+      expect(named_first.call(higher, lower, admin)).to eq(admin)
+      expect(named_first.call(higher, lower)).to eq(lower)
     end
   end
 
