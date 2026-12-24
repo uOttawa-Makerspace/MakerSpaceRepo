@@ -200,5 +200,33 @@ RSpec.describe "The date in a calendar's address", type: :system do
       expect_filtered_week
     end
 
+    it "leaves the page on one Back, however many filters were clicked", js: true, skip_bullet: true do
+      # a page with no live connection: one would log an error as the browser puts it aside
+      log_in_as(admin, to: admin_announcements_path)
+      visit admin_calendar_index_path
+      wait_for_admin_calendar_scripts
+      uncheck "checkbox-meeting", allow_label_click: true
+      check "checkbox-meeting", allow_label_click: true
+      wait_until("expected the address to drop hidden_events") { !address_params.key?("hidden_events") }
+
+      page.go_back
+
+      expect(page).to have_current_path(admin_announcements_path)
+    end
+
+    it "shows the date and filters changed since the load when Back returns to it", js: true, skip_bullet: true do
+      log_in_as(admin, to: admin_calendar_index_path)
+      wait_for_admin_calendar_scripts
+      visit admin_calendar_index_path(date: "2025-03-11")
+      admin_calendar_is_shown(Date.new(2025, 3, 11))
+      press("next")
+      uncheck "checkbox-meeting", allow_label_click: true
+      expect_address_date(Date.new(2025, 3, 16))
+
+      turbo_visit_and_wait(staff_dashboard_index_path)
+      go_back_and_wait
+
+      expect_filtered_week("2025-03-16")
+    end
   end
 end

@@ -563,6 +563,16 @@ describe("filters", () => {
 
     expect(window.location.search).toBe("?view=x&hidden_events=shift");
   });
+
+  it("replaces the address, so a filter click adds no step to the history", async () => {
+    await boot();
+    const steps = window.history.length;
+
+    await click("checkbox-shift");
+
+    expect(window.history.length).toBe(steps);
+    expect(window.history.state.turbo).toBeDefined();
+  });
 });
 
 describe("calendar options", () => {
