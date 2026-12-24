@@ -357,7 +357,7 @@
 2	ApplicationHelper#reset_auth_memo
 10	ApplicationHelper#role_flag
 14	ApplicationHelper#session_user
-29	ApplicationHelper#sign_in
+13	ApplicationHelper#sign_in
 2	ApplicationHelper#sign_out
 2	ApplicationHelper#signed_in?
 4	ApplicationHelper#turbo_visit?
@@ -1046,7 +1046,7 @@
 38	MakesController#create
 9	MakesController#make_params
 1	MakesController#photo_attributes
-2	MakesController#set_repository
+1	MakesController#set_repository
 3	Membership#mark_paid_if_pending
 1	Membership#membership_title
 1	Membership.grant!
@@ -1455,7 +1455,6 @@
 1	RepositoriesController#password_entry
 2	RepositoriesController#remove_member
 9	RepositoriesController#repository_params
-2	RepositoriesController#require_owner_address
 2	RepositoriesController#send_zip
 6	RepositoriesController#show
 6	RepositoriesController#submitted_names

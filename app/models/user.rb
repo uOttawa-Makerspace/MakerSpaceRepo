@@ -342,6 +342,8 @@ class User < ApplicationRecord
   normalizes :email, with: ->(email) { email.strip.downcase }
   # A blank form field means no id, so an older student row without one is not seen as changed.
   normalizes :student_id, with: ->(student_id) { student_id.strip.presence }
+  # A name is words with single spaces between them.
+  normalizes :name, with: ->(name) { name.squish }
 
   before_validation :translate_faculty
 

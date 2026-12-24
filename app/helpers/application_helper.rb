@@ -88,9 +88,11 @@ module ApplicationHelper
     @sign_in_refusal = result.refusal
     user = result.user
     unless user.nil?
-      # A list belongs to one member; a visitor who signs in keeps theirs.
-      cookies.delete(:recently_viewed) if session.fetch(:user_id, user.id) != user.id
+      # Lists belong to one member; a visitor who signs in keeps theirs.
+      another_member = session.fetch(:user_id, user.id) != user.id
+      cookies.delete(:recently_viewed) if another_member
       kept = session.to_hash.slice(*SESSION_KEYS_KEPT_ON_SIGN_IN)
+      kept.delete(RepositoryUnlocks::SESSION_KEY.to_s) if another_member
       reset_session # new session id on privilege change (session fixation)
       kept.each { |key, value| session[key] = value }
       session[:user_id] = user.id

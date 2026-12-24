@@ -77,6 +77,42 @@ RSpec.describe "Admin demotions list",
     expect(rows.map { |row| row[2] }).to eq(["Tina Trainer (deleted account)"] * 2)
   end
 
+  def user_links(column)
+    Nokogiri::HTML(response.body).css("#table-js-demotions tbody td:nth-child(#{column}) a").map { |a| a["href"] }
+  end
+
+  it "links a live earner and the live admin who demoted them" do
+    certification = demoted("Ben Learner", training_session: laser_session)
+
+    get demotions_admin_certifications_path
+
+    expect([user_links(1), user_links(7)])
+      .to eq([[user_path(certification.user.username)], [user_path(admin.username)]])
+  end
+
+  it "marks a deleted earner and a deleted demoting admin, without a profile link" do
+    certification = demoted("Ben Learner", training_session: laser_session)
+    other_admin = create(:user, :admin, name: "Olga Other")
+    certification.update_columns(demotion_staff_id: other_admin.id)
+    certification.user.soft_delete!
+    other_admin.soft_delete!
+
+    get demotions_admin_certifications_path
+
+    expect(rows.map { |row| row.values_at(0, 6) })
+      .to eq([["Ben Learner (deleted account)", "Olga Other (deleted account)"]])
+    expect(user_links(1) + user_links(7)).to be_empty
+  end
+
+  it "still lists a certification that has no user" do
+    demoted("Ben Learner", training_session: laser_session).update_columns(user_id: nil)
+
+    get demotions_admin_certifications_path
+
+    expect(response).to have_http_status(:ok)
+    expect(rows.map { |row| row[0] }).to eq([""])
+  end
+
   it "leaves the training and trainer empty for an old certification that has neither a session nor a project" do
     demoted("Dee Old")
 

@@ -51,6 +51,37 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "a name as it is stored" do
+    let(:untidy) { " \tAnn \r\n Marie\u00A0  Lee\n" }
+
+    it "is squished when it is written" do
+      user = create(:user, :regular_user, name: untidy)
+
+      expect([user.name, user.reload.name]).to eq(["Ann Marie Lee", "Ann Marie Lee"])
+    end
+
+    it "is left as stored until the name itself is written" do
+      user = create(:user, :regular_user)
+      # Plain SQL: the model's own writers would squish it
+      User.where(id: user.id).update_all(["name = ?", "Ann  Lee "])
+
+      user.reload.update!(description: "Still the same name")
+
+      expect(user.reload.name).to eq("Ann  Lee ")
+    end
+
+    it "is still required when only spaces are given" do
+      user = build(:user, :regular_user, name: " \n ")
+
+      expect(user).not_to be_valid
+      expect(user.errors.of_kind?(:name, :blank)).to be(true)
+    end
+
+    it "stays nil when there is none" do
+      expect(build(:user, :regular_user, name: nil).name).to be_nil
+    end
+  end
+
   describe "validation" do
     context "avatar" do
       it "should not be valid (wrong filetype)" do

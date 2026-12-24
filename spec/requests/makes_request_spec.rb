@@ -6,8 +6,8 @@ require "rails_helper"
 # at the original (there is no Make model). This is also where the repository's
 # GitHub columns are copied; no GitHub HTTP call is made anywhere in the flow.
 #
-# Gates: `signed_in`; the original is looked up by (owner username, id) via
-# Repository's default_scope, so soft-deleted originals are not found.
+# Gates: `signed_in`; the original is looked up by id via Repository's default_scope, so soft-deleted
+# originals are not found; then its password; then the owner's name in the address.
 RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "MakesController*" do
   include ContentSpecHelpers
 
@@ -90,7 +90,8 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
     end
   end
 
-  describe "the owner's name in the address", mutant_expression: "MakesController#set_repository" do
+  describe "the owner's name in the address",
+    mutant_expression: ["MakesController#set_repository", "SessionsController#require_owner_address"] do
     it "is matched whatever the case, and the project needs no other" do
       content_login!(maker)
 
@@ -322,6 +323,25 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
         expect { post makes_create_path(owner.username, secret.id), params: secret_params }
           .not_to change(Repository, :count)
         expect(response).to redirect_to(password_entry_repository_path(owner.username, secret.id))
+      end
+
+      it "checks a project in the same order as its own pages" do
+        content_login!(maker)
+        [owner.username, "somebody-else"].each do |name|
+          get makes_new_path(name, secret.id)
+          expect(response).to redirect_to(password_entry_repository_path(name, secret.id))
+          expect { post makes_create_path(name, secret.id), params: secret_params }.not_to change(Repository, :count)
+          expect(response).to redirect_to(password_entry_repository_path(name, secret.id))
+        end
+      end
+
+      it "answers 404 under another name once the project is open to the caller" do
+        content_login!(owner)
+        get makes_new_path("somebody-else", secret.id)
+        expect(response).to have_http_status(:not_found)
+        expect { post makes_create_path("somebody-else", secret.id), params: secret_params }
+          .not_to change(Repository, :count)
+        expect(response).to have_http_status(:not_found)
       end
 
       it "lets the owner, a collaborator, admin and a user who entered the password make it" do
