@@ -1,5 +1,13 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { Application } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
@@ -115,6 +123,15 @@ describe("the calendar frame", () => {
     await settle();
 
     expect(calendar.destroyed).toBe(true);
+  });
+
+  it("gives the calendar Toronto's wall time as now, whatever the browser's zone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-21T03:30:00Z"));
+    onTestFinished(() => vi.useRealTimers());
+    const calendar = await boot();
+
+    expect(calendar.options.now()).toBe("2027-03-20T23:30");
   });
 
   it("shows the sign while a feed is on its way", async () => {
