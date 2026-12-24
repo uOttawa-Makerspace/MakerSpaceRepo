@@ -100,6 +100,7 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
     mutant_expression: %w[
       Admin::EventsController#update
       Admin::EventsController#update_this_occurrence
+      Admin::EventsController#split_off
       Admin::EventsController#series_rule
       Admin::EventsController#refusing_invalid
     ] do

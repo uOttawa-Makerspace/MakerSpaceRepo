@@ -575,21 +575,50 @@ end
 RSpec.describe Event, "#split_occurrence!", type: :model do
   let(:staff) { create(:user, :staff) }
   let(:editor) { create(:user, :admin) }
-  let(:series) { create(:event, :recurring) }
-  let(:rule) { "#{series.recurrence_rule}\nEXDATE:20250512T150000Z" }
+  let(:series) do
+    create(:event, :recurring, start_time: Time.utc(2025, 5, 5, 15), end_time: Time.utc(2025, 5, 5, 16))
+  end
+  let(:excluded) { Time.utc(2025, 5, 12, 15) }
+  let!(:rule) { "#{series.recurrence_rule}\nEXDATE:20250512T150000Z" }
   let(:replacement) { build(:event, space: series.space, title: "Moved") }
 
   it "gives the series the rule, records the editor and saves the replacement with its staff" do
-    series.split_occurrence!(rule, replacement, [staff.id], by: editor)
+    series.split_occurrence!(excluded, replacement, [staff.id], by: editor)
 
     expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: editor)
     expect(replacement.reload.users).to eq([staff])
   end
 
+  it "says it saved, for the opened occurrence too" do
+    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(true)
+  end
+
+  it "says it saved when no opened occurrence is named" do
+    expect(series.split_occurrence!(excluded, replacement, [], by: editor)).to be(true)
+  end
+
+  it "keeps what was excluded from the series since it was loaded" do
+    series
+    Event.find(series.id).update!(recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20250519T150000Z")
+
+    series.split_occurrence!(excluded, replacement, [], by: editor)
+
+    expect(series.reload.recurrence_rule).to end_with("\nEXDATE:20250519T150000Z\nEXDATE:20250512T150000Z")
+  end
+
+  it "saves nothing when the opened occurrence was taken out since the series was loaded" do
+    series
+    Event.find(series.id).update!(recurrence_rule: rule)
+
+    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(false)
+    expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: nil)
+    expect(replacement).to be_new_record
+  end
+
   it "keeps the series as it was, and no replacement, when a staff member is refused" do
     original = series.recurrence_rule
 
-    expect { series.split_occurrence!(rule, replacement, [0], by: editor) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect { series.split_occurrence!(excluded, replacement, [0], by: editor) }.to raise_error(ActiveRecord::RecordInvalid)
 
     expect(series.reload).to have_attributes(recurrence_rule: original, updated_by: nil)
     expect(described_class.where(title: "Moved")).to be_empty
