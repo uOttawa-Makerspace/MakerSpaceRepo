@@ -64,7 +64,6 @@
             <%= link_to t('admin_pages.common.edit'), edit_admin_key_path(key.id), class: 'w-100 py-1 mb-1 btn btn-primary' %>
             <%= link_to t('admin_pages.keys.revoke'), admin_key_revoke_path(key.id), class: 'w-100 py-1 mb-1 btn btn-warning' if key.status_held? %>
             <%= link_to t('admin_pages.keys.assign'), admin_key_assign_path(key.id), class: 'w-100 py-1 mb-1 btn btn-success' if key.status_inventory? %>
-            <%= button_to t('admin_pages.common.delete'), admin_key_path(key.id), method: :delete, class: 'w-100 py-1 btn btn-danger', **confirmation_options(t('confirmations.keys.delete')) %>
           </td>
         </tr>
       <% end %>

@@ -16,7 +16,7 @@
 # The event is the callback chain: after_create_commit is kind after, event commit.
 - { model: Certification, kind: before, event: validation, method: assign_share_token, category: normalise }
 - { model: CouponCode, kind: before, event: destroy, method: refuse_deletion_once_claimed, category: refuse_delete }
-- { model: Key, kind: before, event: destroy, method: refuse_deletion_while_transactions_exist, category: refuse_delete }
+- { model: Key, kind: before, event: destroy, method: refuse_destroy, category: refuse_delete }
 - { model: LearningModule, kind: before, event: validation, method: capitalize_title, category: normalise,
     covered_by: "create (a new module has a new title)" }
 - { model: LearningModule, kind: before, event: save, method: note_scorm_package_change, category: normalise }

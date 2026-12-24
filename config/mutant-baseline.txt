@@ -91,7 +91,6 @@
 3	Admin::KeysController#create
 2	Admin::KeysController#deny_key_request
 1	Admin::KeysController#deposit_return_date_param
-7	Admin::KeysController#destroy
 15	Admin::KeysController#edit
 3	Admin::KeysController#failure_message
 5	Admin::KeysController#index

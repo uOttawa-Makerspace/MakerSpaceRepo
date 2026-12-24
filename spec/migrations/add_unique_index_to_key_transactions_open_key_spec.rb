@@ -18,7 +18,7 @@ RSpec.describe AddUniqueIndexToKeyTransactionsOpenKey do
 
   after do
     KeyTransaction.where(key_id: key.id).delete_all
-    key.destroy
+    Key.where(id: key.id).delete_all
     User.unscoped.where(id: user.id).delete_all
     space.destroy
     migrate(:up) unless found
@@ -74,7 +74,7 @@ RSpec.describe AddUniqueIndexToKeyTransactionsOpenKey do
       other = create(:key, space_id: space.id)
       expect { insert(key_id: other.id) }.not_to raise_error
       KeyTransaction.where(key_id: other.id).delete_all
-      other.destroy
+      Key.where(id: other.id).delete_all
     end
 
     it "lets a new transaction open once the previous one is returned" do
