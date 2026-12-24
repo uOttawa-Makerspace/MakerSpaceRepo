@@ -4,7 +4,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import frenchLocale from "@fullcalendar/core/locales/fr-ca";
 
 import { makeCalendarAccessible } from "./calendar_accessibility.js";
-import { fieldValue, instantToWall } from "./recurrence.js";
+import { fieldValue, instantToWall } from "./wall_time.js";
 
 // The words the page gives its calendar element (calendar_texts_data).
 export function calendarTexts(target) {

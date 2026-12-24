@@ -7,7 +7,7 @@ import { rrulestr } from "rrule";
 import {
   wallToInstant,
   wallFromString,
-} from "../../../app/javascript/src/recurrence";
+} from "../../../app/javascript/src/wall_time";
 import feedRows from "../../fixtures/files/ics/feed_events.json";
 
 // What the browser draws for a repeating series across the two America/Toronto

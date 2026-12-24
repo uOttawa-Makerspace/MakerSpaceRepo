@@ -1,14 +1,14 @@
 import { RRule } from "rrule";
 import { Modal } from "bootstrap";
 
+import { storedRule } from "./recurrence";
 import {
   dateValue,
   fieldValue,
   instantFromCalendar,
-  storedRule,
   wallEnd,
   wallFromCalendar,
-} from "./recurrence";
+} from "./wall_time";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
