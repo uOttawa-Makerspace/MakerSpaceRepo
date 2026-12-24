@@ -21,16 +21,18 @@ module HeldWrite
   def expect_another_write(write, waited_for:)
     release = Queue.new
     finished = Queue.new
-    writer = hold_write(write, release)
-    watcher = race_thread { release_once_waited_for(release, finished) }
-    result = yield
-    finished.close
-    expect(watcher.value).to eq(waited_for)
-    result
-  ensure
-    finished.close
-    release << true
-    [writer, watcher].compact.each(&:join)
+    begin
+      writer = hold_write(write, release)
+      watcher = race_thread { release_once_waited_for(release, finished) }
+      result = yield
+      finished.close
+      expect(watcher.value).to eq(waited_for)
+      result
+    ensure
+      finished.close
+      release << true
+      [writer, watcher].compact.each(&:join)
+    end
   end
 
   def hold_write(write, release)
