@@ -29,7 +29,7 @@ class Membership
     def restore
       return restorable_state unless membership
 
-      User.find(membership.user_id).with_lock do
+      User.find(membership.user_id).with_lock(User::GUARD_LOCK_MODE) do
         state = restorable_state
         next state unless state == :restorable
 

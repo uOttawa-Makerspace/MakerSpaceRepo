@@ -388,7 +388,7 @@ class User < ApplicationRecord
   # the granted request, or nil when the user already holds access on record (nothing changes).
   # The caller sends the mail after this returns, i.e. after the transaction has committed.
   def approve_booking_access(by:, request_id: nil)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       request = approvable_booking_request(request_id)
       next if booking_access_on_record?(request)
 
@@ -404,7 +404,7 @@ class User < ApplicationRecord
   # along with every other approved request of the user (access is one flag per user), so none
   # still lists the user as approved. Returns the approval; raises when it was already answered no.
   def deny_booking_access(approval, by:, reason: nil)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       approval.reload.deny!(by: by, reason: reason)
       revoke_booking_access(by: by, reason: reason) if approval.revoked?
       if approval.saved_change_to_status?
@@ -420,7 +420,7 @@ class User < ApplicationRecord
   # unsaved and carries the reason. The user row is locked so two submits at once cannot
   # both save a pending request.
   def request_booking_access(comments:, identity:)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       request = user_booking_approvals.build(date: Time.current, comments: comments, identity: identity)
       if booking_approval?
         request.errors.add(:base, :already_has_access)
@@ -625,6 +625,8 @@ class User < ApplicationRecord
     where(deactivated_at: nil).where("users.locked IS NOT TRUE OR users.locked_until < ?", Time.current)
   }
 
+  # The lock of every write that takes turns on a member's row. FOR UPDATE would also wait for, and be waited for
+  # by, a foreign key check of a row that only refers to the member (guarding_last_admin! says when that deadlocks).
   GUARD_LOCK_MODE = "FOR NO KEY UPDATE"
 
   # Runs the block (a demotion, admin lock, soft delete or deactivation of `affected_ids`) only if
@@ -1141,7 +1143,7 @@ class User < ApplicationRecord
   # validation did) or :stale when the token is not for this account as it is now.
   def apply_email_change(token)
     claimed_id, new_email, old_email, version = self.class.email_change_claim(token)
-    with_lock { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
+    with_lock(GUARD_LOCK_MODE) { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
   rescue ActiveRecord::RecordNotUnique
     :refused
   end
@@ -1323,7 +1325,7 @@ class User < ApplicationRecord
   # them (older data) is still confirmed. Locks and re-reads the row, so of two confirmations at the same
   # moment only one returns the user (the caller mails it); the other returns nil.
   def confirm_email!
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       unless confirmed?
         self.confirmed = true
         save!(validate: false)

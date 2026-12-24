@@ -1045,9 +1045,8 @@
 9	MakesController#make_params
 1	MakesController#photo_attributes
 1	MakesController#set_repository
-3	Membership#mark_paid_if_pending
+1	Membership#mark_paid_if_pending
 1	Membership#membership_title
-1	Membership.grant!
 4	Membership::Checkout#checkout_link
 4	Membership::Checkout#delete_stale_draft
 1	Membership::Checkout#reprice?
@@ -1060,7 +1059,7 @@
 2	Membership::DraftSweep#rerun_options
 2	Membership::DraftSweep#stored_drafts
 2	Membership::DuplicateCleanup#build_pair
-3	Membership::DuplicateClosure#restore
+2	Membership::DuplicateClosure#restore
 4	Membership::DuplicateRestore#closures
 3	Membership::DuplicateRestore#count
 1	Membership::Expiry#expire_if_stale
