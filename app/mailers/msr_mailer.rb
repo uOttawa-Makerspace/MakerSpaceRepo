@@ -273,7 +273,7 @@ class MsrMailer < ApplicationMailer
     email = @staff.email
     mail(
       to: email,
-      subject: subject_for(email, name: DisplayUser.marked(@user.name.split.first.capitalize,
+      subject: subject_for(email, name: DisplayUser.marked(@user.name.split.first,
                                                            deleted: @user.deleted?, locale: recipient_locale(email)))
     )
   end

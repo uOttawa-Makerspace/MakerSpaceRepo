@@ -134,7 +134,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
     expect(text(deliver { MsrMailer.finishing_exam(french, exam(french, "incomplete")) }))
       .to include("Votre note est de 83. Statut de l'examen : incomplete.")
     expect(text(deliver { MsrMailer.exam_results_staff(english, exam(english, "not started")) }))
-      .to include("Ada Lovelace finished the exam with a score of 83. Exam status: not started.")
+      .to include("ada lovelace finished the exam with a score of 83. Exam status: not started.")
   end
 
   it "gives the failed proficient project wording in each language" do
@@ -156,8 +156,8 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
     it "is written in the staff member's language, not the trainee's, with the session date in that language" do
       mail = deliver { MsrMailer.exam_results_staff(french, exam(french, "failed")) }
 
-      expect([mail.to, mail.subject]).to eq([[staff.email], "Ada finished an exam"])
-      expect(text(mail)).to include("(Mar  4 2026)", "Ada Lovelace finished the exam with a score of 83 and failed it.",
+      expect([mail.to, mail.subject]).to eq([[staff.email], "ada finished an exam"])
+      expect(text(mail)).to include("(Mar  4 2026)", "ada lovelace finished the exam with a score of 83 and failed it.",
                                     "If this was their first try, they can try one more time.",
                                     "No more actions are needed.")
       expect(text(mail)).not_to match(%r{he/she|his/her}i)
@@ -168,7 +168,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
         MsrMailer.exam_results_staff(english, exam(english, "failed"), result: :failed_no_questions)
       }
       english_mail = text(deliver(&no_retake_mail))
-      expect(english_mail).to include("Ada Lovelace finished the exam with a score of 83 and failed it.",
+      expect(english_mail).to include("ada lovelace finished the exam with a score of 83 and failed it.",
                                       "No retake could be sent because this training has no questions at this " \
                                       "level yet. Add questions, then resend the exam from the session page.")
       expect(english_mail).not_to include("try one more time")
@@ -183,11 +183,11 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
 
     it "greets the staff member it goes to and names the trainee in the result, in each language" do
       english_mail = text(deliver { MsrMailer.exam_results_staff(english, exam(english, "passed")) })
-      expect(english_mail).to include("Hello Grace Hopper,", "Ada Lovelace finished the exam")
+      expect(english_mail).to include("Hello Grace Hopper,", "ada lovelace finished the exam")
       expect(english_mail).not_to include("Hello ada lovelace,")
       staff.update!(locale: "fr")
       french_mail = text(deliver { MsrMailer.exam_results_staff(english, exam(english, "passed")) })
-      expect(french_mail).to include("Bonjour Grace Hopper,", "Ada Lovelace a terminé l'examen")
+      expect(french_mail).to include("Bonjour Grace Hopper,", "ada lovelace a terminé l'examen")
       expect(french_mail).not_to include("Bonjour ada lovelace,")
     end
 
@@ -195,7 +195,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
       staff.update!(locale: "fr")
       mail = deliver { MsrMailer.exam_results_staff(english, exam(english, "passed")) }
 
-      expect(mail.subject).to eq("Ada a terminé un examen")
+      expect(mail.subject).to eq("ada a terminé un examen")
       expect(text(mail)).to include("(4 mars 2026)", "Cette personne a donc réussi l'examen.", "Vous n'avez rien d'autre à faire.")
       expect(text(mail)).not_to include("S'il s'agit de sa première tentative")
     end
@@ -227,14 +227,14 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
       mail = deliver { MsrMailer.send_notification_to_staff_for_joining_task(task.id, english.id, staff.id) }
 
       expect(mail.subject).to eq("Nouvelle inscription à la tâche : Booth duty")
-      expect(text(mail)).to include("<b>Ada lovelace</b> a rejoint la tâche <b>Booth duty</b>.")
+      expect(text(mail)).to include("<b>ada lovelace</b> a rejoint la tâche <b>Booth duty</b>.")
     end
 
     it "is written in English to the volunteer team's address, which has no account" do
       mail = deliver { MsrMailer.send_notification_to_staff_for_joining_task(task.id, french.id, nil) }
 
       expect([mail.to, mail.subject]).to eq([["volunteer@makerepo.com"], "New join in task: Booth duty"])
-      expect(text(mail)).to include("The user <b>Ada lovelace</b> joined the task <b>Booth duty</b>.")
+      expect(text(mail)).to include("The user <b>ada lovelace</b> joined the task <b>Booth duty</b>.")
     end
   end
 

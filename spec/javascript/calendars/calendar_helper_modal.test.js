@@ -410,6 +410,13 @@ describe("eventClick", () => {
     ]);
   });
 
+  it("sends the clicked occurrence's start with the edit form", () => {
+    eventClick(fcEvent());
+    expect(new FormData(form()).get("start_date")).toBe(
+      "2027-03-17T14:00:00.000Z",
+    );
+  });
+
   it("opens an unavailability with the type locked, its own URLs and its owner", () => {
     eventClick(
       fcEvent({

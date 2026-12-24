@@ -28,11 +28,22 @@ module CalendarDialog
     url_from(request.referer) || admin_calendar_index_path
   end
 
+  # The start of the occurrence the dialog was opened on (`start_date`), as UTC; nil when it posts no usable one.
+  def opened_occurrence_start = parse_time(params[:start_date])
+
+  def unreadable_occurrence_start? = params[:start_date].present? && !opened_occurrence_start
+
+  # The answers to "update this": for a `start_date` that is no time, as to a delete that names none, and for a day
+  # the series no longer has.
+  def refuse_unreadable_start = dialog_done(alert: t("admin_events.start_date_required"))
+
+  def refuse_gone_occurrence = dialog_done(alert: t("admin_events.occurrence_gone"))
+
   # Cuts the series of `record` (change: :without_occurrence or :ending_before) at the occurrence the dialog was
   # opened on (`start_date`), saving `attributes` with it. False, and nothing saved, when the dialog sent no usable
   # start. The rule is read again under the row's lock, so a cut made since `record` was loaded is not written over.
   def shorten_series(record, change, **attributes)
-    start = parse_time(params[:start_date])
+    start = opened_occurrence_start
     return false unless start
 
     record.with_lock do

@@ -22,15 +22,13 @@ RSpec.describe DisplayUserHelper, type: :helper do
       expect(helper.staff_user_name(user)).to eq("Mary-Jane O'Neil")
     end
 
-    it "shows the username, or capitalises, when asked" do
+    it "shows the username when asked" do
       expect(helper.staff_user_name(user, attribute: :username)).to eq("maryjane")
-      expect(helper.staff_user_name(user, titleize: true)).to eq("Mary Jane Poe")
     end
 
     it "marks a deleted account, around the label asked for" do
       expect(helper.staff_user_name(deleted(user))).to eq("mary jane poe (deleted account)")
       expect(helper.staff_user_name(user, attribute: :username)).to eq("maryjane (deleted account)")
-      expect(helper.staff_user_name(user, titleize: true)).to eq("Mary Jane Poe (deleted account)")
     end
   end
 
@@ -47,9 +45,8 @@ RSpec.describe DisplayUserHelper, type: :helper do
       expect([link["class"], link["target"]]).to eq(["who", "_blank"])
     end
 
-    it "links the username, or the capitalised name, when asked" do
+    it "links the username when asked" do
       expect(anchor(helper.staff_user_link(user, attribute: :username)).text).to eq("maryjane")
-      expect(anchor(helper.staff_user_link(user, titleize: true)).text).to eq("Mary Jane Poe")
     end
 
     it "writes markup in a name as text, linked or not" do
@@ -77,7 +74,6 @@ RSpec.describe DisplayUserHelper, type: :helper do
 
     it "labels a deleted account as asked" do
       expect(helper.staff_user_link(deleted(user), attribute: :username)).to eq("maryjane (deleted account)")
-      expect(helper.staff_user_link(user, titleize: true)).to eq("Mary Jane Poe (deleted account)")
     end
   end
 end

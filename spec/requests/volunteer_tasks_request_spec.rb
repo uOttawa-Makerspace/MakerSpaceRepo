@@ -477,8 +477,8 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       expect(ivar(:@volunteers_in_task)).to contain_exactly(kept.user)
       expect(ivar(:@volunteers_available)).to include(gone.user)
       get volunteer_task_path(task)
-      expect(response.body).to include(kept.user.name.titleize)
-      expect(response.body).not_to include(gone.user.name.titleize)
+      expect(response.body).to include(kept.user.name)
+      expect(response.body).not_to include(gone.user.name)
     end
 
     it "shows the failing record's message when a join cannot be saved" do

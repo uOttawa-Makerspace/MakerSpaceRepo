@@ -425,7 +425,7 @@ RSpec.describe "Pages that show a deleted user", type: :request,
       get staff_printers_printers_path
 
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("User: Goneperson (deleted account)")
+      expect(page_text).to include("User: goneperson (deleted account)")
     end
 
     it "names the deleted user of a running session and links no profile" do

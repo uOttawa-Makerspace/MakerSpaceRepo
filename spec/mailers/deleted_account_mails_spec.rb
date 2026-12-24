@@ -205,7 +205,7 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
     it "tells staff that a volunteer deleted since joined, marking the name" do
       deliver_after_deleting(member, staff_notice)
       expect(recipients).to eq([staff.email])
-      expect(html_of(delivered.first)).to include("Pat deleted (deleted account)")
+      expect(html_of(delivered.first)).to include("Pat Deleted (deleted account)")
     end
 
     it "drops the join notice for a deleted staff member" do

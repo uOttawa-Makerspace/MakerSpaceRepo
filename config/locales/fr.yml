@@ -310,6 +310,7 @@ fr:
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."
     start_date_required: "La date de début est requise."
+    occurrence_gone: "Ce jour ne fait plus partie de la série ; rien n'a été modifié. Actualisez la page pour voir les jours actuels."
   key_request_mailer:
     denied:
       subject: "Demande de clé refusée"
