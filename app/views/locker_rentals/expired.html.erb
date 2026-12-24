@@ -16,7 +16,7 @@
             <% @expired_locker_rentals.each do |expired| %>
                 <tr>
                     <td><%= expired.locker&.specifier %></td>
-                    <td><%= expired.rented_by.username %></td>
+                    <td><%= staff_user_link(expired.rented_by, attribute: :username) %></td>
                     <td>
                         <%= t('lockers.expired_page.expired_on_ago', date: l(expired.owned_until.to_date, format: :rental_date), time: time_ago_in_words(expired.owned_until)) %>
                     </td>

@@ -32,6 +32,23 @@ RSpec.describe "List pages queries", :aggregate_failures, type: :request do
     end
   end
 
+  describe "a locker's rental history" do
+    before do
+      allow(LockerOption).to receive(:locker_product_info).and_return({ variants: {} })
+      sign_in_as(:admin)
+    end
+
+    let(:locker) { create(:locker) }
+
+    it_behaves_like "a list page whose queries do not grow with its rows" do
+      let(:load_page) { -> { get(locker_path(locker)) } }
+      let(:add_rows) do
+        ->(count) { count.times { create(:locker_rental, :active, locker: locker, state: :cancelled) } }
+      end
+      let(:rows_shown) { rows_in(".list-group-item-action") }
+    end
+  end
+
   describe "the volunteer list" do
     before { sign_in_as(:staff) }
 
