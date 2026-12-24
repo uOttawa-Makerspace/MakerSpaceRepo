@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { Tooltip } from "bootstrap";
 
-import { datedByAddress } from "./calendar_address.js";
+import { keptInAddress } from "./calendar_address.js";
 import { applyEventBackground } from "./calendar_background.js";
 import { calendarTexts, pageCalendar } from "./page_calendar.js";
 
@@ -48,7 +48,7 @@ export default class CalendarFrameController extends TypedController {
     this.texts = calendarTexts(this.calendarTarget);
     this.calendar = pageCalendar(
       this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
+      keptInAddress(this.calendarOptions()),
       ...this.plugins(),
     );
     this.containerTarget.hidden = false;

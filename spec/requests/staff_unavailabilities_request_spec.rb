@@ -700,7 +700,39 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
     end
 
     describe "update_external_unavailabilities",
-      mutant_expression: "Staff::UnavailabilitiesController#update_external_unavailabilities" do
+      mutant_expression: [
+        "Staff::UnavailabilitiesController#update_external_unavailabilities",
+        "Staff::UnavailabilitiesController#redirect_back_to_the_week_shown",
+      ] do
+      it "goes back to the week or month the links were saved from, and to no other site" do
+        def save_from(address)
+          patch update_external_unavailabilities_staff_unavailabilities_path,
+                params: { external_calendar: ["https://new.test/a.ics"] }, headers: { "Referer" => address }
+        end
+        shown = "http://www.example.com#{staff_unavailabilities_path}?date=2025-03-18&view=month"
+
+        save_from(shown)
+        expect(response).to redirect_to(shown)
+
+        save_from("https://elsewhere.test/x")
+        expect(response).to redirect_to(staff_unavailabilities_path)
+      end
+
+      it "goes back to the week or month a refused link was sent from, and to no other site" do
+        def refuse_from(address)
+          patch update_external_unavailabilities_staff_unavailabilities_path,
+                params: { external_calendar: ["nope"] }, headers: { "Referer" => address }
+        end
+        shown = "http://www.example.com#{staff_unavailabilities_path}?date=2025-03-18&view=month"
+
+        refuse_from(shown)
+        expect(response).to redirect_to(shown)
+        expect(flash[:alert]).to include("is not an http or https link")
+
+        refuse_from("https://elsewhere.test/x")
+        expect(response).to redirect_to(staff_unavailabilities_path)
+      end
+
       it "replaces the user's links and leaves other users' links alone" do
         StaffExternalUnavailability.create!(user: staff, ics_url: "https://old.test/a.ics")
         theirs = StaffExternalUnavailability.create!(user: other, ics_url: "https://other.test/a.ics")
@@ -736,6 +768,14 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         patch update_external_unavailabilities_staff_unavailabilities_path
         expect(StaffExternalUnavailability.where(user: staff)).to be_empty
         expect(flash[:notice]).to eq("External calendar links updated.")
+      end
+
+      it "names the refused link in the message, cut short when it is long" do
+        link = "ftp://x.test/#{"a" * 100}.ics"
+
+        patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: [link] }
+
+        expect(flash[:alert]).to eq("ftp://x.test/#{"a" * 64}... is not an http or https link. Nothing was changed.")
       end
 
       it "refuses a link that is not http or https and leaves the saved links as they were" do

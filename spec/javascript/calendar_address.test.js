@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Turbo } from "@hotwired/turbo-rails";
 
 import {
-  datedByAddress,
+  keptInAddress,
   namedDay,
   replaceAddress,
 } from "../../app/javascript/src/calendar_address.js";
@@ -52,12 +52,12 @@ describe("replaceAddress", () => {
   });
 });
 
-describe("datedByAddress", () => {
+describe("keptInAddress", () => {
   it("opens on today in Toronto, or on the day the address names", () => {
-    expect(datedByAddress({}).initialDate).toBe("2026-12-23");
+    expect(keptInAddress({}).initialDate).toBe("2026-12-23");
 
     window.history.replaceState(null, "", "/calendar?date=2026-11-09");
-    expect(datedByAddress({}).initialDate).toEqual(new Date("2026-11-09"));
+    expect(keptInAddress({}).initialDate).toEqual(new Date("2026-11-09"));
   });
 
   it.each([
@@ -73,13 +73,13 @@ describe("datedByAddress", () => {
     (date) => {
       window.history.replaceState(null, "", `/calendar?date=${date}`);
 
-      expect(datedByAddress({}).initialDate).toBe("2026-12-23");
+      expect(keptInAddress({}).initialDate).toBe("2026-12-23");
     },
   );
 
   it("keeps the other options, and calls their datesSet", () => {
     const datesSet = vi.fn();
-    const options = datedByAddress({ selectable: true, datesSet });
+    const options = keptInAddress({ selectable: true, datesSet });
     const info = { view: view("2026-12-20", "2026-12-27") };
 
     options.datesSet(info);
@@ -89,7 +89,7 @@ describe("datedByAddress", () => {
   });
 
   it("names the calendar's date while the range shown does not hold today", () => {
-    const { datesSet } = datedByAddress({});
+    const { datesSet } = keptInAddress({});
 
     datesSet({ view: view("2026-11-01", "2026-12-01", "2026-11-14") });
     expect(address()).toBe("/calendar?other=1&date=2026-11-14");
@@ -98,8 +98,34 @@ describe("datedByAddress", () => {
     expect(address()).toBe("/calendar?other=1&date=2026-12-24");
   });
 
+  it("opens in the view the address names, and else in the usual one", () => {
+    const usual = { initialView: "timeGridWeek" };
+    expect(keptInAddress(usual).initialView).toBe("timeGridWeek");
+
+    ["banana", "toString", ""].forEach((name) => {
+      window.history.replaceState(null, "", `/calendar?view=${name}`);
+      expect(keptInAddress(usual).initialView).toBe("timeGridWeek");
+    });
+
+    window.history.replaceState(null, "", "/calendar?view=month");
+    expect(keptInAddress(usual).initialView).toBe("dayGridMonth");
+  });
+
+  it("names the view only while it is not the usual one", () => {
+    const { datesSet } = keptInAddress({ initialView: "timeGridWeek" });
+    const month = view("2026-12-01", "2027-01-01", "2026-12-23");
+
+    datesSet({ view: { ...month, type: "dayGridMonth" } });
+    expect(address()).toBe("/calendar?other=1&view=month");
+
+    datesSet({
+      view: { ...view("2026-12-20", "2026-12-27"), type: "timeGridWeek" },
+    });
+    expect(address()).toBe("/calendar?other=1");
+  });
+
   it("takes the date out on the current week, from its first day to its last", () => {
-    const { datesSet } = datedByAddress({});
+    const { datesSet } = keptInAddress({});
 
     ["2026-12-23", "2026-12-17"].forEach((start) => {
       window.history.replaceState(null, "", "/calendar?date=2026-01-01");
