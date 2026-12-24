@@ -701,6 +701,30 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         put update_staff_needed_calendars_admin_spaces_path, params: { space_id: space_id }.merge(extra)
       end
 
+      it "queues a download of the space's links once they are saved, and nothing when they are refused" do
+        expect { save_calendars(staff_needed_calendar: [url]) }
+          .to have_enqueued_job(ImportedCalendarRefreshJob).with(space_id: space.id.to_s)
+        expect { save_calendars(staff_needed_calendar: [url], staff_needed_calendar_role: ["bogus"]) }
+          .not_to have_enqueued_job(ImportedCalendarRefreshJob)
+      end
+
+      it "forgets a remembered failure of the links saved again, so the next load downloads them" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        link = "https://new.test/a.ics"
+        empty = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+        stub_request(:get, link).to_return({ status: 500 }, { body: empty })
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).to be_failed
+
+        save_calendars(staff_needed_calendar: [link])
+
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).not_to be_failed
+      end
+
+      it "answers a value that is not a text as any other link" do
+        save_calendars(staff_needed_calendar: [{ link: "x" }])
+        expect(flash[:notice]).to eq("Calendars updated successfully.")
+      end
+
       it "alerts when space_id is missing" do
         put update_staff_needed_calendars_admin_spaces_path
         expect(response).to redirect_to(root_path)

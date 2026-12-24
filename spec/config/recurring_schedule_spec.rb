@@ -65,6 +65,16 @@ RSpec.describe "config/recurring.yml" do
     expect(config["production"]).not_to have_key("google_calendar_sync")
   end
 
+  it "downloads the outside calendars every ten minutes in production and staging, never in development" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "imported_calendar_refresh"))
+        .to include("class" => "ImportedCalendarRefreshJob", "schedule" => "every 10 minutes")
+    end
+    expect(config["shared"]).to have_key("imported_calendar_refresh")
+    expect(config).not_to have_key("development")
+    expect(Fugit.parse("every 10 minutes", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "queues unconfirmed Google Calendar changes again every 15 minutes in production and staging" do
     %w[production staging].each do |env|
       expect(config.dig(env, "google_calendar_resend")).to include("class" => "GoogleCalendar::ResendJob", "schedule" => "every 15 minutes")

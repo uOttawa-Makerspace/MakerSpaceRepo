@@ -13,6 +13,9 @@ class StaffNeededCalendar < ApplicationRecord
   # The calendars the opening-hours calendar of the home and hours pages shows.
   scope :open_hours, -> { where(role: "open_hours").linked.includes(:space).order(:id) }
 
+  # The distinct links of these calendars.
+  def self.links = linked.pluck(:calendar_url).uniq
+
   def display_name = name.presence || "Unnamed Calendar"
 
   # The name the opening-hours calendar shows: its space's, else its own.

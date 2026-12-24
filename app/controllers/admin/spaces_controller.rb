@@ -193,6 +193,7 @@ class Admin::SpacesController < AdminAreaController
       return redirect_back(fallback_location: root_path)
     end
 
+    space_id = params[:space_id]
     calendar_urls = Array(params[:staff_needed_calendar])
     calendar_names = Array(params[:staff_needed_calendar_name])
     calendar_colors = Array(params[:staff_needed_calendar_color])
@@ -206,7 +207,7 @@ class Admin::SpacesController < AdminAreaController
 
     begin
       StaffNeededCalendar.transaction do
-        StaffNeededCalendar.where(space_id: params[:space_id]).destroy_all
+        StaffNeededCalendar.where(space_id: space_id).destroy_all
 
         calendar_urls.each_with_index do |url, i|
           next if url.blank?
@@ -215,7 +216,7 @@ class Admin::SpacesController < AdminAreaController
             name: calendar_names[i],
             color: calendar_colors[i],
             role: calendar_roles[i].presence,
-            space_id: params[:space_id],
+            space_id: space_id,
             calendar_url: url
           )
         end
@@ -225,6 +226,8 @@ class Admin::SpacesController < AdminAreaController
       return redirect_back(fallback_location: root_path)
     end
 
+    ImportedCalendar.forget_failures(calendar_urls)
+    ImportedCalendarRefreshJob.perform_later(space_id: space_id)
     flash[:notice] = t("admin_area.spaces.flash.calendars_updated")
     redirect_back(fallback_location: root_path)
   end

@@ -94,6 +94,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
       StaffExternalUnavailability.where(user_id: current_user.id).destroy_all
       records.each(&:save!)
     end
+    ImportedCalendar.forget_failures(calendars)
+    ImportedCalendarRefreshJob.perform_later(user_id: current_user.id)
 
     redirect_to staff_unavailabilities_path, notice: "External calendar links updated."
   end

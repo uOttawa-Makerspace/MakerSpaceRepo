@@ -10,14 +10,18 @@
 # (a TZID icalendar resolves from an IANA name, the file's VTIMEZONE or a Windows name; no zone is Toronto), the
 # dates and instants it leaves out are exclusions, and each modified instance (RECURRENCE-ID) is a one-off of its
 # own at its own times, unless it is STATUS:CANCELLED, which is just an exclusion. A cancelled master is left out,
-# as is anything that ended more than two months ago.
+# as is anything that had ended more than two months before when the entries are made.
 #
 # Not supported, because no feed in use needs them and nothing reads them: RDATE, and RANGE=THISANDFUTURE on a
 # RECURRENCE-ID (the instance is treated as one instance). An event with either is read without it.
 #
-# The feed's body, and the entries made from it, are cached for ten minutes, encrypted (a private link's calendar is
+# The feed's body, and the entries made from it, are cached for an hour, encrypted (a private link's calendar is
 # private): the body under a digest of the link, the entries under digests of the link and of the body, and of the
 # code that made them.
+# ImportedCalendarRefreshJob downloads every link again every ten minutes, so a page reads a copy. A failed download
+# leaves a good copy as it is, so that one is shown until it is an hour old; with none, the failure is remembered
+# under the body's key for FAILED_FOR, so a page does not wait for a dead link again. A refresh that reads the feed
+# also gives its entries a new hour, so a page does not make them again between two runs.
 # The body's digest leaves out its plain DTSTAMP lines: some servers write the time of the download into every one,
 # and no entry takes anything from it, so the entries of a feed that did not change are found again.
 # A rule that does not pass the checks stored rules pass (value ranges, never repeating) is reported and the event is
@@ -25,10 +29,11 @@
 # start is reported and left out; so one bad event never empties the feed. A feed keeps its first MAX_EVENTS events.
 class ImportedCalendar
   ZONE = RecurrenceRule::ZONE
+  # What had ended longer ago than this when the entries are made is left out.
   KEEP_FOR = 2.months
-  CACHE_FOR = 10.minutes
-  # What a reader of the cached entry that is already being rebuilt keeps serving for.
-  REBUILD_GRACE = 10.seconds
+  CACHE_FOR = 1.hour
+  # Longer than the ten minutes between two runs of the refresh job, which asks again: a page does not have to.
+  FAILED_FOR = 11.minutes
   CIPHER = "aes-256-gcm"
   MAX_EVENTS = 5000
   MAX_UIDS_REPORTED = 5
@@ -57,9 +62,21 @@ class ImportedCalendar
 
   attr_reader :id, :color, :name, :entries
 
-  # `fresh: true` reads the feed again even when a copy is cached (the refresh button).
-  def self.load(url, name:, color:, fresh: false)
-    new(url, name, color).tap { |calendar| calendar.read(fresh) }
+  def self.load(url, name:, color:)
+    new(url, name, color).tap(&:read)
+  end
+
+  # Downloads the link whatever is cached, keeps what it gives, and makes the entries of the copy a page would read,
+  # so a page finds both. A failure is logged as a page's is, never raised.
+  def self.refresh(url)
+    new(url, nil, nil).tap(&:refresh)
+  end
+
+  # Forgets a remembered failure of each link, so the next load asks it again; a good copy stays.
+  def self.forget_failures(urls)
+    urls.map { |url| body_key(url.to_s) }.each do |key|
+      Rails.cache.delete(key) if Rails.cache.read(key).is_a?(Symbol)
+    end
   end
 
   # The time of an icalendar date or date-time, in its own zone: a date is midnight in `date_zone`, a time with no
@@ -84,22 +101,50 @@ class ImportedCalendar
     zone || ZONE
   end
 
-  # The feed body, or nil when the server gave none (or an empty one).
-  def self.body(url, fresh: false)
-    cached(["ics-body", Digest::SHA256.hexdigest(url)], fresh: fresh) { IcsFetcher.get(url, timeout: 10).presence }
+  # The feed body: the kept copy, else downloaded now. When there is none it is why: :no_body (the server gave none,
+  # or an empty one) or :error (a download that raised, remembered; the one that raises here raises).
+  def self.body(url)
+    kept(body_key(url)) || download(url)
   end
 
-  # The block's value, kept for ten minutes, encrypted (Marshal, which is safe here: only the application can have
-  # written a value that decrypts), never under the link itself (it holds the secret of a private calendar). A nil is
-  # not kept, so neither is a failure. A copy that cannot be read is reported and made again.
-  def self.cached(key, fresh: false, &block)
-    sealed = Rails.cache.fetch(key, expires_in: CACHE_FOR, race_condition_ttl: REBUILD_GRACE, force: fresh, skip_nil: true) do
-      value = block.call
-      value && cipher(key.first).encrypt_and_sign(value)
-    end
-    return unless sealed
+  def self.download(url)
+    body = IcsFetcher.get(url, timeout: 10).presence
+    body ? keep(body_key(url), body) : remember_failure(url, :no_body)
+  rescue StandardError
+    remember_failure(url, :error)
+    raise
+  end
 
-    unseal(sealed, key.first) || (cached(key, fresh: true, &block) unless fresh)
+  # Only why, never the error's text; and not over a good copy.
+  def self.remember_failure(url, why)
+    key = body_key(url)
+    # Read past the request's own cache, which still holds what it found before the download.
+    case Rails.cache.with_local_cache { kept(key) }
+    when nil, Symbol then Rails.cache.write(key, why, expires_in: FAILED_FOR)
+    end
+    why
+  end
+
+  # Never the link itself: it holds the secret of a private calendar.
+  def self.body_key(url) = ["ics-body", Digest::SHA256.hexdigest(url)]
+
+  # The value kept under the key, else the block's, which is then kept.
+  def self.cached(key) = kept(key) || keep(key, yield)
+
+  # Keeps the value for an hour, encrypted (Marshal, which is safe here: only the application can have written a
+  # value that decrypts).
+  def self.keep(key, value)
+    Rails.cache.write(key, cipher(key.first).encrypt_and_sign(value), expires_in: CACHE_FOR)
+    value
+  end
+
+  # What is under the key: a kept value, or why a download failed (a Symbol), or nil. A copy that cannot be read is
+  # nil, so it is made again.
+  def self.kept(key)
+    case value = Rails.cache.read(key)
+    when String then unseal(value, key.first)
+    else value
+    end
   end
 
   # The value of a cached copy, or nil (reported, with the class of the error and no link) when it cannot be read: it
@@ -114,7 +159,7 @@ class ImportedCalendar
   end
 
   # One key per kind of cached value, from the application secret, so it needs no setting of its own and changes with it
-  # (a copy made under the old secret is reported, made again, and gone within ten minutes).
+  # (a copy made under the old secret is reported and made again).
   def self.cipher(kind)
     ActiveSupport::MessageEncryptor.new(
       Rails.application.key_generator.generate_key("imported calendar #{kind}", ActiveSupport::MessageEncryptor.key_len(CIPHER)),
@@ -152,27 +197,45 @@ class ImportedCalendar
   # Whether the feed could not be read: no body, a fetch or parse error, or a body with no calendar in it.
   def failed? = @failed
 
-  # Whether the server gave a body (or an error was raised reading it) rather than nothing at all.
+  # Whether the server gave a body (or an error was raised reading it) rather than nothing at all. A remembered
+  # failure answers as the download did.
   def fetched? = @fetched
 
   # Reads the feed. The error is logged by host only: a private link holds its secret in the path.
-  def read(fresh)
-    body = self.class.body(@url, fresh: fresh)
-    @fetched = !body.nil?
-    @failed, @entries = body ? entries_of(body, fresh) : [true, []]
+  def read
+    case body = self.class.body(@url)
+    when :no_body then @failed = true
+    when :error then @fetched = @failed = true
+    else
+      @fetched = true
+      @failed, @entries = entries_of(body)
+    end
   rescue StandardError => e
     report_failure(e)
-    @entries = []
     @fetched = @failed = true
+  end
+
+  # See ImportedCalendar.refresh. After a failed download this reads the good copy, if there is one. Entries that
+  # were read are kept again, for a new hour.
+  def refresh
+    download_again
+    read
+    self.class.keep(@entries_key, [@failed, @entries]) unless @failed
   end
 
   private
 
+  def download_again
+    self.class.download(@url)
+  rescue StandardError => e
+    report_failure(e)
+  end
+
   # Whether the feed is unreadable, and its entries: made once per link, body and version of this code, then kept.
-  def entries_of(body, fresh)
-    key = ["ics-entries", VERSION, Digest::SHA256.hexdigest(@url),
-           Digest::SHA256.hexdigest(body.b.gsub(DOWNLOAD_STAMP, ""))]
-    self.class.cached(key, fresh: fresh) { read_calendars(body) }
+  def entries_of(body)
+    @entries_key = ["ics-entries", VERSION, Digest::SHA256.hexdigest(@url),
+                    Digest::SHA256.hexdigest(body.b.gsub(DOWNLOAD_STAMP, ""))]
+    self.class.cached(@entries_key) { read_calendars(body) }
   end
 
   # A feed that cannot be parsed is reported once, with the entries (so it is kept like any other result).
