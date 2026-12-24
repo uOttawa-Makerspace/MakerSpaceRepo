@@ -165,6 +165,12 @@ class SessionsController < ApplicationController
     redirect_to password_entry_repository_path(denial_username(repository), repository.id)
   end
 
+  # For an action whose address must name the owner of @repository. Run it after the permission checks
+  # (ensure_repository_unlocked).
+  def require_owner_address
+    raise ActiveRecord::RecordNotFound unless @repository.addressed_as?(params.fetch(:user_username))
+  end
+
   # The username a redirect about this repository may carry. A repository the caller cannot open is addressed
   # with the username the request used (or the caller's own), never the owner's.
   def denial_username(repository)

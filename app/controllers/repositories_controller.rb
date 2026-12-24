@@ -412,6 +412,9 @@ class RepositoriesController < SessionsController
     attributes.key?(:id) ? [attributes] : attributes.values
   end
 
+  # Views are found by key alone so old links keep working (redirect_to_owner_url sends them to the owner), and the
+  # password form accepts the username the guest used. Changing actions must name the owner (require_owner_address),
+  # and a first segment that is a reserved app prefix is never a username.
   def set_repository
     id = params[:id].split(".", 2)[0]
     @repository = Repository
@@ -420,13 +423,6 @@ class RepositoriesController < SessionsController
                     .or(Repository.where(title: id))
                     .first!
     raise ActiveRecord::RecordNotFound if ReservedUsernames.include?(params[:user_username])
-  end
-
-  # Views are found by key alone so old links keep working (redirect_to_owner_url sends them to the owner), and the
-  # password form accepts the username the guest used. Changing actions must name the owner, and a first segment
-  # that is a reserved app prefix is never a username (set_repository).
-  def require_owner_address
-    raise ActiveRecord::RecordNotFound unless @repository.addressed_as?(params[:user_username])
   end
 
   def repository_params

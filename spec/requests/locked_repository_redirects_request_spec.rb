@@ -10,6 +10,7 @@ RSpec.describe "Redirects for a locked private repository",
   mutant_expression: ["RepositoriesController*", "SessionsController#denial_username",
                       "SessionsController#denial_address", "SessionsController#open_to_caller?",
                       "SessionsController#ensure_repository_unlocked",
+                      "SessionsController#require_owner_address",
                       "SessionsController#repository_unlocked?"] do
   include ContentSpecHelpers
 
