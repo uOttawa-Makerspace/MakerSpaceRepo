@@ -101,7 +101,6 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
 
       find(".fc-dayGridMonth-button").click
       find(".fc-toggleWeekends-button").click
-      expect(page).to have_css("th.fc-col-header-cell", count: 5)
       find(button).click
       expect_question(button, "Publish 2 drafts? 1 draft is not on screen and is included.")
       click_button "Confirm Publish"
@@ -167,6 +166,23 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
     end
   end
 
+  # The page's later requests for the events feed wait until release_events_feed; the body is marked when the
+  # drafts have been counted.
+  def hold_events_feed
+    page.execute_script(<<~JS)
+      const fetchNow = window.fetch;
+      const released = new Promise((resolve) => (window.releaseEventsFeed = resolve));
+      window.fetch = async (url, ...rest) => {
+        if (String(url).startsWith("/admin/events/json/")) await released;
+        const response = await fetchNow(url, ...rest);
+        if (String(url).startsWith("/admin/events/drafts/")) document.body.dataset.draftsCounted = "true";
+        return response;
+      };
+    JS
+  end
+
+  def release_events_feed = page.execute_script("window.releaseEventsFeed()")
+
   describe "deleting" do
     let(:button) { "#delete_drafts_button" }
     before { repeating_draft }
@@ -196,6 +212,25 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
 
       expect_flash("2 draft event(s) deleted.")
       expect(drafts_left).to contain_exactly("Repeating", "Later")
+    end
+
+    it "waits for the calendar to have loaded before it says how many are hidden", js: true, skip_bullet: true do
+      draft_at("Shown", 17)
+      draft_at("Hidden", 18, type: "shift")
+      open_admin_calendar(drawn: %w[Shown Hidden])
+      hold_events_feed
+
+      # The week without its weekends is another range, and the shift stays drawn until that range has arrived.
+      find(".fc-toggleWeekends-button").click
+      uncheck "checkbox-shift", allow_label_click: true
+      find(button).click
+      expect(page).to have_css("body[data-drafts-counted]")
+      expect_question(button, "Counting drafts…")
+      expect(page).to have_no_button("Confirm Delete")
+
+      release_events_feed
+      expect_question(button, "Delete 2 drafts? 1 draft is not on screen and is included.")
+      expect(page).to have_button("Confirm Delete")
     end
 
     it "changes nothing when the menu is closed", js: true, skip_bullet: true do

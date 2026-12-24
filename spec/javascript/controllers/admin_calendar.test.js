@@ -112,7 +112,7 @@ const box = (target, id, value, action, { checked = true, color } = {}) =>
 
 // A drafts button with its menu, as the page draws it.
 const draftsForm = (kind) => `<form>
-  <button type="button" id="${kind}" data-admin-calendar-target="${kind}Drafts" data-action="show.bs.dropdown->admin-calendar#countDrafts" data-admin-calendar-kind-param="${kind}"></button>
+  <button type="button" id="${kind}" data-admin-calendar-target="${kind}Drafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="${kind}"></button>
   <input type="hidden" name="view_start_date" value="2027-03-14T00:00:00"><input type="hidden" name="view_end_date" value="2027-03-21T00:00:00">
   <p data-question></p><input type="submit" hidden></form>`;
 
@@ -862,14 +862,24 @@ describe("the question of a drafts button", () => {
   function draw(
     calendar,
     id,
-    { source = "events", isMirror = false, into = $("calendar") } = {},
+    {
+      source = "events",
+      isMirror = false,
+      into = $("calendar"),
+      draft = true,
+    } = {},
   ) {
     const el = document.createElement("a");
     into.append(el);
     calendar.options.eventDidMount({
       el,
       isMirror,
-      event: { id, title: id, source: { id: source }, extendedProps: {} },
+      event: {
+        id,
+        title: id,
+        source: { id: source },
+        extendedProps: { draft },
+      },
     });
     return el;
   }
@@ -932,6 +942,17 @@ describe("the question of a drafts button", () => {
     await open("delete");
     expect(question("delete").textContent).toBe(
       "Delete 2 drafts? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("counts as not on screen a draft drawn as published, taken back since", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1", { draft: false });
+    drafts.publish = ["event-1"];
+    await open("publish");
+
+    expect(question("publish").textContent).toBe(
+      "Publish 1 draft? 1 draft is not on screen and is included.",
     );
   });
 
@@ -1038,5 +1059,79 @@ describe("the question of a drafts button", () => {
       "Publish 1 draft? 1 draft is not on screen and is included.",
     );
     expect(confirm("publish").hidden).toBe(false);
+  });
+
+  // Plays FullCalendar's part: its feeds start or finish loading.
+  async function loading(calendar, isLoading) {
+    calendar.options.loading?.(isLoading);
+    await settle();
+  }
+
+  it("says the number and offers to go on only once the calendar has loaded", async () => {
+    const calendar = await boot();
+    drafts.publish = ["event-1"];
+    await loading(calendar, true);
+    await open("publish");
+
+    expect(question("publish").textContent).toBe("Counting drafts…");
+    expect(confirm("publish").hidden).toBe(true);
+    draw(calendar, "event-1");
+    await loading(calendar, false);
+    expect(question("publish").textContent).toBe("Publish 1 draft?");
+    expect(confirm("publish").hidden).toBe(false);
+  });
+
+  it("writes the open menu again when what is drawn has been loaded again", async () => {
+    const calendar = await boot();
+    const el = draw(calendar, "event-1");
+    drafts.delete = ["event-1"];
+    await open("delete");
+    el.remove();
+    await loading(calendar, false);
+
+    expect(question("delete").textContent).toBe(
+      "Delete 1 draft? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("writes nothing more in a menu that has been closed", async () => {
+    const calendar = await boot();
+    drafts.publish = ["event-1"];
+    await loading(calendar, true);
+    await open("publish");
+    $("publish").dispatchEvent(
+      new Event("hide.bs.dropdown", { bubbles: true }),
+    );
+    await loading(calendar, false);
+
+    expect(question("publish").textContent).toBe("Counting drafts…");
+    expect(confirm("publish").hidden).toBe(true);
+  });
+
+  it("keeps the open menu when the other one closes", async () => {
+    const calendar = await boot();
+    drafts.delete = ["event-1"];
+    await loading(calendar, true);
+    await open("delete");
+    $("publish").dispatchEvent(
+      new Event("hide.bs.dropdown", { bubbles: true }),
+    );
+    await loading(calendar, false);
+
+    expect(question("delete").textContent).toBe(
+      "Delete 1 draft? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("keeps saying the count failed when the calendar finishes loading", async () => {
+    const calendar = await boot();
+    stubFetch({ ok: false });
+    await open("publish");
+    await loading(calendar, false);
+
+    expect(question("publish").textContent).toBe(
+      "The drafts could not be counted. Close this menu and try again.",
+    );
+    expect(confirm("publish").hidden).toBe(true);
   });
 });

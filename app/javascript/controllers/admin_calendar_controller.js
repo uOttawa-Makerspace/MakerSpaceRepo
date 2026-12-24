@@ -92,6 +92,9 @@ export default class extends TypedController {
   };
 
   connect() {
+    // the open drafts menu, and whether a feed of the calendar is loading
+    this.menu = null;
+    this.loading = false;
     this.paintFilters();
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
@@ -264,6 +267,7 @@ export default class extends TypedController {
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
+      loading: (isLoading) => this.setLoading(isLoading),
       eventsSet: (events) => this.showHours(events),
       eventSources: [...this.edited, this.importedSource()],
     };
@@ -279,33 +283,61 @@ export default class extends TypedController {
     );
   }
 
-  // Writes, in the menu of a drafts button as it opens, how many drafts it
-  // will act on and how many of those are not on screen. The server is asked
-  // each time: the page may not hold every draft, or be up to date. Only an
-  // answer with drafts in it offers the button that acts. An answer, or a
-  // failure, that arrives after a newer question is dropped.
+  // Says, in the menu of a drafts button as it opens, how many drafts it will
+  // act on and how many of those are not on screen. The server is asked each
+  // time: the page may not hold every draft, or be up to date. An answer, or a
+  // failure, for a menu since closed or opened again is dropped.
   async countDrafts({ target, params: { kind } }) {
     const form = target.closest("form");
-    const question = form.querySelector("[data-question]");
-    const confirm = form.querySelector("[type=submit]");
-    const words = this.texts.draftQuestion;
-    const asked = (this.asked = {});
-    confirm.hidden = true;
-    question.textContent = words.counting;
+    const menu = (this.menu = {
+      toggle: target,
+      kind,
+      ids: null,
+      question: form.querySelector("[data-question]"),
+      confirm: form.querySelector("[type=submit]"),
+    });
+    this.writeQuestion();
     try {
       const ids = (await this.draftsOf(form))[kind];
-      if (asked !== this.asked) return;
-      question.textContent = draftQuestion(
-        ids.length,
-        this.offScreen(ids),
-        { ...words[kind], hidden: words.hidden },
-        this.element.ownerDocument.documentElement.lang || undefined,
-      );
-      confirm.hidden = ids.length === 0;
+      if (menu !== this.menu) return;
+      menu.ids = ids;
+      this.writeQuestion();
     } catch (error) {
       console.error(error);
-      if (asked === this.asked) question.textContent = words.failed;
+      if (menu !== this.menu) return;
+      this.menu = null;
+      menu.question.textContent = this.texts.draftQuestion.failed;
     }
+  }
+
+  forgetQuestion({ target }) {
+    if (this.menu?.toggle === target) this.menu = null;
+  }
+
+  // While a feed loads, FullCalendar leaves the earlier events drawn, so what
+  // is on screen is not known until it has finished.
+  setLoading(isLoading) {
+    this.loading = isLoading;
+    // FullCalendar 6.1.20 calls this before it redraws, in the same call.
+    queueMicrotask(() => this.writeQuestion());
+  }
+
+  // The sentence of the open menu. The button that acts is offered only with a
+  // sentence that counts at least one draft.
+  writeQuestion() {
+    if (!this.menu) return;
+    const { kind, ids, question, confirm } = this.menu;
+    const words = this.texts.draftQuestion;
+    const known = ids !== null && !this.loading;
+    confirm.hidden = !known || ids.length === 0;
+    question.textContent = known
+      ? draftQuestion(
+          ids.length,
+          this.offScreen(ids),
+          { ...words[kind], hidden: words.hidden },
+          this.element.ownerDocument.documentElement.lang || undefined,
+        )
+      : words.counting;
   }
 
   // The drafts of the dates the form will send.
@@ -350,10 +382,14 @@ export default class extends TypedController {
     }
   }
 
-  // Names the event on its element, which offScreen looks for. Only rows of
-  // the events feed: an imported calendar picks its own ids.
+  // Names a draft on its element, which offScreen looks for. Only rows of the
+  // events feed: an imported calendar picks its own ids.
   markDrawn({ el, event, isMirror }) {
-    if (!isMirror && event.source?.id === "events") {
+    if (
+      !isMirror &&
+      event.source?.id === "events" &&
+      event.extendedProps.draft
+    ) {
       el.dataset.eventId = event.id;
     }
   }
