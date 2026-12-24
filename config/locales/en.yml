@@ -110,6 +110,8 @@ en:
     pin: "Pin Page"
     unpin: "Unpin Page"
   users:
+    flags:
+      own_refused: "You cannot remove a flag from your own account; another staff member must do it."
     email_link_expired: "This link has expired or has already been used. If your email is already confirmed, just sign in. Otherwise, request a new link."
     uottawa_proof_notice:
       title: "Confirm your uOttawa email address"

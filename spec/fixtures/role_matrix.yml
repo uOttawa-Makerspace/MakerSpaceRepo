@@ -554,12 +554,12 @@
 # users#new: sign-up is for guests: a signed-in user of any role is sent home (users_controller.rb:441)
 "users#new": { guest: allowed, regular_user: redirect, volunteer: redirect, staff: redirect, admin: redirect }
 "users#remove_avatar": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"users#remove_flag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"users#remove_flag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
 "users#resend_confirmation": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#search": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#send_confirmation": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#show": { guest: body_gated, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
-"users#unflag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"users#unflag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
 "users#update": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "videos#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "videos#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
