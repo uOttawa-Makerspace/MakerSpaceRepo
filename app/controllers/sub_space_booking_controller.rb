@@ -226,12 +226,10 @@ class SubSpaceBookingController < SessionsController
   def publish
     booking = SubSpaceBooking.find(params[:sub_space_booking_id])
     # A page opened before this release posts no value and still flips what is stored, for one release; remove
-    # the flip after that.
-    booking.public = params.fetch(:public) { !booking.public }
-    booking.save
-    redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
-                notice: t(booking.public ? "sub_space_booking.messages.made_public" :
-                                           "sub_space_booking.messages.made_private")
+    # the flip after that. A blank value is read the same way, so none is stored.
+    booking.public = params[:public].to_s.presence || !booking.public
+    outcome = booking.save ? { notice: visibility_notice(booking) } : { alert: ErrorSentences.of(booking) }
+    redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"), outcome
   end
 
   # Only the owner or an admin gets here (user_booking_belongs).
@@ -279,6 +277,10 @@ class SubSpaceBookingController < SessionsController
   end
 
   private
+
+  def visibility_notice(booking)
+    t(booking.public ? "sub_space_booking.messages.made_public" : "sub_space_booking.messages.made_private")
+  end
 
   # A delete from the booking page's fetch (JSON) is answered 204 and the page reloads to show the notice; any other
   # request is redirected to the bookings list.

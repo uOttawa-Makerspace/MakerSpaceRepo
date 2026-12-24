@@ -221,7 +221,8 @@ RSpec.describe "Sub space booking outcomes",
     end
   end
 
-  describe "publish", mutant_expression: "SubSpaceBookingController#publish" do
+  describe "publish",
+           mutant_expression: ["SubSpaceBookingController#publish", "SubSpaceBookingController#visibility_notice"] do
     it "sends the admin back to the admin tab" do
       log_in!(admin)
       row = booking(@approved_status)
@@ -229,6 +230,39 @@ RSpec.describe "Sub space booking outcomes",
 
       expect(response).to redirect_to(admin_tab)
       expect(row.reload.public).to be(true)
+    end
+
+    it "says why, and does not say it was made public, when the booking does not save" do
+      log_in!(admin)
+      row = booking(@approved_status)
+      row.update_column(:name, "")
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "true" }
+
+      expect(response).to redirect_to(admin_tab)
+      expect(flash[:alert]).to eq("Name This field is required.")
+      expect(flash[:notice]).to be_nil
+      expect(row.reload.public).to be(false)
+    end
+
+    it "reads a blank value as none sent, which asks for the other visibility" do
+      log_in!(admin)
+      row = booking(@approved_status)
+
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "" }
+      expect(row.reload.public).to be(true)
+      expect(flash[:notice]).to eq("Booking made public successfully.")
+
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "" }
+      expect(row.reload.public).to be(false)
+      expect(flash[:notice]).to eq("Booking made private successfully.")
+    end
+
+    it "keeps a booking private that is asked to be, as a JSON false too" do
+      log_in!(admin)
+      row = booking(@approved_status)
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: false }, as: :json
+
+      expect(row.reload.public).to be(false)
     end
   end
 
