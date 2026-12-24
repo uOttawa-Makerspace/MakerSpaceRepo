@@ -58,7 +58,8 @@ RSpec.describe UsersController, type: :controller do
         post :apply_confirmation, params: { token: "abc" }
         expect(response).to redirect_to root_path
         expect(flash[:alert]).to eq(
-          "This link has expired or has already been used. Please request a new one."
+          "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+            "Otherwise, request a new link."
         )
         expect(User.find(user.id).confirmed?).to be_falsey
       end
@@ -93,7 +94,8 @@ RSpec.describe UsersController, type: :controller do
         post :apply_edited_email, params: { token: "" }
         expect(response).to redirect_to root_path
         expect(flash[:alert]).to eq(
-          "This link has expired or has already been used. Please request a new one."
+          "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+            "Otherwise, request a new link."
         )
         expect(User.last.email).to eq(old_email)
       end

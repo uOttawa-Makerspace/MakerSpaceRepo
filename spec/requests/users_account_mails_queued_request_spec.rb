@@ -12,7 +12,10 @@ RSpec.describe "Account change mails are queued after the write",
 
   let(:password) { "asa32A353#" }
   let(:new_pw) { "Brand-new-pw-7731!" }
-  let(:expired_alert) { "This link has expired or has already been used. Please request a new one." }
+  let(:expired_alert) do
+    "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+      "Otherwise, request a new link."
+  end
 
   let(:deliveries) { ActionMailer::Base.deliveries }
 

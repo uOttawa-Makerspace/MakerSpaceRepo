@@ -176,6 +176,11 @@ class Repository < ApplicationRecord
     owner&.username || OWNERLESS_ADDRESS_NAME
   end
 
+  # Whether +username+, from an address of the project, names its owner (see user_username), in any case.
+  def addressed_as?(username)
+    user_username.casecmp?(username.to_s)
+  end
+
   # The owner (user_id). A guest (User.new) is never an owner.
   def owned_by?(user)
     return false if user.nil? || user.id.blank?

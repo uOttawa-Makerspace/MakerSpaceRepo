@@ -207,6 +207,72 @@ RSpec.describe "exams:check_expired_exams" do
     expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
   end
 
+  describe "an expired exam of a deleted account" do
+    def later_exam
+      expired_exam(correct_count: 3).tap { |exam| exam.update!(user: create(:user, :regular_user)) }
+    end
+
+    def staff_mail_text
+      mail = ActionMailer::Base.deliveries.find do |m|
+        m.to == [fixture[:trainer].email] && m.body.decoded.include?("(deleted account)")
+      end
+      CGI.unescapeHTML(mail.body.decoded)
+    end
+
+    it "grades and certifies a pass as for any account, mails staff only, and grades the later exams" do
+      exam = expired_exam(correct_count: 3)
+      later = later_exam
+      student.update_columns(deleted: true)
+
+      expect { run_task }.to change(Certification, :count).by(2)
+
+      expect(exam.reload).to have_attributes(status: "passed", score: 100)
+      expect(Certification.where(user_id: student.id).pluck(:level, :training_session_id))
+        .to eq([["Intermediate", training_session.id]])
+      expect(later.reload.status).to eq("passed")
+      expect(ActionMailer::Base.deliveries.flat_map(&:to)).not_to include(student.email)
+      expect(staff_mail_text).to include("#{student.name.titleize} (deleted account)")
+    end
+
+    it "grades a fail, issues no new exam, and grades the later exams" do
+      exam = expired_exam(correct_count: 0)
+      later = later_exam
+      student.update_columns(deleted: true)
+
+      expect { run_task }.not_to change(Exam, :count)
+
+      expect(exam.reload).to have_attributes(status: "failed", score: 0)
+      expect(later.reload.status).to eq("passed")
+      expect(ActionMailer::Base.deliveries.flat_map(&:to)).not_to include(student.email)
+      expect(staff_mail_text).to include("failed it", "No more actions are needed.")
+      expect(staff_mail_text).not_to include("try one more time")
+    end
+
+    it "offers no other try in the French mail either" do
+      fixture[:trainer].update!(locale: "fr")
+      expired_exam(correct_count: 0)
+      student.update_columns(deleted: true)
+
+      run_task
+
+      mail = ActionMailer::Base.deliveries.find { |m| m.to == [fixture[:trainer].email] }
+      text = CGI.unescapeHTML(mail.body.decoded)
+      expect(text).to include("a donc échoué à l'examen", "Vous n'avez rien d'autre à faire.")
+      expect(text).not_to include("première tentative")
+    end
+
+    it "tells staff that every attempt is used when it was the last one" do
+      create(:exam, user: student, training_session:, status: Exam::STATUS[:failed], score: 0,
+                    category: fixture[:training].name_en)
+      expired_exam(correct_count: 0)
+      student.update_columns(deleted: true)
+
+      expect { run_task }.not_to change(Exam, :count)
+
+      expect(staff_mail_text).to include("has used all their attempts at this exam")
+    end
+  end
+
   it "leaves exams that have not expired alone" do
     exam = expired_exam(correct_count: 3)
     exam.update!(expired_at: 1.hour.from_now)

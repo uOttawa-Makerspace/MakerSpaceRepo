@@ -60,7 +60,7 @@
                  <div class="count-holder" style="display:inline">
                   <%= sesh.display_users.length %>
                   <div id="sesh-users" style="display:inline" data-floating-popup-target="popup">
-                    <% sesh.display_users.each do |user| %>
+                    <% sesh.trainees_by_name.each do |user| %>
                       <div class="clickable-username">
                         <%= staff_user_link(user, class: 'user-link') %> <br>
                       </div>

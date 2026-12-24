@@ -76,9 +76,10 @@ class LearningModule < ApplicationRecord
   # optional, and localized_title / localized_description fall back to English when the French is blank.
   translates :title, :description, prefix: 'localized_', bare_en: true
 
+  # The title is capitalised first, so the uniqueness check compares the text that gets stored.
+  before_validation :capitalize_title, if: :will_save_change_to_title?
   validates :title, presence: true
   validate :uniqueness
-  before_save :capitalize_title
   before_create :set_order
 
   scope :ordered_by_level,
@@ -181,7 +182,7 @@ class LearningModule < ApplicationRecord
   end
 
   def capitalize_title
-    self.title = title.upcase_first
+    self.title = title&.upcase_first
   end
 
   # The module whose shortcut link this is. The value is normalised like the stored shortcut, and a value

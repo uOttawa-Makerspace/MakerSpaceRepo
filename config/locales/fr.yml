@@ -140,6 +140,7 @@ fr:
     pin: "Épingler la page"
     unpin: "Désépingler la page"
   users:
+    email_link_expired: "Ce lien a expiré ou a déjà été utilisé. Si votre courriel est déjà confirmé, connectez-vous. Sinon, demandez un nouveau lien."
     uottawa_proof_notice:
       title: "Confirmez votre adresse courriel uOttawa"
       category: "Votre profil indique que vous êtes %{identity}. Cette catégorie de prix est réservée aux étudiants, aux professeurs et aux employés de uOttawa, et elle demande une adresse courriel @uottawa.ca confirmée dans votre compte."
@@ -585,6 +586,7 @@ fr:
       reminder_recorded_email_failed: "Rappel enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Rappel » de nouveau. Référence : %{reference}."
       decline_recorded_email_failed: "Devis refusé, mais le courriel n'a pas pu être envoyé. Référence : %{reference}."
       no_email_customer_deleted: "Aucun courriel n'a été envoyé : le compte du client a été supprimé."
+      customer_not_emailed_deleted: "Le client n'a pas reçu de courriel : son compte a été supprimé."
       decision_saved_email_failed: "Votre décision a été enregistrée, mais un courriel à ce sujet n'a pas pu être envoyé. Référence : %{reference}."
       payment_link_unavailable: "Le lien de paiement est temporairement indisponible. Veuillez réessayer dans quelques minutes."
       requote_draft_order_failed: "Le devis de cette commande n'a pas pu être mis à jour car son lien de paiement existant n'a pas pu être annulé. Rien n'a été modifié. Veuillez réessayer plus tard. Référence : %{reference}."

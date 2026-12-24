@@ -721,6 +721,42 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         .to change { student.certifications.count }.by(1)
       end
 
+      context "when trainees' accounts are deleted" do
+        def delete_accounts(*users) = users.each { |user| user.update_columns(deleted: true) }
+
+        it "says that one deleted account was skipped" do
+          delete_accounts(second)
+
+          expect { post certify_trainees_staff_training_session_path(record) }.to change(Certification, :count).by(1)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (1 deleted account skipped)")
+        end
+
+        it "says how many when there are several" do
+          delete_accounts(student, second)
+
+          post certify_trainees_staff_training_session_path(record)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (2 deleted accounts skipped)")
+        end
+
+        it "puts the note between the duplicates and the trainer's own" do
+          third = create(:user, :regular_user)
+          record.users << [third, trainer]
+          post certify_trainees_staff_training_session_path(record)
+          delete_accounts(second)
+
+          post certify_trainees_staff_training_session_path(record)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (2 duplicates skipped) " \
+                                       "(1 deleted account skipped) (you can't certify yourself)")
+        end
+
+        it "answers JSON { certified: true } and nothing else" do
+          delete_accounts(second)
+
+          post certify_trainees_staff_training_session_path(record, format: :json)
+          expect(JSON.parse(response.body)).to eq("certified" => true)
+        end
+      end
+
       context "when one trainee's certification cannot be saved" do
         # Every trainee shares the session's level, so no stored data makes only one fail: the second
         # trainee's save is refused at the model boundary.

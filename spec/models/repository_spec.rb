@@ -524,4 +524,23 @@ RSpec.describe Repository, type: :model do
       expect(Repository.new.thumbnail_variant(:repo_display_wrapper)).to be_nil
     end
   end
+
+  describe "#addressed_as?" do
+    let(:owner) { create(:user, :regular_user, username: "addressowner") }
+    let(:repository) { create(:repository, owner:) }
+
+    it "is true for the owner's username in any case, and for no other" do
+      expect(%w[addressowner AddressOwner].map { |name| repository.addressed_as?(name) }).to eq([true, true])
+      expect(["somebody", nil, Repository::OWNERLESS_ADDRESS_NAME].map { |name| repository.addressed_as?(name) })
+        .to eq([false, false, false])
+    end
+
+    it "takes the ownerless name once the owner is gone, not the old one" do
+      owner.update_columns(deleted: true)
+      found = Repository.find(repository.id)
+
+      expect(found.addressed_as?(Repository::OWNERLESS_ADDRESS_NAME)).to be(true)
+      expect(found.addressed_as?("addressowner")).to be(false)
+    end
+  end
 end

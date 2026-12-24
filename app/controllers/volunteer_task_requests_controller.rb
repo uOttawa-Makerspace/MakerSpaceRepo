@@ -33,13 +33,13 @@ class VolunteerTaskRequestsController < SessionsController
 
     pending_scope = @volunteer_task_requests
                       .not_processed
-                      .includes(:user, volunteer_task: :space)
+                      .includes(:display_user, volunteer_task: :space)
                       .filter_by_attribute(params[:search_pending])
                       .order(created_at: :desc)
 
     processed_scope = @volunteer_task_requests
                         .processed
-                        .includes(:user, :award, volunteer_task: :space)
+                        .includes(:display_user, :award, volunteer_task: :space)
                         .filter_by_attribute(params[:search_processed])
                         .order(updated_at: :desc)
 
@@ -56,7 +56,7 @@ class VolunteerTaskRequestsController < SessionsController
 
     scope = @volunteer_task_requests
               .not_processed
-              .includes(:user, volunteer_task: :space)
+              .includes(:display_user, volunteer_task: :space)
               .filter_by_attribute(params[:search_pending])
               .order(created_at: :desc)
 
@@ -74,7 +74,7 @@ class VolunteerTaskRequestsController < SessionsController
 
     scope = @volunteer_task_requests
               .processed
-              .includes(:user, :award, volunteer_task: :space)
+              .includes(:display_user, :award, volunteer_task: :space)
               .filter_by_attribute(params[:search_processed])
               .order(updated_at: :desc)
 

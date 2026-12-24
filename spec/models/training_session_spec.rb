@@ -310,6 +310,41 @@ RSpec.describe TrainingSession, type: :model do
     end
   end
 
+  describe "#certify_trainees! and deleted accounts" do
+    let(:session) { create(:training_session, level: "Advanced") }
+    let(:kept) { create(:user, :regular_user) }
+    let(:gone) { create(:user, :regular_user) }
+    let(:also_gone) { create(:user, :regular_user) }
+
+    before do
+      session.users << [kept, gone, also_gone]
+      [gone, also_gone].each { |user| user.update_columns(deleted: true) }
+    end
+
+    def certified_ids = Certification.where(training_session: session).pluck(:user_id)
+
+    it "leaves deleted accounts out, certifies the others and counts the ones left out" do
+      result = TrainingSession.find(session.id).certify_trainees!
+
+      expect(certified_ids).to eq([kept.id])
+      expect([result.deleted_skipped, result.duplicates, result.certified?]).to eq([2, 0, true])
+    end
+
+    it "counts none when no account is deleted" do
+      [gone, also_gone].each { |user| user.update_columns(deleted: false) }
+
+      expect(TrainingSession.find(session.id).certify_trainees!.deleted_skipped).to eq(0)
+    end
+
+    it "adds only the restored account when certifying again" do
+      TrainingSession.find(session.id).certify_trainees!
+      gone.update_columns(deleted: false)
+
+      expect { TrainingSession.find(session.id).certify_trainees! }.to change { certified_ids.sort }
+        .from([kept.id]).to([kept.id, gone.id].sort)
+    end
+  end
+
   describe "#certify_trainees! when a certification cannot be saved" do
     let(:session) { create(:training_session, level: "Advanced") }
     let(:first) { create(:user, :regular_user) }
@@ -334,6 +369,16 @@ RSpec.describe TrainingSession, type: :model do
           end
         end
       end
+    end
+
+    it "names the refused trainees by username, however they were enrolled" do
+      refused = %w[cy bob ada].map { |name| create(:user, :regular_user, username: name) }
+      session.users = refused
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes.merge(level: "Expert"))
+      end
+
+      expect(session.certify_trainees!.failed.map(&:username)).to eq(%w[ada bob cy])
     end
 
     it "still saves nothing when called inside a caller's transaction" do

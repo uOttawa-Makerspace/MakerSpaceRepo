@@ -30,6 +30,47 @@ RSpec.describe "Training session pages with a deleted trainee",
 
   def trainee_links = page.css("a").map { |link| link["href"].to_s }.grep(/gusgone/)
 
+  describe "the order of the trainees" do
+    # Created, enrolled and named in different orders; the sorted list is the one expected below.
+    let(:names) { ["zed Zimmer", "Frank Moss", "Same Name", "amy Adams", "Éric Dupont", "Same Name", "dana Fox"] }
+    let(:trainees) do
+      names.map.with_index { |name, i| create(:user, :regular_user, name:, username: "trainee#{i}") }
+    end
+    let(:sorted) do
+      ["amy Adams", "dana Fox", "Éric Dupont", "Frank Moss (deleted account)", "Same Name", "Same Name", "zed Zimmer"]
+    end
+    let(:record) { session_of(*trainees.reverse) }
+
+    before do
+      record
+      delete_account!(trainees[1])
+      log_in!(trainer)
+    end
+
+    it "sorts the session page by name, two of one name by account age" do
+      get staff_training_session_path(record)
+
+      rows = page.css("#training-session-users-table td.user-name")
+      expect(rows.map { |cell| cell.text.squish }).to eq(sorted)
+      links = rows.filter_map { |cell| cell.at_css("a")&.[]("href") }
+      expect(links.grep(/trainee[25]\z/)).to eq([user_path("trainee2"), user_path("trainee5")])
+    end
+
+    it "sorts the admin overview the same way" do
+      log_in!(create(:user, :admin))
+
+      get admin_training_sessions_path
+
+      expect(page.css("td .clickable-username").map { |name| name.text.squish }).to eq(sorted)
+    end
+
+    it "sorts the small list of the overview the same way" do
+      get staff_training_sessions_path
+
+      expect(page.css("td.users-cell .clickable-username").map { |name| name.text.squish }).to eq(sorted)
+    end
+  end
+
   describe "the trainer's session list" do
     before do
       record

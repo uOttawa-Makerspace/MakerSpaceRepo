@@ -426,7 +426,7 @@ class RepositoriesController < SessionsController
   # password form accepts the username the guest used. Changing actions must name the owner, and a first segment
   # that is a reserved app prefix is never a username (set_repository).
   def require_owner_address
-    raise ActiveRecord::RecordNotFound unless @repository.user_username.to_s.casecmp?(params[:user_username].to_s)
+    raise ActiveRecord::RecordNotFound unless @repository.addressed_as?(params[:user_username])
   end
 
   def repository_params

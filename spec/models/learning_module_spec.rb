@@ -126,6 +126,12 @@ RSpec.describe LearningModule, type: :model do
         pp.capitalize_title
         expect(pp.title).to eq('Abc')
       end
+
+      it 'leaves a missing title missing' do
+        learning_module = build(:learning_module, title: nil)
+        learning_module.capitalize_title
+        expect(learning_module.title).to be_nil
+      end
     end
 
     context '#set_order' do
@@ -497,6 +503,48 @@ scorm_status_changed_at: now - 1.day)
       create(:learning_module, training: training, title: "Laser basics")
 
       expect(build(:learning_module, training: training, title: "Laser safety")).to be_valid
+    end
+
+    it "refuses a title that is taken once its first letter is a capital" do
+      training = create(:training)
+      create(:learning_module, training: training, title: "Soldering basics")
+      twin = build(:learning_module, training: training, title: "soldering basics")
+
+      expect(twin.save).to be(false)
+      expect(twin.errors[:title]).to include("Title already exists")
+    end
+
+    it "refuses renaming a module to a taken title typed with a small letter" do
+      training = create(:training)
+      create(:learning_module, training: training, title: "Soldering basics")
+      other = create(:learning_module, training: training, title: "Drilling")
+
+      expect(other.update(title: "soldering basics")).to be(false)
+      expect(other.reload.title).to eq("Drilling")
+    end
+
+    it "allows titles that differ in the case of another letter" do
+      training = create(:training)
+      create(:learning_module, training: training, title: "Soldering basics")
+
+      expect(create(:learning_module, training: training, title: "soldering Basics").title).to eq("Soldering Basics")
+    end
+
+    it "says a title is required when there is none" do
+      learning_module = build(:learning_module, title: nil)
+
+      expect(learning_module.save).to be(false)
+      expect(learning_module.errors[:title]).to include("A title is required.")
+    end
+
+    it "leaves a title stored with a small letter alone when something else is saved" do
+      training = create(:training)
+      create(:learning_module, training: training, title: "Soldering basics")
+      old = create(:learning_module, training: training, title: "Drilling")
+      old.update_columns(title: "soldering basics")
+
+      expect(old.reload.update(description: "new text")).to be(true)
+      expect(old.reload.title).to eq("soldering basics")
     end
   end
 

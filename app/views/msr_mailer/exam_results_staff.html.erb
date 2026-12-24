@@ -21,7 +21,7 @@
   <% elsif @result == :failed_no_questions %>
     <%= t(".no_retake") %>
   <% else %>
-    <% unless @exam.status == "passed" %>
+    <% unless @exam.status == "passed" || @result == :failed_account_deleted %>
       <%= t(".retry") %> <br />
     <% end %>
     <%= t(".no_action") %>
