@@ -204,10 +204,19 @@ RSpec.describe Certification, type: :model do
         expect(certification.get_badge_path).to eq("images/badges/golden.png")
       end
 
-      it "returns the no-medal path for a certification without a training session" do
-        certification = create(:certification)
-        certification.update_column(:training_session_id, nil)
-        expect(certification.reload.get_badge_path).to eq("images/badges/none.png")
+      it "returns the medal of its own level for a certification without a training session" do
+        certification = Certification.create!(user: create(:user), level: "Advanced")
+        expect(certification.get_badge_path).to eq("images/badges/golden.png")
+      end
+    end
+
+    context "#earned_level" do
+      it "is the session's level, or the certification's own without a session" do
+        session = create(:training_session, level: "Intermediate")
+        from_session = Certification.create!(user: create(:user), training_session: session, level: "Beginner")
+        without_session = Certification.create!(user: create(:user), level: "Advanced")
+
+        expect([from_session, without_session].map(&:earned_level)).to eq(%w[Intermediate Advanced])
       end
     end
 
@@ -414,6 +423,24 @@ RSpec.describe Certification, type: :model do
       expect(cert.duplicate_held?).to be(true)
     end
 
+    it "is true for a deactivated project certification when a session one of the same training is active" do
+      project = create(:proficient_project, training: cert.training_session.training)
+      granted = create(:certification, user: cert.user, training_session: nil, training: nil, level: cert.level)
+      create(:proficient_project_session, certification: granted, user: cert.user, proficient_project: project,
+                                          level: cert.level)
+      granted.update!(active: false)
+
+      expect(Certification.unscoped.find(granted.id).duplicate_held?).to be(true)
+    end
+
+    it "is false when the only other certifications are of another level or another user" do
+      cert.update!(active: false)
+      create(:certification, user: cert.user, training_session: cert.training_session, level: "Advanced")
+      create(:certification, training_session: cert.training_session, level: cert.level)
+
+      expect(cert.duplicate_held?).to be(false)
+    end
+
     it "is false when the training cannot be found" do
       cert.update_columns(active: false, training_session_id: nil)
       expect(Certification.unscoped.find(cert.id).duplicate_held?).to be(false)
@@ -425,13 +452,263 @@ RSpec.describe Certification, type: :model do
     let(:certification) { create(:certification) }
 
     it "keeps the certification unchanged when the user flag cannot be written" do
-      # No real input makes this write fail, so the user's write is made to raise at its boundary.
-      allow(certification.user).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
+      # No real input makes this write fail, so the user's write is made to raise at its boundary, once both exist.
+      [certification, staff]
+      allow_any_instance_of(User).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
       expect do
         certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: staff)
       end.to raise_error(ActiveRecord::StatementInvalid)
       expect(Certification.unscoped.find(certification.id))
         .to have_attributes(active: true, demotion_staff_id: nil, demotion_reason: nil)
+    end
+
+    def stored_flag
+      User.find(certification.user_id).slice(:flagged, :flag_message).symbolize_keys
+    end
+
+    def demote(reason = "Unsafe")
+      certification.update_standing!({ active: false, demotion_reason: reason }, by: staff)
+    end
+
+    def restore(by: staff)
+      certification.update_standing!({ active: true, demotion_reason: "" }, by: by)
+    end
+
+    let(:sentence) { "; This user was demoted in '#{certification.training.name_en}' because 'Unsafe'" }
+
+    it "adds the demotion sentence after the flag message the user already had" do
+      certification.user.update_columns(flag_message: "Earlier note")
+
+      demote
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "Earlier note#{sentence}")
+    end
+
+    it "demotes and restores a user whose flag message is empty in the database" do
+      certification.user.update_columns(flag_message: nil)
+      demote
+      expect(stored_flag).to eq(flagged: true, flag_message: sentence)
+
+      certification.user.update_columns(flag_message: nil)
+      restore
+      expect(stored_flag).to eq(flagged: false, flag_message: "")
+    end
+
+    it "takes only its sentence out on a restore, keeping the rest of the message and the flag" do
+      certification.user.update_columns(flag_message: "Earlier note")
+      demote
+
+      restore
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "Earlier note")
+    end
+
+    it "does not flag again, on a restore, a user who was unflagged while a message remained" do
+      certification.user.update_columns(flag_message: "Earlier note")
+      demote
+      certification.user.update_columns(flagged: false)
+
+      restore
+
+      expect(stored_flag).to eq(flagged: false, flag_message: "Earlier note")
+    end
+
+    it "leaves no flag after a restore when the same demotion was applied twice" do
+      demote
+      demote
+
+      restore
+
+      expect(stored_flag).to eq(flagged: false, flag_message: "")
+    end
+
+    it "restores a certification that was taken out of use without flagging the user" do
+      certification.deactivate(staff)
+
+      restore
+
+      expect(certification.reload).to be_active
+      expect(stored_flag).to eq(flagged: false, flag_message: "")
+    end
+
+    it "does not record the person who restores as the one who demoted" do
+      demote
+      restorer = create(:user, :admin)
+
+      restore(by: restorer)
+
+      expect(certification.reload.demotion_staff_id).not_to eq(restorer.id)
+    end
+
+    it "flags a user whose other details would not validate" do
+      certification.user.update_columns(username: "not a username")
+
+      demote
+
+      expect(stored_flag).to eq(flagged: true, flag_message: sentence)
+    end
+
+    it "raises and writes nothing when the certification cannot be saved" do
+      before = stored_flag
+
+      expect { certification.update_standing!({ active: false, level: "Expert" }, by: staff) }
+        .to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(Certification.unscoped.find(certification.id)).to have_attributes(active: true, level: "Beginner")
+      expect(stored_flag).to eq(before)
+    end
+  end
+
+  describe "#deactivate" do
+    let(:staff) { create(:user, :admin) }
+    let(:certification) { create(:certification) }
+
+    def stored
+      Certification.unscoped.find(certification.id)
+    end
+
+    it "takes the certification out of use, recording that the trainer removed it" do
+      expect(certification.deactivate(staff)).to be(true)
+
+      expect(stored).to have_attributes(active: false, demotion_staff_id: staff.id,
+                                        demotion_reason: Certification::TRAINER_REMOVED_REASON)
+    end
+
+    it "records the reason it is given" do
+      certification.deactivate(staff, "Left the team")
+
+      expect(stored).to have_attributes(active: false, demotion_reason: "Left the team")
+    end
+  end
+
+  describe "#badge_param" do
+    let(:certification) { create(:certification) }
+
+    it "is the share token" do
+      expect(certification.badge_param).to eq(certification.share_token)
+    end
+
+    it "is the id for a row that has no token yet" do
+      Certification.where(id: certification.id).update_all(share_token: nil)
+
+      expect(Certification.find(certification.id).badge_param).to eq(certification.id)
+    end
+  end
+
+  describe "what a certification says about its training",
+           mutant_expression: ["Certification#get_name_en", "Certification#get_name_fr",
+                               "Certification#get_skill_id"] do
+    let(:training) { create(:training, name_en: "Laser", name_fr: "Laseur", skill: create(:skill)) }
+
+    def names_and_skill(certification)
+      [certification.get_name_en, certification.get_name_fr, certification.get_skill_id]
+    end
+
+    it "is read from the training of its session" do
+      session = create(:training_session, training: training)
+
+      expect(names_and_skill(create(:certification, training_session: session, training: training)))
+        .to eq(["Laser", "Laseur", training.skill_id])
+    end
+
+    it "is read from the training of its proficient project when it has no session" do
+      certification = create(:certification, training_session: nil, training: nil)
+      create(:proficient_project_session, certification: certification,
+                                          proficient_project: create(:proficient_project, training: training))
+
+      expect(names_and_skill(certification)).to eq(["Laser", "Laseur", training.skill_id])
+    end
+  end
+
+  describe ".for_projects" do
+    let(:training) { create(:training) }
+    let(:user) { create(:user, :regular_user) }
+
+    def through_project(holder: user, of: training, level: "Beginner")
+      certification = create(:certification, user: holder, training_session: nil, training: nil, level: level)
+      create(:proficient_project_session, certification: certification, user: holder, level: level,
+                                          proficient_project: create(:proficient_project, training: of, level: level))
+      certification
+    end
+
+    it "is every project certification of the user for the training and level, inactive ones too" do
+      held = through_project
+      revoked = through_project.tap { |certification| certification.update!(active: false) }
+      through_project(holder: create(:user, :regular_user))
+      through_project(of: create(:training))
+      through_project(level: "Advanced")
+      create(:certification, user: user, training: training,
+                             training_session: create(:training_session, training: training))
+
+      expect(Certification.for_projects(user.id, training.id, "Beginner")).to contain_exactly(held, revoked)
+    end
+  end
+
+  describe ".highest_certifications",
+           mutant_expression: ["Certification.highest_certifications", "Certification.certifications_with_training",
+                               "Certification.preload_by_origin", "Certification.highest_of"] do
+    let(:user) { create(:user, :regular_user) }
+    let(:training) { create(:training) }
+
+    def certify(level, of: training)
+      create(:certification, user: user, level: level, training: of,
+                             training_session: create(:training_session, training: of, level: level))
+    end
+
+    def levels_listed
+      Certification.highest_certifications(user.id).map(&:level)
+    end
+
+    [%w[Beginner], %w[Beginner Intermediate], %w[Intermediate Beginner], %w[Beginner Intermediate Advanced],
+     %w[Advanced Intermediate Beginner]].each do |levels|
+      it "lists the highest of #{levels.join(', ')}" do
+        levels.each { |level| certify(level) }
+
+        expect(levels_listed).to eq([%w[Advanced Intermediate Beginner].find { |level| levels.include?(level) }])
+      end
+    end
+
+    it "lists one certification for each training, however it was earned, with its trainer" do
+      laser_trainer, other_trainer = create_list(:user, 2, :staff)
+      certify("Beginner")
+      project_only = certify_through_project("Intermediate", create(:training), other_trainer)
+      higher = certify_through_project("Advanced", training, laser_trainer)
+
+      listed = Certification.highest_certifications(user.id).map { |cert| [cert, cert.trainer] }
+
+      expect(listed).to contain_exactly([higher, laser_trainer], [project_only, other_trainer])
+    end
+
+    def certify_through_project(level, of, trainer)
+      certification = create(:certification, user: user, training_session: nil, training: nil, level: level)
+      create(:proficient_project_session, certification: certification, user: trainer, level: level,
+                                          proficient_project: create(:proficient_project, training: of))
+      certification
+    end
+  end
+
+  # Not tied to one method: whoever asks for the highest levels loads the trainings in batches.
+  describe "loading the trainings of the highest levels" do
+    let(:user) { create(:user, :regular_user) }
+
+    def certify_both_ways
+      create(:certification, user: user)
+      certification = create(:certification, user: user, training_session: nil, training: nil)
+      create(:proficient_project_session, certification: certification, user: user)
+    end
+
+    def queries
+      count_queries(ignore: %w[SCHEMA]) { user.certifications.reload.highest_level }
+    end
+
+    it "takes the same number of queries for more certifications" do
+      certify_both_ways
+      few = queries
+
+      2.times { certify_both_ways }
+
+      expect(user.certifications.highest_level.size).to eq(6)
+      expect(queries).to eq(few)
     end
   end
 end

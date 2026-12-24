@@ -4,14 +4,14 @@ class SessionsController < ApplicationController
   include ActionView::Helpers::DateHelper
 
   before_action :current_user, only: [:login]
-  before_action :authorized_repo_ids
+  # Signing out ends a role preview with the session, so it is allowed while previewing.
+  skip_before_action :refuse_changes_while_previewing, only: :logout
+  before_action :repository_unlocks
   # Password-guess budget shared with SamlIdpController (same limit, window and
   # cache key), so the two sign-in surfaces cannot be alternated to double it.
   SIGN_IN_RATE_LIMIT = { to: 10, within: 3.minutes, scope: "password-sign-in" }.freeze
 
-  rate_limit(**SIGN_IN_RATE_LIMIT, only: :login_authentication, with: -> {
-    render status: :too_many_requests, json: { error: "Too many requests" }
-  })
+  rate_limit(**SIGN_IN_RATE_LIMIT, only: :login_authentication, with: -> { too_many_sign_ins })
 
   SUPPORT_EMAIL = "uottawa.makerepo@gmail.com"
   INVALID_CREDENTIALS_MESSAGE = "Incorrect username, email or password."
@@ -36,26 +36,26 @@ class SessionsController < ApplicationController
       elsif @sign_in_refusal == :locked
         locked_user = User.username_or_email(params[:username_email])
         format.html do
-          flash.now[:alert] = ActionController::Base.helpers.sanitize("""
-          Your account has been locked due to too many failed login attempts. 
-          Use the unlock link in your email, or #{view_context.link_to('contact an administrator', "mailto:#{SUPPORT_EMAIL}?subject=Account%20Locked", class: 'text-primary')} 
-          to unlock your account#{lock_wait_suffix(locked_user)}.
-          """)
+          flash.now[:alert] = t("sessions.refusals.locked_html",
+                                contact_link: view_context.link_to(t("sessions.refusals.contact_administrator"),
+                                                                   "mailto:#{SUPPORT_EMAIL}?subject=Account%20Locked",
+                                                                   class: "text-primary"),
+                                wait: page_lock_wait(locked_user))
           render :login, status: :unprocessable_content
         end
         format.json do
           render json: {
-                   error:
-                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{lock_wait_suffix(locked_user)}.",
+                   error: CredentialAuthenticator.locked_message(locked_user, support_email: SUPPORT_EMAIL),
                    support_email: SUPPORT_EMAIL
                  },
                  status: :unprocessable_content
         end
       elsif @sign_in_refusal == :unconfirmed
         format.html do
-          flash.now[
-            :alert
-          ] = ActionController::Base.helpers.sanitize("Please confirm your account before logging in, you can resend the email #{view_context.link_to "here", resend_email_confirmation_path(email: params[:username_email]), class: "text-primary"}")
+          flash.now[:alert] = t("sessions.refusals.unconfirmed_html",
+                                resend_link: view_context.link_to(t("sessions.refusals.resend_here"),
+                                                                  resend_email_confirmation_path(email: params[:username_email]),
+                                                                  class: "text-primary"))
           render :login
         end
         format.json do
@@ -76,7 +76,7 @@ class SessionsController < ApplicationController
       else
         # An unknown account and a wrong password get the same answer.
         format.html do
-          flash.now[:alert] = INVALID_CREDENTIALS_MESSAGE
+          flash.now[:alert] = t("sessions.refusals.invalid_credentials")
           render :login, status: :unprocessable_content
         end
         format.json { render json: { error: INVALID_CREDENTIALS_MESSAGE }, status: :unprocessable_content }
@@ -111,19 +111,31 @@ class SessionsController < ApplicationController
     end
   end
 
-  def authorized_repo_ids
-    session[:authorized_repo_ids] ||= []
-  end
-
-  def selected_dates
-    session[:selected_dates] ||= []
-  end
-
   def resend_email_confirmation
     @email = params[:email]
   end
 
   private
+
+  # A request Rails reads as one for a page (a browser's, Turbo's, one without an Accept) gets the sign-in page
+  # again, with the username kept. A JSON request, as the staff app sends it, gets the JSON error; json is declared
+  # first so that a bare "Accept: */*" gets it too.
+  def too_many_sign_ins
+    respond_to do |format|
+      format.json { render_too_many_sign_ins_json }
+      format.html do
+        # The page header is drawn for whoever is signed in, as in login_authentication.
+        @user = current_user
+        flash.now[:alert] = t("saml.login.too_many_requests")
+        render :login, status: :too_many_requests
+      end
+      format.any { render_too_many_sign_ins_json }
+    end
+  end
+
+  def render_too_many_sign_ins_json
+    render json: { error: "Too many requests" }, status: :too_many_requests, content_type: "application/json"
+  end
 
   MAIL_PER_ADDRESS_LIMIT = 3 # mails per address per hour, per kind of mail
 
@@ -134,26 +146,45 @@ class SessionsController < ApplicationController
     RateLimitCounter.increment(key, 1, expires_in: 1.hour) <= MAIL_PER_ADDRESS_LIMIT
   end
 
+  def repository_unlocks
+    RepositoryUnlocks.new(session)
+  end
+
   # The one private-repository rule: admin, staff, the owner or a member
-  # (user_id / repository.users), or a password already entered this session
-  # (the session stores the repository id, never the raw URL segment).
+  # (user_id / repository.users), or the repository's password of now typed
+  # this session (RepositoryUnlocks).
   def repository_unlocked?(repository)
-    authorized_repo_ids.include?(repository.id) || @user.staff? ||
+    repository_unlocks.unlocked?(repository) || @user.staff? ||
       repository.editable_by?(@user)
   end
 
   # Redirects to the password page when a private repository is still locked.
   def ensure_repository_unlocked(repository)
-    return if repository.nil? || !repository.private? || repository_unlocked?(repository)
+    return if repository.nil? || open_to_caller?(repository)
 
     redirect_to password_entry_repository_path(denial_username(repository), repository.id)
+  end
+
+  # For an action whose address must name the owner of @repository. Run it after the permission checks
+  # (ensure_repository_unlocked).
+  def require_owner_address
+    raise ActiveRecord::RecordNotFound unless @repository.addressed_as?(params.fetch(:user_username))
   end
 
   # The username a redirect about this repository may carry. A repository the caller cannot open is addressed
   # with the username the request used (or the caller's own), never the owner's.
   def denial_username(repository)
-    return repository.user_username if !repository.private? || repository_unlocked?(repository)
+    return repository.user_username if open_to_caller?(repository)
 
     params[:user_username].presence || @user&.username.presence || "repositories"
+  end
+
+  # Where a refused action sends the caller back to.
+  def denial_address(repository)
+    repository_path(denial_username(repository), open_to_caller?(repository) ? repository.slug : repository.id)
+  end
+
+  def open_to_caller?(repository)
+    !repository.private? || repository_unlocked?(repository)
   end
 end

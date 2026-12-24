@@ -10,7 +10,7 @@ class AnnouncementsController < StaffAreaController
 
   def index
     @announcements =
-      Announcement.all.where(public_goal: %w[volunteer]).order(created_at: :asc)
+      Announcement.includes(:display_user).where(public_goal: %w[volunteer]).order(created_at: :asc)
   end
 
   def new

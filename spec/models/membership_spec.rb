@@ -35,6 +35,41 @@ RSpec.describe Membership, type: :model do
     end
   end
 
+  # The limit is the first end of term (30 April, 31 August or 31 December) on or after the day one year from today.
+  describe ".renewal_closed?", mutant_expression: "Membership.renewal_closed?" do
+    def closed?(today, covered_until)
+      travel_to(Time.zone.parse("#{today} 12:00")) do
+        Membership.renewal_closed?(covered_until && Time.zone.parse(covered_until))
+      end
+    end
+
+    it "is open to a member with no cover" do
+      expect(closed?("2027-01-10", nil)).to be(false)
+    end
+
+    {
+      "2027-04-30" => ["2028-04-30 00:00", "2028-04-29 23:59"],
+      "2027-05-01" => ["2028-08-31 00:00", "2028-08-30 23:59"],
+      "2027-09-01" => ["2028-12-31 00:00", "2028-12-30 23:59"],
+      "2027-12-31" => ["2028-12-31 00:00", "2028-12-30 23:59"],
+      "2028-02-29" => ["2029-04-30 00:00", "2029-04-29 23:59"]
+    }.each do |today, (reaching, short_of)|
+      it "closes on #{today} at #{reaching} and not at #{short_of}, days being Ottawa's" do
+        expect([closed?(today, reaching), closed?(today, short_of)]).to eq([true, false])
+      end
+    end
+
+    it "stays closed for cover that runs past the term's end" do
+      expect(closed?("2027-01-10", "2028-07-01 00:00")).to be(true)
+    end
+
+    it "reads a time given in another zone as its day in Ottawa" do
+      travel_to(Time.zone.parse("2027-01-10 12:00")) do
+        expect(Membership.renewal_closed?(Time.utc(2028, 4, 30, 2))).to be(false)
+      end
+    end
+  end
+
   describe "status enum" do
     it "defaults new rows to 'pending', in the model and in the database" do
       expect(Membership.new.status).to eq("pending")
@@ -242,6 +277,7 @@ RSpec.describe Membership, type: :model do
       expect(later.active?).to be(true)
       expect(Membership.new(end_date: 1.day.ago, status: "paid").active?).to be(false)
       expect(Membership.new(end_date: 1.day.from_now, status: "revoked").active?).to be(false)
+      expect(Membership.new(end_date: nil, status: "paid").active?).to be(false)
     end
 
     it "is exposed per user by User#active_membership" do

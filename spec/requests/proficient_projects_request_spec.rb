@@ -216,7 +216,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       it "renders new with 422 for a blank or duplicate title" do
         expect { post proficient_projects_path, params: project_params(title: "") }.not_to change(ProficientProject, :count)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq("The project could not be created: Title A title is required.")
+        expect(flash[:alert]).to eq("The project could not be created: A title is required.")
         post proficient_projects_path, params: project_params(title: "Cool widget")
         expect(response).to have_http_status(:unprocessable_content)
       end
@@ -383,7 +383,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       it "re-renders edit with 422 on a blank title" do
         patch proficient_project_path(project), params: project_params(title: "")
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq("The changes could not be saved: Title A title is required.")
+        expect(flash[:alert]).to eq("The changes could not be saved: A title is required.")
       end
 
       it "shows the failure alert on the rendered edit form only, not on the next page" do
@@ -704,7 +704,15 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     end
   end
 
-  describe "PUT complete_project", mutant_expression: "ProficientProjectsController#complete_project" do
+  # The alert on the page the member ends up on, after every redirect.
+  def alert_on_landing_page
+    follow_redirect! while response.redirect?
+    Nokogiri::HTML(response.body).css("[role=alert]").text.squish
+  end
+
+  describe "PUT complete_project",
+           mutant_expression: %w[ProficientProjectsController#complete_project ProficientProjectsController#submit
+                                 ProficientProjectsController#submission_refusal] do
     it "moves the buyer's item to Waiting for approval and emails admin + user" do
       oi = order_item_for(buyer)
       content_login!(buyer)
@@ -756,6 +764,85 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(oi.files.map { |f| f.filename.to_s }).to eq(["submitted.pdf"])
     end
 
+    # Another request changes the item (or its order) between this one finding it and saving it.
+    def meanwhile(&change)
+      allow_any_instance_of(ProficientProjectsController).to receive(:submission_params).and_wrap_original do |original|
+        change.call
+        original.call
+      end
+    end
+
+    it "submits once when the same submission is sent twice at the same moment" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      ActionMailer::Base.deliveries.clear
+      meanwhile { OrderItem.where(id: oi.id).update_all(status: "Waiting for approval", user_comments: "first") }
+      run_jobs do
+        put complete_project_proficient_projects_path,
+            params: { id: project.id, order_item: { user_comments: "second", files: [content_pdf_upload] } }
+      end
+      expect(flash[:alert]).to eq("This project can only be submitted while it is in progress.")
+      expect(flash[:notice]).to be_nil
+      expect(response).to redirect_to(project_path_for(project))
+      expect(oi.reload).to have_attributes(status: "Waiting for approval", user_comments: "first")
+      expect(oi.files).not_to be_attached
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(alert_on_landing_page).to include("This project can only be submitted while it is in progress.")
+    end
+
+    it "leaves an item whose order is cancelled at the same moment as it was" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      ActionMailer::Base.deliveries.clear
+      meanwhile { oi.order.cancel!(by: create(:user, :admin)) }
+      run_jobs { submit_project("late") }
+      expect(flash[:alert]).to eq("That submission belongs to a cancelled order, so it was left as it is.")
+      expect(oi.reload.status).to eq("In progress")
+      expect(oi.user_comments).not_to eq("late")
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(alert_on_landing_page).to include("That submission belongs to a cancelled order, so it was left as it is.")
+    end
+
+    it "names a refused file type and writes nothing" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      ActionMailer::Base.deliveries.clear
+      zip = StringIO.new("PK\x03\x04 zip")
+      upload = Rack::Test::UploadedFile.new(zip, "application/zip", original_filename: "a.zip")
+      stored = -> { [ActiveStorage::Blob.count, ActiveStorage::Attachment.count] }
+      before = stored.call
+      run_jobs do
+        put complete_project_proficient_projects_path,
+            params: { id: project.id, order_item: { user_comments: "zip", files: [upload] } }
+      end
+      expect(stored.call).to eq(before)
+      expect(flash[:alert]).to start_with("#{I18n.t('errors.shop.projects.submit_invalid')} ")
+      expect(oi.reload.status).to eq("In progress")
+      expect(oi.user_comments).not_to eq("zip")
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(alert_on_landing_page).to include(I18n.t("errors.shop.projects.submit_invalid"))
+    end
+
+    it "submits nothing of another project when this project's item is no longer in progress" do
+      other = order_item_for(buyer, pp: create(:proficient_project, training: training, title: "Other widget"))
+      order_item_for(buyer, status: "Awarded")
+      content_login!(buyer)
+      submit_project("this one")
+      expect(flash[:alert]).to eq("This project can only be submitted while it is in progress.")
+      expect(other.reload.status).to eq("In progress")
+    end
+
+    it "submits nothing for another member's item in progress" do
+      oi = order_item_for(buyer)
+      content_login!(create(:user, :volunteer_with_dev_program))
+      ActionMailer::Base.deliveries.clear
+      run_jobs { submit_project("not mine") }
+      expect(oi.reload.status).to eq("In progress")
+      expect(oi.user_comments).not_to eq("not mine")
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(alert_on_landing_page).to include("This project hasn't been found")
+    end
+
     it "the admin email goes to mtc@uottawa.ca for non-technical skills" do
       training.skill.update!(name: "Professional")
       order_item_for(buyer)
@@ -787,6 +874,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(response).to redirect_to(project_path_for(project))
         perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
+        expect(alert_on_landing_page).to include("This project can only be submitted while it is in progress.")
       end
     end
 

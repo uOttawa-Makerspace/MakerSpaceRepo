@@ -12,7 +12,7 @@ RSpec.describe "config/recurring.yml" do
     "active_volunteers_status" => ["Program.refresh_volunteer_activity!", "every day at 2am"],
     "clear_printer_sessions" => ["PrinterSession.clear_in_use!", "every day at 2:30am"],
     "locker_expiry_notices" => ["LockerRental.notify_expired_rentals!", "every day at 8:30am"],
-    "google_calendar_webhook" => ["GoogleCalendar::WebhookRegistrar.register!", "every sunday at 3am"]
+    "google_calendar_webhook" => ["GoogleCalendar::WebhookRegistrar.renew!", "every day at 3am"]
   }.each do |key, (command, schedule)|
     %w[production staging].each do |env|
       it "runs #{key} in #{env} as #{schedule}" do
@@ -65,6 +65,16 @@ RSpec.describe "config/recurring.yml" do
     expect(config["production"]).not_to have_key("google_calendar_sync")
   end
 
+  it "downloads the outside calendars every ten minutes in production and staging, never in development" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "imported_calendar_refresh"))
+        .to include("class" => "ImportedCalendarRefreshJob", "schedule" => "every 10 minutes")
+    end
+    expect(config["shared"]).to have_key("imported_calendar_refresh")
+    expect(config).not_to have_key("development")
+    expect(Fugit.parse("every 10 minutes", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "queues unconfirmed Google Calendar changes again every 15 minutes in production and staging" do
     %w[production staging].each do |env|
       expect(config.dig(env, "google_calendar_resend")).to include("class" => "GoogleCalendar::ResendJob", "schedule" => "every 15 minutes")
@@ -92,6 +102,14 @@ RSpec.describe "config/recurring.yml" do
     %w[production staging].each do |env|
       expect(config.dig(env, "help_filing_sweep")).to include("class" => "HelpFilingSweepJob", "schedule" => "every 15 minutes")
     end
+  end
+
+  it "deletes recorded errors older than 30 days every night in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "recorded_error_cleanup"))
+        .to include("class" => "RecordedErrorCleanupJob", "schedule" => "every day at 3:20am")
+    end
+    expect(Fugit.parse("every day at 3:20am", multi: :fail)).to be_a(Fugit::Cron)
   end
 
   it "keeps the maintenance jobs that were already scheduled" do

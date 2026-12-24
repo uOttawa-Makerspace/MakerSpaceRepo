@@ -111,7 +111,7 @@
     <!-- LEGACY / OLD USERS SECTION -->
     <% if @user.identity == "unknown" || @user.name == "anonymous" || @user.gender == "unknown" %>
       <div id="old_users" class="alert alert-danger mb-4">
-        <h5 class="alert-heading"><i class="bi bi-exclamation-triangle"></i> Action Required</h5>
+        <h5 class="alert-heading"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Action Required</h5>
         <p class="mb-3">MakerRepo has been updated. Please update your information.</p>
         <div class="mb-2">
             <%= f.label :gender, class: 'form-label' %>

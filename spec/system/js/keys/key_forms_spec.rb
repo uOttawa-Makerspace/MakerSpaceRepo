@@ -61,6 +61,25 @@ RSpec.describe "Admin key pages", type: :system, skip_bullet: true do
       expect(Key.find_by(number: 77)).to have_attributes(key_type: "keycard", custom_keycode: "CARD-77")
     end
 
+    # The browser logs the 422 answer of the refused save.
+    it "keeps what was typed after a refused save and saves the corrected key", js_errors: :allow do
+      create(:key, :regular_key_type, :inventory_status, number: 12, space: other_space)
+      fill_in "key_number", with: "12"
+      tom_select "Wood Shop (WS-2)", from: "space-select", search: "Wood"
+      select "Lost", from: "status-select"
+      click_button "Create Key"
+
+      expect(page).to have_css("#error_explanation li", text: "A key already has that number")
+      expect(page).to have_field("key_number", with: "12")
+      expect(page).to have_select("status-select", selected: "Lost")
+      expect(page).to have_css("#space-select + .ts-wrapper .item", text: "Wood Shop (WS-2)")
+
+      fill_in "key_number", with: "13"
+      click_button "Create Key"
+      expect_flash("Successfully created key.")
+      expect(Key.find_by(number: 13)).to have_attributes(space_id: other_space.id, status: "lost")
+    end
+
     it "searches the supervisor list by name" do
       create(:user, :admin, name: "Quentin Boss")
       visit new_admin_key_path

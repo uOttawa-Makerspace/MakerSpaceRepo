@@ -27,14 +27,14 @@
 
 
     <br />
-    <table class="training-session-users-table table table-striped">
+    <table class="training-session-users-table table table-striped" data-controller="table-sort">
         <thead class="table-primary">
         <tr class="text-center">
-           <th>Earner <span onclick="sortTable('training-session-users-table', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Earner Email <span onclick="sortTable('training-session-users-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Admin <span onclick="sortTable('training-session-users-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Admin Email<span onclick="sortTable('training-session-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Badge Awarded<span onclick="sortTable('training-session-users-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+           <%= render SortableHeaderComponent.new("Earner") %>
+           <%= render SortableHeaderComponent.new("Earner Email") %>
+           <%= render SortableHeaderComponent.new("Admin") %>
+           <%= render SortableHeaderComponent.new("Admin Email") %>
+           <%= render SortableHeaderComponent.new("Badge Awarded") %>
          </tr>
          </thead>
 
@@ -44,20 +44,25 @@
         <tr id="<%= return_no_waiver_id(user) %>">
           
           <td class="user-name">
-            <%= link_to(user.name, user_url(user.username)) %>
+            <%= staff_user_link(user) %>
           </td>
 
           <td class="email-cell" style="horizontal-alginment:center;">
-            <%= user.email %>
+            <%= DisplayUser.staff_email(user) %>
           </td>
 
           <td class="user-name">
-            <%= link_to(admin.name, user_url(admin.username)) %>
+            <%= staff_user_link(admin) %>
           </td>
           <td class="email-cell" style="horizontal-alginment:center;">
-            <%= admin.email %>
+            <%= DisplayUser.staff_email(admin) %>
           </td>
-          <td> <%= @current_proficient_project_session.proficient_project.training.localized_name %></td>
+          <td>
+            <%= @current_proficient_project_session.proficient_project&.training&.localized_name %>
+            <% unless cert.active? %>
+              <span class="text-danger"><%= t('admin_area.certifications.demoted') %></span>
+            <% end %>
+          </td>
         </tr>
     </table>
     <br />

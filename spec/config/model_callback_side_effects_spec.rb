@@ -18,6 +18,10 @@ module ModelCallbackBuilds
   def self.create(...) = FactoryBot.create(...)
 
   WITHOUT_FACTORY = {
+    "AdminChange" => lambda {
+      AdminChange.new(subject: create(:user), actor: create(:user, :admin), action: "account_locked",
+                      occurred_at: Time.current)
+    },
     "AnnouncementDismiss" => -> { AnnouncementDismiss.new(user: create(:user), announcement: create(:announcement)) },
     "ApiIdempotencyKey" => lambda {
       ApiIdempotencyKey.new(user: create(:user), key: "key-1", request_digest: "digest", response_status: 200,
@@ -69,6 +73,11 @@ module ModelCallbackBuilds
       ProcessedOrder.new(provider: "shopify", provider_ref: "order-1", topic: "orders/paid", payload: {})
     },
     "RateLimitCounter" => -> { RateLimitCounter.new(key: "counter", count: 1, expires_at: 1.minute.from_now) },
+    "RecordedError" => lambda {
+      RecordedError.new(reference: "3f2a9c1e", request_id: "3f2a9c1e-7b64", error_class: "RuntimeError",
+                        message: "boom", source: "static_pages#home", http_method: "GET", path: "/", handled: false,
+                        occurred_at: Time.current)
+    },
     "RecurringBooking" => -> { RecurringBooking.new },
     "Shift" => lambda {
       Shift.new(space_id: create(:space).id, start_datetime: Time.current, end_datetime: 1.hour.from_now)
@@ -126,6 +135,7 @@ module ModelCallbackSideEffects
   CREATED_ONLY = {
     "UniProgram" => "no primary key, so Active Record can only insert a row; the import updates rows with SQL",
     "JobOptionsType" => "a join table with no primary key, so Active Record can only insert a row",
+    "AdminChange" => "an audit row, read-only once saved",
     "CcMoneyClaimEmailResend" => "an audit row, read-only once saved",
     "CcMoneyEmailCorrection" => "an audit row, read-only once saved",
     "CounterRecountCorrection" => "an audit row, read-only once saved",

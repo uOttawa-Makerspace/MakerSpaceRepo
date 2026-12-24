@@ -22,7 +22,7 @@
         <div class="row g-0">
             <div class="col-md-4">
                 <% if @locker_product[:image].present? %>
-                    <%= image_tag @locker_product[:image], alt: '', class: 'rounded-start object-fit-cover w-100 h-100', style: "max-height: 15em" %>
+                    <%= image_tag @locker_product[:image], alt: '', loading: 'lazy', class: 'rounded-start object-fit-cover w-100 h-100', style: "max-height: 15em" %>
                 <% end %>
             </div>
             <div class="col-md-8">
@@ -33,7 +33,6 @@
                     <p class="card-text">
                         <b><%= t('lockers.size_control.status') %></b> <code><%= @locker_product[:status] %></code> <br />
                         <b><%= t('lockers.size_control.product_id') %></b> <code><%= @locker_product[:id] %></code> <br />
-                        <b><%= t('lockers.size_control.received_pricing') %></b> <code><%= t('lockers.size_control.price_cad', price: @locker_product[:price]) %></code> <br />
                         <b><%= t('lockers.size_control.variants_attached') %></b> <code><%= @locker_product.variants.count %></code>
                     </p>
                 </div>
@@ -50,7 +49,7 @@
             <div class="row g-0">
                 <div class="col-md-3" style="max-height: 15em">
                     <% if variant[:image].present? %>
-                        <%= image_tag variant[:image], alt: '', class: 'rounded-start object-fit-cover w-100 h-100' %>
+                        <%= image_tag variant[:image], alt: '', loading: 'lazy', class: 'rounded-start object-fit-cover w-100 h-100' %>
                     <% else %>
                         <div class="bg-secondary-subtle w-100 h-100 rounded-start"></div>
                     <% end %>

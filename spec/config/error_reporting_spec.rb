@@ -2,13 +2,29 @@
 
 require "rails_helper"
 
-RSpec.describe AirbrakeErrorSubscriber do
-  let(:error) { RuntimeError.new("boom") }
+# config/initializers/error_reporting.rb subscribes in to_prepare, which a development code reload runs again.
+RSpec.describe "Error reporting subscriptions" do
+  def subscriber_classes = Rails.error.instance_variable_get(:@subscribers).map(&:class)
 
-  it "is registered with Rails.error" do
-    subscribers = Rails.error.instance_variable_get(:@subscribers)
-    expect(subscribers.map(&:class)).to include(described_class)
+  it "subscribes exactly one of each subscriber, also after the prepare callbacks run again (a reload)" do
+    expected = [ErrorReporting::AirbrakeSubscriber, ErrorReporting::RecordedErrorSubscriber]
+    expect(subscriber_classes.tally.slice(*expected)).to eq(expected.index_with(1))
+    Rails.application.reloader.prepare!
+    expect(subscriber_classes.tally.slice(*expected)).to eq(expected.index_with(1))
   end
+
+  it "adds the Airbrake reference filter once when Airbrake is configured" do
+    allow(Airbrake).to receive(:configured?).and_return(true)
+    allow(Airbrake).to receive(:delete_filter)
+    allow(Airbrake).to receive(:add_filter)
+    Rails.application.reloader.prepare!
+    expect(Airbrake).to have_received(:delete_filter).with(ErrorReporting::AirbrakeRequestReferenceFilter).ordered
+    expect(Airbrake).to have_received(:add_filter).with(an_instance_of(ErrorReporting::AirbrakeRequestReferenceFilter)).once.ordered
+  end
+end
+
+RSpec.describe ErrorReporting::AirbrakeSubscriber do
+  let(:error) { RuntimeError.new("boom") }
 
   context "when Airbrake is configured" do
     before { allow(Airbrake).to receive(:configured?).and_return(true) }
@@ -45,6 +61,13 @@ RSpec.describe AirbrakeErrorSubscriber do
       Rails.error.report(error, handled: true, source: "application.x", context: { source: "api_v1" })
     end
 
+    it "sends the running controller by name, and keeps the names a caller gives itself" do
+      expect(Airbrake).to receive(:notify)
+        .with(error, hash_including(controller: "users", action: "cancel", job: "HelpFilingJob"))
+      Rails.error.report(error, handled: true,
+                                context: { controller: UsersController.new, action: "cancel", job: "HelpFilingJob" })
+    end
+
     it "puts the request id and reference of the context on the notice context" do
       notice = Struct.new(:context).new({}).tap { |n| n.define_singleton_method(:[]) { |_k| context } }
       allow(Airbrake).to receive(:notify).with(error, anything).and_yield(notice)
@@ -65,7 +88,7 @@ RSpec.describe AirbrakeErrorSubscriber do
   end
 end
 
-RSpec.describe AirbrakeRequestReferenceFilter do
+RSpec.describe ErrorReporting::AirbrakeRequestReferenceFilter do
   let(:notice) { Struct.new(:stash, :context).new(stash, {}).tap { |n| n.define_singleton_method(:[]) { |k| context if k == :context } } }
 
   context "with a request" do
@@ -84,5 +107,55 @@ RSpec.describe AirbrakeRequestReferenceFilter do
       described_class.new.call(notice)
       expect(notice.context).to eq({})
     end
+  end
+end
+
+RSpec.describe ErrorReporting::RecordedErrorSubscriber do
+  let(:error) { RuntimeError.new("boom") }
+  let(:request) do
+    ActionDispatch::Request.new(Rack::MockRequest.env_for("/things")).tap { |r| r.request_id = "3f2a9c1e-7b64" }
+  end
+  let(:controller) { double("controller", request: request, controller_path: "things", action_name: "index") }
+  let(:subscriber) { described_class.new }
+
+  def report(handled:, context:, source: "application")
+    subscriber.report(error, handled: handled, severity: :error, context: context, source: source)
+  end
+
+
+  it "records a handled report of a request that carries a reference (report_unexpected)" do
+    expect { report(handled: true, context: { controller: controller, reference: "3f2a9c1e" }) }
+      .to change(RecordedError, :count).by(1)
+  end
+
+  it "records the unhandled request error the Executor reports" do
+    expect { report(handled: false, context: { controller: controller }, source: ErrorReporting::UNHANDLED_REQUEST_SOURCE) }
+      .to change(RecordedError, :count).by(1)
+  end
+
+  it "records nothing for a handled report without a reference, another source, or no request (a job)" do
+    expect do
+      report(handled: true, context: { controller: controller })
+      report(handled: false, context: { controller: controller }, source: "application.active_support")
+      report(handled: true, context: { reference: "3f2a9c1e", job: double("job") })
+    end.not_to change(RecordedError, :count)
+  end
+
+  it "logs a failure at warn, without raising or reporting it again" do
+    allow(RecordedError).to receive(:record!).and_raise(ActiveRecord::StatementInvalid, "no table")
+    allow(Rails.logger).to receive(:warn)
+    expect(Rails.error).not_to receive(:report)
+    expect { report(handled: true, context: { controller: controller, reference: "3f2a9c1e" }) }.not_to raise_error
+    expect(Rails.logger).to have_received(:warn)
+      .with("ErrorReporting::RecordedErrorSubscriber failed: ActiveRecord::StatementInvalid: no table")
+  end
+
+  it "leaves an open transaction usable when the write fails" do
+    allow(RecordedError).to receive(:short_message).and_return(nil) # NOT NULL message: the INSERT fails
+    ActiveRecord::Base.transaction do
+      report(handled: true, context: { controller: controller, reference: "3f2a9c1e" })
+      expect(User.count).to be_a(Integer)
+    end
+    expect(RecordedError.count).to eq(0)
   end
 end

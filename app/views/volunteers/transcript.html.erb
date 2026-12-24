@@ -117,14 +117,14 @@
     <div class="text-sm-end text-body-secondary small">
       <div><strong><%= t('volunteer_area.transcript.date_issued') %></strong> <%= l(Date.current, format: t('volunteer_area.transcript.date_format')) %></div>
       <div><strong><%= t('volunteer_area.transcript.handle') %></strong> @<%= @volunteer.username %></div>
-      <div><strong><%= t('volunteer_area.transcript.status') %></strong> <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><%= t('volunteer_area.transcript.verified_member') %></span></div>
+      <div><strong><%= t('volunteer_area.transcript.status') %></strong> <%= render BadgeComponent.new(t('volunteer_area.transcript.verified_member'), kind: :accent, look: :soft) %></div>
     </div>
   </div>
 
   <!-- Volunteer Profile & Summary Metrics -->
   <div class="row g-3 mb-4 align-items-center">
     <div class="col-12 col-md-7">
-      <table class="table table-sm table-borderless mb-0">
+      <table class="table table-sm table-borderless mb-0 transcript-identity">
         <tbody>
           <tr>
             <td class="text-secondary small text-uppercase fw-semibold" style="width: 140px;"><%= t('volunteer_area.transcript.volunteer_name') %></td>
@@ -171,9 +171,7 @@
   <div class="mb-4">
     <h6 class="fw-bold text-uppercase text-body-emphasis border-bottom pb-2 mb-3 d-flex align-items-center justify-content-between">
       <span><%= t('volunteer_area.transcript.tasks_heading') %></span>
-      <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle rounded-pill small">
-        <%= t('volunteer_area.transcript.tasks_completed', count: @approved_task_requests.size) %>
-      </span>
+      <%= render BadgeComponent.new(t('volunteer_area.transcript.tasks_completed', count: @approved_task_requests.size), kind: :neutral, look: :muted, pill: true, small: true) %>
     </h6>
 
     <% if @approved_task_requests.present? %>
@@ -195,7 +193,7 @@
               <tr>
                 <td class="ps-3 py-2">
                   <span class="fw-bold text-body-emphasis d-block lh-sm"><%= vt.title %></span>
-                  <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle small mt-1"><%= vt.category %></span>
+                  <%= render BadgeComponent.new(vt.category, kind: :neutral, look: :soft, small: true, class: "mt-1") %>
                 </td>
                 <td class="py-2">
                   <%= vt.space&.name || t('volunteer_area.transcript.default_space') %>
@@ -207,7 +205,7 @@
                   <%= t('volunteer_area.transcript.cc_value', count: vt.cc) %>
                 </td>
                 <td class="pe-3 py-2 text-end fw-bold text-primary">
-                  <%= t('volunteer_area.transcript.hours_value', count: vt.hours) %>
+                  <%= t('volunteer_area.transcript.hours_value', count: req.hours) %>
                 </td>
               </tr>
             <% end %>

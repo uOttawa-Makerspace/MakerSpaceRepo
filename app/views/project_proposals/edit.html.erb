@@ -1,9 +1,9 @@
-<% provide(:title, 'Edit Project Proposal') %>
+<% provide(:title, t('project_proposal.pages.edit_title')) %>
 
 <div class="col-lg-7 mx-auto">
-    <h1 class="text-center">Edit Project Proposal</h1>
+    <h1 class="text-center"><%= t('project_proposal.pages.edit_title') %></h1>
     <div class="text-center">
-        <%= link_to 'View project proposal', project_proposal_path(@project_proposal) %>
+        <%= link_to t('project_proposal.pages.view_proposal'), project_proposal_path(@project_proposal) %>
     </div>
     <%= render partial: 'form' %>
 </div>

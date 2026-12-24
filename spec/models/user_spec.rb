@@ -51,6 +51,37 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "a name as it is stored" do
+    let(:untidy) { " \tAnn \r\n Marie\u00A0  Lee\n" }
+
+    it "is squished when it is written" do
+      user = create(:user, :regular_user, name: untidy)
+
+      expect([user.name, user.reload.name]).to eq(["Ann Marie Lee", "Ann Marie Lee"])
+    end
+
+    it "is left as stored until the name itself is written" do
+      user = create(:user, :regular_user)
+      # Plain SQL: the model's own writers would squish it
+      User.where(id: user.id).update_all(["name = ?", "Ann  Lee "])
+
+      user.reload.update!(description: "Still the same name")
+
+      expect(user.reload.name).to eq("Ann  Lee ")
+    end
+
+    it "is still required when only spaces are given" do
+      user = build(:user, :regular_user, name: " \n ")
+
+      expect(user).not_to be_valid
+      expect(user.errors.of_kind?(:name, :blank)).to be(true)
+    end
+
+    it "stays nil when there is none" do
+      expect(build(:user, :regular_user, name: nil).name).to be_nil
+    end
+  end
+
   describe "validation" do
     context "avatar" do
       it "should not be valid (wrong filetype)" do
@@ -678,8 +709,8 @@ RSpec.describe User, type: :model do
 
     it "sets the spaces of every staff member and skips users who are not staff" do
       regular = create(:user, :regular_user)
-      described_class.assign_spaces_to!(first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
-                                        regular.id.to_s => [space.id], "0" => [space.id])
+      described_class.assign_spaces_to!({ first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
+                                          regular.id.to_s => [space.id], "0" => [space.id] })
       expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
       expect(second.staff_spaces.pluck(:space_id)).to contain_exactly(space.id, other.id)
       expect(regular.staff_spaces).to be_empty
@@ -688,7 +719,7 @@ RSpec.describe User, type: :model do
     it "changes nobody and names the user when a later user's space does not exist" do
       StaffSpace.create!(user: first, space: other)
       missing = Space.maximum(:id) + 1000
-      expect { described_class.assign_spaces_to!(first.id => [space.id], second.id => [missing]) }
+      expect { described_class.assign_spaces_to!({ first.id => [space.id], second.id => [missing] }) }
         .to raise_error(User::SpacesNotAssignedError) { |error| expect(error.user).to eq(second) }
       expect(first.staff_spaces.pluck(:space_id)).to eq([other.id])
       expect(second.staff_spaces).to be_empty
@@ -791,6 +822,13 @@ RSpec.describe User, type: :model do
       expect(build(:user, role: "volunteer")).to have_attributes(admin?: false, staff?: false)
       expect(build(:user, role: "regular_user")).to have_attributes(admin?: false, staff?: false)
       expect(build(:user, role: nil)).to have_attributes(admin?: false, staff?: false)
+    end
+
+    it "regular_user? holds for the regular_user role only" do
+      expect(build(:user, role: "regular_user").regular_user?).to be(true)
+      %w[admin staff volunteer].push(nil).each do |role|
+        expect(build(:user, role: role).regular_user?).to be(false)
+      end
     end
 
     it "the volunteer role does not make volunteer? true; only the Volunteer program does" do
@@ -1160,6 +1198,19 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".matching_picker_text" do
+    it "keeps the users a picker would find for the viewer by the text, and every user for a blank one" do
+      zola = create(:user, name: "Zola Emile", username: "milesone")
+      other = create(:user, name: "Other Person", username: "othertwo")
+      both = User.where(id: [zola, other])
+
+      expect(both.matching_picker_text("zola", create(:user, :staff))).to contain_exactly(zola)
+      expect(both.matching_picker_text("zola", create(:user, :regular_user))).to be_empty
+      expect(both.matching_picker_text("miles", create(:user, :regular_user))).to contain_exactly(zola)
+      expect(both.matching_picker_text(" ", create(:user, :staff))).to contain_exactly(zola, other)
+    end
+  end
+
   describe ".picker_search" do
     let!(:target) { create(:user, name: "Émile Zola", username: "emilez") }
     let!(:other) { create(:user, name: "Someone Else", username: "someoneelse") }
@@ -1234,17 +1285,34 @@ RSpec.describe User, type: :model do
   end
 
   describe "department and identity_readable" do
-    it "department is nil without a program" do
+    it "department is nil without a program", mutant_expression: ["User", "User#department"] do
       expect(build(:user, program: nil).department).to be_nil
     end
 
-    it "department looks up the UniProgram, trimming ' in'" do
+    it "department looks up the UniProgram, trimming ' in'", mutant_expression: ["User", "User#department"] do
       UniProgram.create!(program: "Software Engineering", department: "EECS", faculty: "Engineering", level: "undergrad")
       # gsub(' in','') removes only the word " in" from the user's program string and tries the result as an alternative
       UniProgram.create!(program: "BASc Software Engineering", department: "EECS2", faculty: "Engineering", level: "undergrad")
       expect(build(:user, program: "Software Engineering").department).to eq("EECS")
       expect(build(:user, program: "BASc in Software Engineering").department).to eq("EECS2")
       expect(build(:user, program: "Unknown Thing").department).to be_nil
+    end
+
+    it "department takes the active program first, then the department first by name",
+       mutant_expression: ["User", "User#department"] do
+      rows = [["Alpha", "Bachelor", false], ["Zoology", "Doctorate", true], ["Mechanics", "Master's", true]]
+      rows.each do |department, level, active|
+        create(:uni_program, program: "Shared", department: department, level: level, active: active)
+      end
+
+      expect(build(:user, program: "Shared").department).to eq("Mechanics")
+    end
+
+    it "department finds a program listed with ' in' under its own name",
+       mutant_expression: ["User", "User#department"] do
+      UniProgram.create!(program: "BSc in Physics", department: "PHY", faculty: "Science", level: "undergrad")
+
+      expect(build(:user, program: "BSc in Physics").department).to eq("PHY")
     end
 
     describe "#identity_readable" do
@@ -1396,9 +1464,76 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "#generate_email_change_token" do
+  describe "#apply_email_change",
+    mutant_expression: ["User#apply_email_change", "User#apply_claimed_email_change"] do
+    let(:u) { create(:user, :regular_user, email: "old.address@example.com") }
+    let(:new_email) { "fresh.address@example.com" }
+    let!(:token) { u.generate_email_change_token(new_email) }
+
+    def stored(account) = User.where(id: account.id).pick(:email)
+
+    it "changes the address, and keeps the one it replaced for the caller" do
+      expect(u.apply_email_change(token)).to eq(:changed)
+      expect(stored(u)).to eq(new_email)
+      expect(u.email_previously_was).to eq("old.address@example.com")
+    end
+
+    it "changes it once when the copy it was asked on is stale" do
+      stale = User.find(u.id)
+      u.apply_email_change(token)
+
+      expect(stale.apply_email_change(token)).to eq(:already_changed)
+      expect(stored(u)).to eq(new_email)
+    end
+
+    it "is stale once the account's sessions were ended since the copy was loaded" do
+      loaded = User.find(u.id)
+      User.where(id: u.id).update_all(token_version: u.token_version + 1)
+
+      expect(loaded.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is stale once the address became another one since the copy was loaded" do
+      loaded = User.find(u.id)
+      User.where(id: u.id).update_all(email: "moved.elsewhere@example.com")
+
+      expect(loaded.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("moved.elsewhere@example.com")
+    end
+
+    it "is stale for another account, a changed token and an expired one" do
+      other = create(:user, :regular_user)
+      expect(other.apply_email_change(token)).to eq(:stale)
+      expect(u.apply_email_change("#{token}x")).to eq(:stale)
+      travel 25.hours
+      expect(u.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is refused when another account took the address" do
+      create(:user, :regular_user, email: new_email)
+
+      expect(u.apply_email_change(token)).to eq(:refused)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is refused, with the reason, when the address is not valid" do
+      expect(u.apply_email_change(u.generate_email_change_token("not-an-address"))).to eq(:refused)
+      expect(u.errors[:email]).not_to be_empty
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+  end
+
+  describe "#generate_email_change_token",
+    mutant_expression: ["User.email_change_from_token", "User.email_change_claim",
+                        "User#generate_email_change_token"] do
     let(:u) { create(:user, :regular_user) }
     let(:new_email) { "fresh.address@example.com" }
+
+    it "reads nothing from a value that is not a signed token" do
+      expect([nil, "", ["x"], { "a" => "b" }].map { |value| User.email_change_claim(value) }).to all(be_nil)
+    end
 
     it "resolves to the user and the new address" do
       expect(User.email_change_from_token(u.generate_email_change_token(new_email))).to eq([u, new_email])
@@ -1635,6 +1770,11 @@ RSpec.describe User, type: :model do
     it "shows lockers to the owner, staff and admins" do
       expect([guest, other].map { |v| owner.lockers_visible_to?(v) }).to all(be(false))
       expect([owner, staff, admin].map { |v| owner.lockers_visible_to?(v) }).to all(be(true))
+    end
+
+    it "shows certifications to the owner, staff and admins" do
+      expect([guest, other].map { |v| owner.certifications_visible_to?(v) }).to all(be(false))
+      expect([owner, staff, admin].map { |v| owner.certifications_visible_to?(v) }).to all(be(true))
     end
 
     it "shows the CC balance to the owner, staff and admins" do

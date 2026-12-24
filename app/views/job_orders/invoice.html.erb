@@ -2,6 +2,7 @@
 <html lang="<%= I18n.locale %>">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= t('job_orders.invoice_page.title') %></title>
 
   <style>
@@ -81,6 +82,22 @@
               display: block;
               text-align: center;
           }
+
+          /* Long links and file names wrap, and the logo shrinks, so the table fits a phone. */
+          .invoice-box table td:first-child {
+              overflow-wrap: anywhere;
+          }
+
+          /* A price or the total stays on one line. */
+          .invoice-box table tr.item td:nth-child(2),
+          .invoice-box table tr.total td:nth-child(2) {
+              white-space: nowrap;
+          }
+
+          .invoice-box img {
+              max-width: 100%;
+              height: auto;
+          }
       }
 
    @media print {
@@ -140,8 +157,8 @@
             </td>
 
             <td>
-              <%# A deleted customer account is hidden from user lookups, so the order may have no customer to name. %>
-              <%= t('job_orders.invoice_page.client', name: @job_order.user&.name || t('job_orders.order.deleted_user')) %>
+              <%# Staff see a deleted customer's name, marked; an old order may name no account at all. %>
+              <%= t('job_orders.invoice_page.client', name: staff_user_name(@job_order.display_user) || t('users.deleted_user')) %>
               <br>
               <%# The day of the latest status; an order without any status row has only its own creation day. %>
               <%= t('job_orders.invoice_page.date', date: l((@job_order.latest_status || @job_order).created_at, format: :job_order_invoice)) %>

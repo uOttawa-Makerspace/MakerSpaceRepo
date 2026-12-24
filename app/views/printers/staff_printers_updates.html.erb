@@ -23,13 +23,13 @@
     <% @printer_types.each_with_index do |pt, index| %>
       <div class="mb-3">
         <h2><%= pt.name %></h2>
-        <table class="table table-striped <%= "table-#{index}" %>">
+        <%= render TableComponent.new(name: t('table_names.printers', model: pt.name), id: "printers-#{index}", sortable: true) do %>
           <thead class="table-primary text-center">
-          <th>Printer Number<span onclick="sortTable('table-<%= index %>', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>User<span onclick="sortTable('table-<%= index %>', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Time<span onclick="sortTable('table-<%= index %>', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>In Use<span onclick="sortTable('table-<%= index %>', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Maintainance<span onclick="sortTable('table-<%= index %>', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+          <%= render SortableHeaderComponent.new("Printer Number") %>
+          <%= render SortableHeaderComponent.new("User") %>
+          <%= render SortableHeaderComponent.new("Time") %>
+          <%= render SortableHeaderComponent.new("In Use") %>
+          <%= render SortableHeaderComponent.new("Maintainance") %>
           <th>Action</th>
           </thead>
           <tbody>
@@ -37,6 +37,9 @@
             printer_id = printer.id
             last_session = @last_sessions[printer_id]
             active_session = last_session&.in_use? ? last_session : nil
+            # The failed-print mail goes to a live account only.
+            notified = last_session&.display_user
+            notified = nil if notified&.deleted?
           %>
             <tr>
               <td><%= printer.name %></td>
@@ -45,8 +48,8 @@
                 <td>-------</td>
                 <td>No</td>
               <% else %>
-                <td><%= link_to active_session.user.username.to_s, user_path(active_session.user.username) %></td>
-                <td><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
+                <td><%= staff_user_link(active_session.display_user, attribute: :username) %></td>
+                <td data-sort-as="<%= date_sort_key(active_session.created_at) %>"><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
                 <td>Yes</td>
               <% end %>
                 <td>
@@ -59,10 +62,11 @@
                   <div class="btn-group text-nowrap" role="group" aria-label="<%= t('common.names.printer_actions') %>">
                     <% unless last_session.nil? %>
                     <button type="button" class="btn btn-danger btn-block print-failed-button" data-bs-toggle="modal" data-bs-target="#printFailedModal"
-                            data-action="print-failed#fill" data-username="<%= last_session.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
+                            data-action="print-failed#fill" data-username="<%= notified&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
                     <% end %>
                     <div class="btn-group" role="group">
-                      <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">Maintenance</button>
+                      <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                              data-bs-popper-config='{"strategy":"fixed"}'>Maintenance</button>
                       <ul class="dropdown-menu">
                         <li>
                           <%= button_to printer_path(printer, printer: { maintenance: !printer.maintenance }), method: :patch, class: 'dropdown-item' do %>
@@ -81,7 +85,7 @@
               <% end %>
             </tr>
           </tbody>
-        </table>
+        <% end %>
       </div>
     <% end %>
   </div>

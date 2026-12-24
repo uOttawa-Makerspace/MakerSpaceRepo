@@ -15,6 +15,15 @@ module ErrorReporting
 
   REFERENCE_LENGTH = 8
   BACKTRACE_LINES = 15
+  # The Rails.error source of a request's unhandled error: the Executor middleware reports it after the error page
+  # (ErrorsController) is rendered.
+  UNHANDLED_REQUEST_SOURCE = "application.action_dispatch"
+
+  # The reference code users are shown for a request id (the first REFERENCE_LENGTH characters). Also used by the
+  # Airbrake filter and RecordedError, so a code finds the log lines, the Airbrake notice and the recorded error.
+  def self.reference_for(request_id)
+    request_id.to_s.first(REFERENCE_LENGTH)
+  end
 
   # Views show the reference (the API controllers have no views).
   included { helper_method :error_reference if respond_to?(:helper_method) }
@@ -22,7 +31,7 @@ module ErrorReporting
   private
 
   def error_reference
-    request.request_id.to_s.first(REFERENCE_LENGTH)
+    ErrorReporting.reference_for(request.request_id)
   end
 
   # Logs the exception (class, message, top of the backtrace) with the reference and
@@ -49,7 +58,6 @@ module ErrorReporting
   # The translated sentence at `key` (with any `interpolations` for it) followed by the validation messages of the
   # record and of any related records saved with it (just the sentence when there are none).
   def validation_message(record, key, *related, **interpolations)
-    messages = [record, *related].flat_map { |each_record| each_record.errors.full_messages }
-    [I18n.t(key, **interpolations), messages.to_sentence].compact_blank.join(" ")
+    [I18n.t(key, **interpolations), ErrorSentences.of(record, *related)].compact_blank.join(" ")
   end
 end

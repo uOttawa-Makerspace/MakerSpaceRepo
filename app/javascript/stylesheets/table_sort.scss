@@ -1,0 +1,34 @@
+// SortableHeaderComponent: the button looks like the words of the header it is in.
+.table-sort-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+
+  // The ring takes the header's text colour: a tinted header stays light on the
+  // dark theme, where the page's ring colour would not show on it.
+  &:focus-visible {
+    --focus-ring-color: currentColor;
+  }
+}
+
+// The arrow follows the header's aria-sort, which only the column in use has.
+.table-sort-arrow {
+  --fa: "\f0dc"; // both ways: not sorted by this column
+  opacity: 0.6;
+
+  [aria-sort] & {
+    opacity: 1;
+  }
+
+  [aria-sort="ascending"] & {
+    --fa: "\f062"; // up
+  }
+
+  [aria-sort="descending"] & {
+    --fa: "\f063"; // down
+  }
+}

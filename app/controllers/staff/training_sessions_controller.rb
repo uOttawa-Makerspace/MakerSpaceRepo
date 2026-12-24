@@ -10,30 +10,33 @@ class Staff::TrainingSessionsController < StaffDashboardController
   before_action :refuse_locked_changes, only: [:update]
   before_action :set_courses_and_levels, only: %i[new show]
 
+  # The JSON holds the fields GET /api/v1/training_sessions gives, and each user's role.
+  INDEX_JSON = {
+    only: %i[id course level updated_at],
+    include: {
+      training: { only: %i[id name_en] },
+      space: { only: %i[id name] },
+      certifications: { only: %i[active user_id] },
+      users: { only: %i[id username name email role] }
+    }
+  }.freeze
+
   def index
-    scope = TrainingSession.where(user_id: @user.id).order(created_at: :desc)
-                           .preload(:training, :user, :space, :certifications, :users)
-    @pagy, @sessions = pagy(scope, limit: 50)
+    own = TrainingSession.where(user_id: @user.id).preload(:training, :space, :certifications)
+    # reorder: the model's default order is by last change. The page names deleted trainees too; the JSON does not.
+    @pagy, @sessions = pagy(own.reorder(created_at: :desc, id: :desc).preload(:user, :display_users), limit: 50)
 
     respond_to do |format|
       format.html
       format.json do
-        render json:
-                TrainingSession.where(user_id: @user.id).as_json(
-                  include: {
-                    training: {},
-                    space: {},
-                    certifications: {},
-                    users: { only: %i[id username name email role] }
-                  }
-                )
+        render json: own.preload(:users).as_json(INDEX_JSON)
       end
     end
   end
 
   def new
     respond_to do |format|
-      format.html { @new_training_session = TrainingSession.new }
+      format.html { load_new_form }
       format.json do
         render json: {
                  trainings: @space.trainings.pluck(:id, :name_en).as_json,
@@ -69,6 +72,14 @@ class Staff::TrainingSessionsController < StaffDashboardController
   end
 
   def show
+    @trainees = @current_training_session.trainees_by_name
+    # Only a live trainee's certifications are listed.
+    Certification.preload_for_people(@trainees.reject(&:deleted?))
+    @people_inside = @current_training_session.space&.signed_in_users || []
+    # The page lists the trainees once, in the session's table: their certifications are not read twice.
+    Certification.preload_for_people(@people_inside - @trainees)
+    @exams_by_user = @current_training_session.exams_by_user
+    @holder_ids = @current_training_session.holder_ids
   end
 
   def update
@@ -144,6 +155,12 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   private
 
+  # What the new session page shows: the blank session and the people inside the space.
+  def load_new_form
+    @new_training_session = TrainingSession.new
+    @people_inside = Certification.preload_for_people(@space.signed_in_users_with_history)
+  end
+
   def refuse_creation(message)
     respond_to do |format|
       format.html { redirect_back(fallback_location: root_path, alert: message) }
@@ -188,6 +205,8 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def certify_notice(result)
     notice = "Training Session Completed Successfully"
     notice += " (#{result.duplicates} duplicates skipped)" if result.duplicates > 0
+    skipped = result.deleted_skipped
+    notice += " (#{skipped} deleted #{'account'.pluralize(skipped)} skipped)" if skipped.positive?
     notice += " (you can't certify yourself)" if result.self_skipped
     notice
   end
@@ -195,7 +214,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def certify_failure_message(result)
     failures =
       result.reasons.map { |user, reason| I18n.t("errors.staff.training_sessions.certify_failure", username: user.username, reason: reason) }
-    I18n.t("errors.staff.training_sessions.certify_failed", failures: failures.to_sentence)
+    I18n.t("errors.staff.training_sessions.certify_failed", failures: ErrorSentences.join(failures))
   end
 
   def refuse_locked_changes

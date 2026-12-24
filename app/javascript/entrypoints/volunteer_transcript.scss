@@ -15,3 +15,12 @@ $primary: $primary-text;
 .institution-name {
   color: $primary;
 }
+
+// On a phone each label sits above its value, and a long email or name wraps.
+// Wide screens and paper keep the two columns.
+@media screen and (max-width: 575.98px) {
+  .transcript-identity td {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

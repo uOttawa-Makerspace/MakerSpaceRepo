@@ -1,7 +1,8 @@
 class JobTaskQuote < ApplicationRecord
   belongs_to :job_task
 
-  has_many :job_task_quote_options, dependent: :destroy
+  # In the order they were added, the order the invoice lists them in.
+  has_many :job_task_quote_options, -> { order(:id) }, dependent: :destroy, inverse_of: :job_task_quote
 
   validates :price, numericality: { greater_than_or_equal_to: 0 }
   # Design services have no service line, so these may be blank.

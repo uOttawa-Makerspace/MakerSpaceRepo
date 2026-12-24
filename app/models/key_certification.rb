@@ -2,7 +2,10 @@ class KeyCertification < ApplicationRecord
   include Ownable
   include SniffedUploadValidation
 
+  include DisplayUser
+
   belongs_to :user, optional: true
+  display_user_for :user
   has_one_attached :pdf_file_1, dependent: :destroy
   has_one_attached :pdf_file_2, dependent: :destroy
   has_one_attached :pdf_file_3, dependent: :destroy

@@ -733,6 +733,38 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
       expect(response.body).to include("Job Orders Settings")
     end
 
+    it "offers the settings page's add, edit and delete controls to admins only, whom alone the server admits" do
+      type = create(:job_type)
+      group = create(:job_service_group, job_type: type)
+      service = create(:job_service, job_service_group: group)
+      option = create(:job_option)
+      deletes = [admin_job_service_path(service), admin_job_service_group_path(group), admin_job_option_path(option)]
+      pages = [
+        new_admin_job_type_path, edit_admin_job_type_path(type), new_admin_job_service_group_path(job_type_id: type.id),
+        edit_admin_job_service_group_path(group), new_admin_job_service_path(job_service_group_id: group.id),
+        edit_admin_job_service_path(service), new_admin_job_option_path, edit_admin_job_option_path(option)
+      ]
+      offered = lambda do
+        document = Nokogiri::HTML5(response.body)
+        deleting = document.css("form").select { |form| form.at_css("input[name=_method][value=delete]") }
+        links = document.css("a[href]").map { |link| link["href"] }
+        [links & pages, deleting.map { |form| form["action"] } & deletes, document.css("th").map(&:text) & ["Actions"]]
+      end
+
+      session_login!(staff)
+      get settings_job_orders_path
+      expect(response).to have_http_status(:ok)
+      expect(offered.call).to eq([[], [], []])
+      pages.each do |page|
+        get page
+        expect(response).to redirect_to(root_path), page
+      end
+
+      session_login!(admin)
+      get settings_job_orders_path
+      expect(offered.call).to match([match_array(pages), match_array(deletes), ["Actions"]])
+    end
+
     it "serves the invoice to the admin and bounces a guest to the login page" do
       order = order_with_task!(status_key: :completed)
       session_login!(admin)

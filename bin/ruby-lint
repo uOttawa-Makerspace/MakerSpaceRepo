@@ -1,0 +1,32 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs RuboCop on the repository (not on bin, see .rubocop.yml) and fails on new offences only: config/ruby-lint-baseline.txt holds the
+# known ones as a count per file and cop, and a count may not rise. A method over the complexity limit is listed
+# by name with its complexity as the count, so it may not grow and a new one always fails.
+#
+#   bin/ruby-lint           fail on new offences (what CI runs)
+#   bin/ruby-lint --update  rewrite the baseline (after fixing offences or renaming a file, never to hide new ones)
+#
+# To see the offences of a file: bundle exec rubocop <file>
+require "json"
+require "open3"
+require_relative "../lib/lint_baseline"
+require_relative "../lib/rubocop_offense_counts"
+
+ROOT = File.expand_path("..", __dir__)
+BASELINE = File.join(ROOT, "config", "ruby-lint-baseline.txt")
+
+# RuboCop exits with 1 when it finds offences and 2 when it, or one of its cops, crashed.
+def rubocop_report
+  out, err, status = Open3.capture3("bundle", "exec", "rubocop", "--format", "json", chdir: ROOT)
+  json = out[/\{.*\}/m]
+  abort("ruby-lint: rubocop did not run\n#{err}#{out}") unless json && [0, 1].include?(status.exitstatus)
+
+  report = JSON.parse(json)
+  abort("ruby-lint: rubocop inspected no file") if report["files"].empty?
+  report
+end
+
+counts = RubocopOffenseCounts.new(rubocop_report).to_h
+exit LintBaseline.new(name: "ruby-lint", path: BASELINE, current: counts).run(ARGV)

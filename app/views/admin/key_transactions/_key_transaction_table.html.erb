@@ -1,14 +1,14 @@
 <div class="table-responsive">
-  <table class="<%= "table text-center m-0 #{table_name}" %>">
+  <table class="<%= "table text-center m-0 #{table_name}" %>" data-controller="table-sort">
     <thead class="table-primary">
     <tr>
-      <th><%= t('admin_pages.key_transactions.key') %><span onclick="sortTable('<%= table_name %>', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.user') %><span onclick="sortTable('<%= table_name %>', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.supervisor') %><span onclick="sortTable('<%= table_name %>', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.key_transactions.key_given_on') %><span onclick="sortTable('<%= table_name %>', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.key_transactions.deposit_amount') %><span onclick="sortTable('<%= table_name %>', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.key_transactions.return_date') %><span onclick="sortTable('<%= table_name %>', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.key_transactions.deposit_return_date') %><span onclick="sortTable('<%= table_name %>', 6)"><i class="fa-solid fa-arrow-down"></i></span></th>
+      <%= render SortableHeaderComponent.new(t('admin_pages.key_transactions.key')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.user')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.supervisor')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.key_transactions.key_given_on')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.key_transactions.deposit_amount')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.key_transactions.return_date')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.key_transactions.deposit_return_date')) %>
       <th><%= t('admin_pages.common.actions') %></th>
     </tr>
     </thead>

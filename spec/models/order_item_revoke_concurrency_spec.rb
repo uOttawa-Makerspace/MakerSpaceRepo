@@ -36,7 +36,8 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
   # Thread 1 pauses after learning that the sibling is still awarded. Thread 2 then revokes the
   # sibling: with the per-user-and-project lock it waits for thread 1; without it, it also sees the
   # first item as awarded, and both skip the deactivation, leaving the badge active.
-  it "two admins revoking sibling items at once still deactivate the badge" do
+  it "two admins revoking sibling items at once still deactivate the badge",
+     mutant_expression: ["OrderItem#revoke", "OrderItem#lock_project_items"] do
     first = nil
     paused = Queue.new
     resume = Queue.new
@@ -72,5 +73,34 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
     expect([one.value, two.value]).to eq([true, true])
     expect(OrderItem.where(id: items.map(&:id)).pluck(:status)).to all(eq("Revoked"))
     expect(Certification.where(user_id: buyer.id)).to be_empty
+  end
+
+  # The cancel holds the order row when the approval starts: the approval waits for it and then finds the order
+  # cancelled.
+  it "refuses an approval that arrives while the order is being cancelled",
+     mutant_expression: ["OrderItem#lock_order_and_items", "OrderItem#award!"] do
+    items[0].revoke(staff)
+    paused = Queue.new
+    resume = Queue.new
+    cancel = approval = nil
+    begin
+      cancel = in_thread do
+        Order.transaction do
+          Order.where(id: items[0].order_id).update_all(cancelled_at: Time.current)
+          paused << true
+          ThreadPause.park(resume)
+        end
+      end
+      ThreadPause.await(paused, "the cancel")
+      approval = in_thread { OrderItem.find(items[0].id).award!(staff) }
+      deadline = Time.current + 5
+      Thread.pass until blocked_backends.positive? || !approval.alive? || Time.current > deadline
+    ensure
+      resume << true
+      [cancel, approval].compact.each { |t| t.join(ThreadPause::AWAIT_TIMEOUT) }
+    end
+
+    expect(approval.value).to be(false)
+    expect(OrderItem.where(id: items[0].id).pick(:status)).to eq("Revoked")
   end
 end

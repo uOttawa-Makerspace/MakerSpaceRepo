@@ -11,14 +11,14 @@ RSpec.describe Key, type: :model do
     end
 
     context "has_many" do
-      it { should have_many(:key_transactions) }
+      it { should have_many(:key_transactions).dependent(:restrict_with_error) }
     end
   end
 
   describe "Validations" do
     before :each do
       @space = create(:space)
-      @user = create(:user, :regular_user)
+      @user = create(:user, :admin)
       @kr =
         create(
           :key_request,
@@ -201,6 +201,45 @@ RSpec.describe Key, type: :model do
       allow_any_instance_of(KeyTransaction).to receive(:close!).and_raise(ActiveRecord::RecordInvalid)
       expect { key.revoke! }.to raise_error(ActiveRecord::RecordInvalid)
       expect(key.reload).to have_attributes(status: "held", user_id: holder.id)
+    end
+  end
+
+  describe "deletion" do
+    let(:holder) { create(:user, :staff) }
+    let!(:key) { create(:key, :regular_key_type, :inventory_status, space: create(:space)) }
+
+    it "is refused while the key has a transaction, even a returned one, and keeps both" do
+      create(:key_transaction, :returned, key: key, user: holder)
+
+      expect { key.destroy }.not_to(change { [Key.count, KeyTransaction.count] })
+      expect(key.errors.full_messages).to match([start_with("This key has transactions and cannot be deleted.")])
+    end
+
+    it "sees a transaction saved after the key's transactions were loaded" do
+      key.key_transactions.to_a
+      create(:key_transaction, key_id: key.id, user: holder)
+
+      expect(key.destroy).to be(false)
+      expect(key.errors.full_messages).to match([start_with("This key has transactions and cannot be deleted.")])
+    end
+
+    it "deletes a key that was never handed out" do
+      expect { key.destroy }.to change(Key, :count).by(-1)
+    end
+  end
+
+  describe "#keycode_visible_to?" do
+    let(:holder) { create(:user, :staff) }
+    let(:key) { build(:key, :regular_key_type, user: holder, supervisor: holder) }
+
+    it "is true for an admin" do
+      expect(key.keycode_visible_to?(build(:user, :admin))).to be(true)
+    end
+
+    it "is false for other staff, even the key's holder and supervisor, and for everyone else" do
+      [holder, build(:user, :staff), build(:user, :regular_user)].each do |viewer|
+        expect(key.keycode_visible_to?(viewer)).to be(false)
+      end
     end
   end
 

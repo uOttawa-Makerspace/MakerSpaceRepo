@@ -1,31 +1,30 @@
-<%# Cached per user (two fragments). The forms that carry a CSRF token (the
-    announcement dismiss buttons and the sign-out button in home_userinfo) are
-    rendered outside the fragments: their tokens belong to the current session,
-    so a cached copy would go stale after a new sign-in or on another device. %>
+<%# Only what every visitor sees alike and is costly to draw is cached (the
+    project and store carousels, the workshops). Each member's own cards are read
+    and drawn on every request. %>
+<%# A fragment's key covers everything it shows, so a change shows on the next
+    visit. %>
 <%# Digests, not Ruby #hash values (seeded per process), so every server worker
     reads and writes the same fragments. %>
-<%# The role flags are in the key: the cards branch on staff?, admin?, volunteer?
-    and dev_program?, so a promotion or a program join shows at once. %>
 <%# The request's scheme and host are in the key: image_tag builds full image URLs
     from them, so a copy cached for one host (such as the server's own address)
     is never served on another. %>
-<% home_cache_key = ["v5_home_page", request.base_url, current_user&.id || "anonymous", I18n.locale, *current_role_flags,
-                     ActiveSupport::Digest.hexdigest(@recent_projects.map(&:cache_key_with_version).join(",")),
-                     ActiveSupport::Digest.hexdigest(@workshops.to_json)] %>
+<% shared_cache_key = ["v6_home_page", request.base_url, I18n.locale] %>
+<% projects_version = @recent_projects.map { |project| [project.cache_key_with_version, project.user_username] } %>
+<% explore_digest = ActiveSupport::Digest.hexdigest([projects_version, @makerstore_links].to_json) %>
+<% workshops_digest = ActiveSupport::Digest.hexdigest(@workshops.to_json) %>
 <section id="home">
   <button class="d-xl-none" id="ShortcutButton" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvas-shortcuts" aria-controls="offcanvas-shortcuts">
-    Shortcuts
+    <%= t('home.shortcuts.header') %>
   </button>
   
   <div class="container-fluid">
     <%= render 'partials/announcements' %>
 
     <div class="row g-3">
-      <% cache [*home_cache_key, :left_and_middle], expires_in: 10.minutes do %>
       <!-- Left column -->
       <div class="col-xl-3 order-xl-0 order-1 offcanvas-xl offcanvas-start" id="offcanvas-shortcuts" aria-labelledby="shortcutsOffcanvasLabel">
         <div class="offcanvas-header pb-0">
-          <h2 class="offcanvas-title" id="shortcutsOffcanvasLabel">Shortcuts</h2>
+          <h2 class="offcanvas-title" id="shortcutsOffcanvasLabel"><%= t('home.shortcuts.header') %></h2>
           <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#offcanvas-shortcuts" aria-label="<%= t('common.close') %>"></button>
         </div>
         <div class="offcanvas-body p-xl-0 d-flex flex-column">
@@ -68,16 +67,15 @@
       <!-- Middle column -->
       <div class="col-xl-6 order-xl-1 order-0">
         <%= render 'static_pages/home_hours' %>
-        <%= render 'static_pages/home_explore' %>
-        <%= render 'static_pages/home_makerstore' %>
+        <% cache [*shared_cache_key, :explore_and_store, explore_digest], expires_in: 10.minutes do %>
+          <%= render 'static_pages/home_explore' %>
+          <%= render 'static_pages/home_makerstore' %>
+        <% end %>
       </div>
-
-      <% end %>
 
       <!-- Right column -->
       <div class="col-xl-3 order-xl-2 order-1">
         <%= render partial: 'home_userinfo' if signed_in? %>
-        <% cache [*home_cache_key, :right], expires_in: 10.minutes do %>
         <% if signed_in? %>
           <%= render partial: 'home_badges' %>
           <%= render partial: 'home_skills' %>
@@ -85,6 +83,7 @@
           <%= render partial: 'home_account' %>
         <% end %>
 
+        <% cache [*shared_cache_key, :workshops, workshops_digest], expires_in: 10.minutes do %>
         <div class="card home-card" id="home-big-newsletter">
           <div class="card-body">
             <h2><%= t('home.newsletter.header') %></h2>
@@ -109,11 +108,11 @@
               <%= content_tag(link ? :a : :div, class: 'd-flex workshop-card',
                               **(link ? { href: link, target: '_blank', rel: 'noopener noreferrer' } : {})) do %>
                 <div class="text-center workshop-date"<% if picture %> style="background-image: url('<%= picture %>')"<% end %>>
-                  <p style="font-size: 2rem;"><%= start.day %><br /> <span style="font-size: 1.5rem"><%= start.strftime '%b' %></span></p>
+                  <p style="font-size: 2rem;"><%= start.day %><br /> <span style="font-size: 1.5rem"><%= l(start, format: :home_workshop_month) %></span></p>
                 </div>
                 <div class="workshop-desc">
                   <p class="workshop-title"><%= workshop.name %></p>
-                  <p class="workshop-date-side"><%= start.strftime '%a, %b %d, %l:%M %p' %></p>
+                  <p class="workshop-date-side"><%= l(start, format: :home_workshop) %></p>
                 </div>
               <% end %>
             <% end %>

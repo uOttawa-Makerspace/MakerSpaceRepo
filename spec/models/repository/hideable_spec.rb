@@ -98,12 +98,9 @@ RSpec.describe Repository::Hideable do
     end
 
     context "with a zip of the repository in the download cache" do
-      before do
-        FileUtils.mkdir_p(repo.zip_path.dirname)
-        File.write(repo.zip_path, "zip")
-      end
+      include_context "own zip cache folder"
 
-      after { FileUtils.rm_f(repo.zip_path) }
+      before { File.write(repo.zip_path, "zip") }
 
       it "drops the cached zip" do
         repo.hide!(by: owner)
@@ -250,7 +247,8 @@ RSpec.describe Repository::Hideable do
     end
   end
 
-  describe ".restore_hidden_for!" do
+  describe ".restore_hidden_for!",
+           mutant_expression: ["Repository::Hideable.restore_hidden_for!", "Repository.restore_hidden_for!"] do
     let(:other) { create(:user, :regular_user) }
 
     def hidden_repo(owner, title, reason)

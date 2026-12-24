@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 class VolunteerTaskJoin < ApplicationRecord
+  include DisplayUser
+
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
+  display_user_for :user
   belongs_to :state_changed_by, class_name: "User", optional: true
 
   class NotJoined < StandardError; end
@@ -38,8 +41,6 @@ class VolunteerTaskJoin < ApplicationRecord
     end
   end
 
-  # Joins whose task the volunteer is on or has completed: the tasks hours can be logged against.
-  scope :worked_on, -> { where(state: %w[joined completed]) }
   scope :active, -> { where(active: true) }
   scope :not_active, -> { where(active: false) }
   scope :user_type_volunteer, -> { where(user_type: "Volunteer") }

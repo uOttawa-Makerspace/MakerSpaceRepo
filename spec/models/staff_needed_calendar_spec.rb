@@ -116,6 +116,15 @@ RSpec.describe StaffNeededCalendar, "on the opening-hours calendar", type: :mode
     expect(sources.sole[:events].sole[:extendedProps]).to include(name: "Hours")
   end
 
+  it "gives each link of the calendars asked about once, leaving out those with none" do
+    here = create(:space)
+    [url, url, "", "https://calendar.example/two.ics"].each { |link| described_class.create!(space: here, calendar_url: link) }
+    described_class.create!(space: create(:space), calendar_url: "https://calendar.example/elsewhere.ics")
+
+    expect(described_class.where(space: here).links).to contain_exactly(url, "https://calendar.example/two.ics")
+    expect(described_class.links.size).to eq(3)
+  end
+
   it "names the rows as asked" do
     allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(ics)
     rows = described_class.new(calendar_url: url).feed_sources(week, name: "Makerspace").sole[:events]

@@ -5,6 +5,7 @@ require "rails_helper"
 # Contract: doc/api/v1/shifts.md
 RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
                                                 mutant_expression: ["Api::V1::ShiftsController*",
+                                                                    "Api::V1::ShiftsController#index",
                                                                     "Api::V1::ShiftEventSerializer*"] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
@@ -137,6 +138,65 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
     count = statements.grep(/FROM "(events|event_assignments|users|staff_spaces)"/).size
     expect(body.size).to eq(4)
     expect(count).to be <= 8 # token user, space, assignment check, events, assignments, users, staff_spaces, + slack
+  end
+
+  describe "the refusals of the query, word for word" do
+    def fields_for(query)
+      shifts(query)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error.slice("code", "message")).to eq("code" => "validation_failed", "message" => "Validation failed")
+      error["fields"]
+    end
+
+    it "says which end of the window is missing, blank or not there" do
+      expect(fields_for({})).to eq("start" => ["is required"], "end" => ["is required"])
+      expect(fields_for(start: "", end: "  ")).to eq("start" => ["is required"], "end" => ["is required"])
+      expect(fields_for(end: window[:end])).to eq("start" => ["is required"])
+      expect(fields_for(start: window[:start])).to eq("end" => ["is required"])
+    end
+
+    it "refuses a date-time that is not ISO 8601, is a list or is a hash" do
+      iso = ["must be an ISO 8601 date-time"]
+      expect(fields_for(start: "yesterday", end: "2026-11-02")).to eq("start" => iso, "end" => iso)
+      expect(fields_for(start: [window[:start]], end: { at: window[:end] })).to eq("start" => iso, "end" => iso)
+    end
+
+    it "says the end is before the start, or the range too long" do
+      expect(fields_for(start: t0.iso8601, end: (t0 - 1.second).iso8601)).to eq("end" => ["must not be before start"])
+      fields = fields_for(start: t0.iso8601, end: (t0 + 101.days).iso8601)
+      expect(fields).to eq("end" => ["range must be at most 100 days"])
+    end
+
+    it "accepts a window that ends when it starts" do
+      shifts({ start: t0.iso8601, end: t0.iso8601 })
+      expect(response).to have_http_status(:ok)
+      expect(body).to eq([])
+    end
+
+    it "reads a user_id with a leading zero as that id" do
+      mine = shift
+      ann = create(:user, :staff)
+      EventAssignment.create!(event: mine, user: ann)
+      shift(start_time: t0 + 1.day, end_time: t0 + 1.day + 1.hour)
+      shifts(window.merge(user_id: "0#{ann.id}"))
+      expect(body.map { |r| r["id"] }).to eq(["event-#{mine.id}"])
+    end
+
+    it "refuses a user_id that is not a plain id" do
+      ["abc", "12abc", "a12", "-1", "1\n", "1" * 19, ["1"], { id: "1" }].each do |raw|
+        expect(fields_for(window.merge(user_id: raw))).to eq({ "user_id" => ["must be a user id"] }), raw.inspect
+      end
+    end
+
+    it "filters by no user when user_id is empty, and takes one of 18 digits" do
+      only = shift
+      shifts(window.merge(user_id: ""))
+      expect(response).to have_http_status(:ok)
+      expect(body.map { |r| r["id"] }).to eq(["event-#{only.id}"])
+      shifts(window.merge(user_id: "9" * 18))
+      expect(response).to have_http_status(:ok)
+      expect(body).to eq([])
+    end
   end
 
   describe "events that are read but not shown" do

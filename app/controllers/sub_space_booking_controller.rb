@@ -225,7 +225,9 @@ class SubSpaceBookingController < SessionsController
 
   def publish
     booking = SubSpaceBooking.find(params[:sub_space_booking_id])
-    booking.public = !booking.public
+    # A page opened before this release posts no value and still flips what is stored, for one release; remove
+    # the flip after that.
+    booking.public = params.fetch(:public) { !booking.public }
     booking.save
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t(booking.public ? "sub_space_booking.messages.made_public" :
@@ -547,7 +549,7 @@ class SubSpaceBookingController < SessionsController
                status: :unprocessable_content
       end
       format.html do
-        flash.now[:alert] = @sub_space_booking.errors.full_messages.join(", ")
+        flash.now[:alert] = ErrorSentences.of(@sub_space_booking)
         render "edit"
       end
     end
@@ -620,26 +622,19 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
-  # Only bookings that are still pending are changed; returns them.
+  # Each booking is claimed (see approve_if_pending!), in id order so two bulk actions cannot wait on each
+  # other; returns the ones this request changed, and how many of the person's own were left out.
   def apply_bulk_booking_status(bulk_status)
     SubSpaceBooking.transaction do
-      pending = SubSpaceBooking.pending.where(id: params[:sub_space_booking_ids]).to_a
+      pending = SubSpaceBooking.pending.where(id: params.fetch(:sub_space_booking_ids)).order(:id)
 
       if bulk_status == "approve"
         approvable, own = pending.partition { |booking| booking.approvable_by?(current_user) }
-        [approve_bookings(approvable), own.size]
+        [approvable.select { |booking| booking.approve_if_pending!(by: current_user) }, own.size]
       else
         [pending.select(&:decline_if_pending!), 0]
       end
     end
-  end
-
-  def approve_bookings(bookings)
-    booking_ids = bookings.map(&:id)
-    SubSpaceBooking.change_status_of!(bookings, BookingStatus.approved)
-    # update_all bypasses validations identically to update_columns
-    SubSpaceBooking.where(id: booking_ids).update_all(approved_at: DateTime.now, approved_by_id: current_user.id)
-    bookings
   end
 
   # Queues the booker's mail for each booking the bulk action changed.
@@ -672,7 +667,7 @@ class SubSpaceBookingController < SessionsController
   # The request was refused (access already held or already pending, said as is on the base) or failed
   # validation (the fields are named after the translated sentence).
   def access_request_refusal(booking_approval)
-    return booking_approval.errors.full_messages.join(", ") if booking_approval.errors.include?(:base)
+    return ErrorSentences.of(booking_approval) if booking_approval.errors.include?(:base)
 
     validation_message(booking_approval, "errors.bookings.access_request_failed")
   end
@@ -785,12 +780,13 @@ class SubSpaceBookingController < SessionsController
     @user.admin? && !booking.owned_by?(@user)
   end
 
-  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet.
+  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet, the first asked for first
+  # among those that start together.
   def current_bookings(in_status, page_key: "pending_page")
     scope = in_status
               .where("sub_space_bookings.end_time > ?", @current_time)
               .includes(:display_user, sub_space: :space)
-              .order(start_time: :asc)
+              .order(start_time: :asc, id: :asc)
 
     pagy(scope, page_key: page_key, limit: 15)
   end

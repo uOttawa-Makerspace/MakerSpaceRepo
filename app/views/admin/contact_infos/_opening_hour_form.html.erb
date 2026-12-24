@@ -1,45 +1,51 @@
 <hr />
+<% states = OpeningHour.closed_all_weeks.keys.map { |state| [t("admin_pages.contact_infos.states.#{state}"), state] } %>
 <div>
     <%# Set child index to something we can replace with JS regex quickly %>
-    <%= f.fields_for :opening_hours, child_index: local_assigns[:child_index], models: local_assigns[:models] do |h| %>
+    <%# The stored blocks, or the ones passed as `blocks`: the empty one the add button copies. %>
+    <%= f.fields_for :opening_hours, local_assigns[:blocks], child_index: local_assigns[:child_index] do |h| %>
+    <div data-controller="opening-hour" data-action="change->opening-hour#update">
         <%= h.hidden_field(:id) %>
         <div class="row">
             <div class="col-lg-8">
-                <fieldset class="input-group mb-3" data-toggled-by="#<%= h.field_id :_destroy, index: nil %>">
+                <fieldset class="input-group mb-3" data-opening-hour-target="heading">
                     <%= h.label :target_en, t('admin_pages.contact_infos.english_header'), class: 'input-group-text' %>
                     <%= h.text_field :target_en, class: 'form-control fw-bold' %>
                     <%= h.label :target_fr, t('admin_pages.contact_infos.french_header'), class: 'input-group-text' %>
                     <%= h.text_field :target_fr, class: 'form-control fw-bold' %>
                 </fieldset>
             </div>
-            <fieldset class="col-lg-2" data-toggled-by="#<%= h.field_id :_destroy, index: nil %>">
+            <fieldset class="col-lg-2" data-opening-hour-target="heading">
                 <%= h.label :closed_all_week, t('admin_pages.contact_infos.display_week'), class: 'form-label' %>
-                <%= h.select :closed_all_week, OpeningHour.closed_all_weeks.keys, {}, { class: 'form-select' } %>
+                <%= h.select :closed_all_week, states, {}, { class: 'form-select', data: { opening_hour_target: 'week' } } %>
             </fieldset>
             <div class="col-lg-2">
-                <%= h.check_box :_destroy, class: 'btn-check' %>
+                <%= h.check_box :_destroy, class: 'btn-check', data: { opening_hour_target: 'remove' } %>
                 <%= h.label :_destroy, t('admin_pages.contact_infos.mark_for_deletion'), class: 'btn btn-outline-danger' %>
             </div>
         </div>
-        <fieldset data-toggled-by="#<%= h.field_id :closed_all_week, index: nil %> #<%= h.field_id :_destroy, index: nil %>">
+        <fieldset data-opening-hour-target="days">
             <div>
                 <% %i[sunday monday tuesday wednesday thursday friday saturday].each_with_index do |day, day_index| %>
-                    <div class="row">
+                    <%# On a phone a day is two lines: its name and state, then its times %>
+                    <div class="row align-items-center align-items-md-stretch mb-3 mb-md-0">
                         <%# To remove the seconds and milliseconds option%>
-                        <div class="col-2">
+                        <div class="col-6 col-md-2 order-2 order-md-1">
                             <%#%= h.label "#{day}_closed_all_day", 'Closed all day?'.humanize, class: 'form-label' %>
-                            <%= h.select "#{day}_closed_all_day", OpeningHour.defined_enums["#{day}_closed_all_day"].keys, {}, { class: 'form-select w-auto', aria: { label: t('common.names.closed_all_day', day: t('date.day_names')[day_index].capitalize) } } %>
+                            <%= h.select "#{day}_closed_all_day", states, {}, { class: 'form-select w-auto', data: { opening_hour_target: 'dayState' }, aria: { label: t('common.names.closed_all_day', day: t('date.day_names')[day_index].capitalize) } } %>
                         </div>
-                        <%= h.label "#{day}_opening", t('date.day_names')[day_index].capitalize, class: 'form-label col-3' %>
-                        <fieldset class="col-7 row row-cols-3" data-toggled-by="#<%= h.field_id("#{day}_closed_all_day", index: nil) %>">
-                            <div>
-                                <%= h.time_field "#{day}_opening", class: 'form-control', value: h.object["#{day}_opening"]&.to_formatted_s(:time) %>
-                            </div>
-                            <div>
-                                <%= h.label "#{day}_closing", t('admin_pages.contact_infos.to'), class: 'form-label' %>
-                            </div>
-                            <div>
-                                <%= h.time_field "#{day}_closing".to_s, class: 'form-control', value: h.object["#{day}_closing"]&.to_formatted_s(:time) %>
+                        <%= h.label "#{day}_opening", t('date.day_names')[day_index].capitalize, class: 'form-label col-6 col-md-3 order-1 order-md-2' %>
+                        <fieldset class="col-12 col-md-7 order-3" data-opening-hour-target="dayTimes">
+                            <div class="row">
+                                <div class="col col-md-4">
+                                    <%= h.time_field "#{day}_opening", class: 'form-control', value: h.object["#{day}_opening"]&.to_formatted_s(:time) %>
+                                </div>
+                                <div class="col-auto col-md-4">
+                                    <%= h.label "#{day}_closing", t('admin_pages.contact_infos.to'), class: 'form-label' %>
+                                </div>
+                                <div class="col col-md-4">
+                                    <%= h.time_field "#{day}_closing".to_s, class: 'form-control', value: h.object["#{day}_closing"]&.to_formatted_s(:time) %>
+                                </div>
                             </div>
                         </fieldset>
                     </div>
@@ -56,5 +62,6 @@
                 <%= h.trix_editor :notes_fr, class: 'form-control' %>
             </div>
         </div>
+    </div>
     <% end %>
 </div>

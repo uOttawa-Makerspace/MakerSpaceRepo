@@ -1,4 +1,8 @@
 en:
+  time:
+    formats:
+      home_workshop: "%a, %b %d, %l:%M %p" # Tue, Dec 23,  2:30 PM
+      home_workshop_month: "%b"
   home:
     show_more: "Show more"
     show_all: "Show All"

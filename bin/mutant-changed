@@ -1,0 +1,116 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Mutation testing of the methods of app/ and lib/ changed since the merge base with a ref, judged against the
+# survivors in config/mutant-baseline.txt (CI runs it on pull requests; see "Mutation testing" in doc/maintenance.md).
+#
+#   bin/mutant-changed <base ref>            check, exit 1 when a method has more survivors than its line
+#   bin/mutant-changed <base ref> --update   also lower the lines of the methods that just ran (never adds or raises one)
+#
+# MUTANT_JOBS (2) workers, each with its own test database. MUTANT_TIME_LIMIT minutes (30), after which the methods
+# not finished are listed as not checked. MUTATION_SURVIVORS_BLOCK=false reports survivors without failing.
+# Exit status: 0 nothing to report (or report only), 1 survivors over the baseline, 64 bad arguments, 66 the run is
+# not valid (nothing selected, a missing database, a crash).
+require "json"
+require "open3"
+require_relative "../lib/mutation_check/changed_methods"
+require_relative "../lib/mutation_check/baseline"
+require_relative "../lib/mutation_check/session"
+require_relative "../lib/mutation_check/verdict"
+require_relative "../lib/mutation_check/summary"
+require_relative "../lib/mutation_check/timed_process"
+
+ROOT = File.expand_path("..", __dir__)
+BASELINE = File.join(ROOT, "config", "mutant-baseline.txt")
+LOG = File.join(ROOT, "tmp", "mutant-changed.log")
+RESULTS = File.join(ROOT, ".mutant", "results", "*.json.gz")
+JOBS = Integer(ENV.fetch("MUTANT_JOBS", "2"))
+LIMIT_MINUTES = Float(ENV.fetch("MUTANT_TIME_LIMIT", "30"))
+INVALID = 66
+
+def report(text)
+  puts text
+  File.write(ENV["GITHUB_STEP_SUMMARY"], "#{text}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
+end
+
+def stop(status, message)
+  report("## Mutation testing of changed methods\n\n#{message}")
+  exit status
+end
+
+def git(*args)
+  out, err, status = Open3.capture3("git", "-c", "core.quotepath=off", *args, chdir: ROOT)
+  stop(INVALID, "**This run is not valid.** git #{args.first} failed: #{err.strip}") unless status.success?
+
+  out
+end
+
+def changes(ref)
+  base = git("merge-base", ref, "HEAD").strip
+  diff = git(*MutationCheck::ChangedMethods::DIFF, base, "--", "app/*.rb", "lib/*.rb", ":(exclude)lib/tasks/*")
+  MutationCheck::ChangedMethods.new(diff: diff, root: ROOT)
+end
+
+def preflight(constants, requires)
+  code = 'require Rails.root.join("lib/mutation_check/preflight").to_s; input = JSON.parse(ARGV.fetch(0)); ' \
+         'puts "PREFLIGHT " + MutationCheck::Preflight.new(**input.transform_keys(&:to_sym)).problems.to_json'
+  input = { jobs: JOBS, constants: constants, requires: requires }.to_json
+  out, status = Open3.capture2e({ "RAILS_ENV" => "test", "CI" => "1" }, "bin/rails", "runner", code, input, chdir: ROOT)
+  line = out[/^PREFLIGHT (.*)$/, 1]
+  stop(INVALID, "**This run is not valid.** The test application does not start:\n\n```\n#{out.lines.last(20).join}```") unless status.success? && line
+
+  problems = JSON.parse(line)
+  stop(INVALID, "**This run is not valid.** #{problems.join(' ')}") if problems.any?
+end
+
+def run_mutant(subjects, requires)
+  before = Dir[RESULTS]
+  command = [ "bin/quality-mutant", *requires.flat_map { |path| [ "--require", path ] }, *subjects ]
+  Dir.mkdir(File.dirname(LOG)) unless Dir.exist?(File.dirname(LOG))
+  process = Dir.chdir(ROOT) { MutationCheck::TimedProcess.new(command, log: LOG, limit: LIMIT_MINUTES * 60).run }
+  output = File.read(LOG).scrub.tr("\r", "\n")
+  puts output
+  session = (Dir[RESULTS] - before).max
+  [ process, output, session ? MutationCheck::Session.load(session).methods : [] ]
+end
+
+def verdict_of(subjects, process, output, methods)
+  reported = output.scan(/^Subjects:\s+(\d+)/).last&.first if [ 0, 1 ].include?(process.status.exitstatus)
+  MutationCheck::Verdict.new(expected: subjects, methods: methods, stopped: process.stopped?, subjects: reported&.to_i)
+end
+
+def judge(verdict, unmutable, update)
+  baseline = MutationCheck::Baseline.new(path: BASELINE, current: verdict.survivor_counts)
+  report(MutationCheck::Summary.new(verdict: verdict, baseline: baseline, unmutable: unmutable, limit_minutes: LIMIT_MINUTES.round).to_s)
+  return INVALID if verdict.problems.any?
+
+  baseline.rewrite if update
+  blocking?(baseline) ? 1 : 0
+end
+
+def blocking?(baseline)
+  ENV["MUTATION_SURVIVORS_BLOCK"] != "false" && baseline.over.any?
+end
+
+update = !ARGV.delete("--update").nil?
+ref = ARGV.shift
+unless ref && ARGV.empty?
+  # not warn: it prints nothing when Ruby warnings are off (RUBYOPT=-W0, as in CI)
+  $stderr.write("usage: bin/mutant-changed <base ref> [--update]\n")
+  exit 64
+end
+
+changed = changes(ref)
+stop(0, "No Ruby file under app/ or lib/ changed since #{ref}: nothing to mutate.") if changed.files.empty?
+
+mutable, unmutable = changed.methods.partition(&:mutable)
+if mutable.empty?
+  listed = unmutable.map { |method| "- `#{method.subject}` (cannot be mutated: defined in a block or outside a class)" }
+  stop(0, "#{changed.files.size} Ruby files changed, but no method mutant can mutate did: nothing to mutate.\n\n#{listed.join("\n")}")
+end
+
+subjects = mutable.map(&:subject)
+requires = mutable.map(&:path).uniq.grep(%r{\Alib/}).map { |path| File.join(ROOT, path) }
+preflight(mutable.map { |method| method.subject[/\A[^#.]+/] }.uniq, requires)
+process, output, methods = run_mutant(subjects, requires)
+exit judge(verdict_of(subjects, process, output, methods), unmutable, update)

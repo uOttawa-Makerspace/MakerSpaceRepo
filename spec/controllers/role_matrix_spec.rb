@@ -101,14 +101,13 @@ module RoleMatrixSweep
     "key_certifications#destroy_pdf" => "key_certifications_controller.rb:32 owner",
     "kiosk#show" => "kiosk_controller.rb:14 can_work_in?",
     "kiosk#sign_email" => "kiosk_controller.rb:32 can_work_in?",
-    "locker_rentals#toggle_contacted" => "locker_rentals_controller.rb:140 staff",
+    "locker_rentals#toggle_contacted" => "locker_rentals_controller.rb:135 staff",
     "printer_issues#destroy" => "printer_issues_controller.rb:93 admin",
     "project_proposals#create_revision" => "project_proposals_controller.rb:155 owner or admin",
     "repositories#add_like" => "repositories_controller.rb:185 editable_by?",
     "staff/training_sessions#update" => "staff/training_sessions_controller.rb:74 only admin changes the instructor",
     "sub_space_booking#update" => "sub_space_booking_controller.rb:169 approved edits are admin only",
     "badges#show" => "badges_controller.rb:36 deleted earner visible to admin only",
-    "volunteer_hours#destroy" => "volunteer_hours_controller.rb:45 processed hours are staff only",
     "orders/cancellations#create" => "orders/cancellations_controller.rb:11 cancellable_by? (admin)"
   }.freeze
 

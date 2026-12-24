@@ -89,7 +89,7 @@
     </div>
   <% elsif params[:report_type].present? %>
     <hr />
-    <div class="alert alert-danger">Invalid report type specified.</div>
+    <%= render(AlertComponent.new(kind: :danger)) { "Invalid report type specified." } %>
   <% end %>
 </section>
 

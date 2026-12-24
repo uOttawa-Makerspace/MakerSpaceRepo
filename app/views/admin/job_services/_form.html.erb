@@ -1,16 +1,6 @@
 <section>
-  <%= form_for([:admin, @job_service]) do |f| %>
-    <% if @job_service.errors.any? %>
-      <div id="error_explanation">
-        <h2><%= t('admin_pages.job_settings.service_errors_heading', count: @job_service.errors.count) %></h2>
-
-        <ul>
-          <% @job_service.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% end %>
+  <%= form_for([:admin, @job_service], url: url, method: method) do |f| %>
+    <%= render FormErrorsComponent.new(record: @job_service, heading: t('admin_pages.job_settings.service_errors_heading', count: @job_service.errors.count)) %>
 
     <div class="text-center">
       <div class="col-lg-10 mx-auto">
@@ -61,7 +51,7 @@
         </div>
       </div>
 
-      <%= f.submit class: 'btn btn-primary' %>
+      <%= f.submit submit, class: 'btn btn-primary' %>
     </div>
   <% end %>
 

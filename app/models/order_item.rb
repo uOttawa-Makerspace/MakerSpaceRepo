@@ -3,6 +3,7 @@
 class OrderItem < ApplicationRecord
   include SniffedUploadValidation
 
+  IN_PROGRESS = "In progress"
   WAITING = "Waiting for approval"
   AWARDED = "Awarded"
   REVOKED = "Revoked"
@@ -56,7 +57,7 @@ class OrderItem < ApplicationRecord
   scope :completed_order, -> { joins(:order).merge(Order.completed.standing) }
   # Items whose order has not been cancelled: the only items that still count (access, approval, revoking).
   scope :standing, -> { joins(:order).merge(Order.standing) }
-  scope :in_progress, -> { where(status: "In progress") }
+  scope :in_progress, -> { where(status: IN_PROGRESS) }
   scope :awarded, -> { where(status: "Awarded") }
   scope :waiting_for_approval, -> { where(status: "Waiting for approval") }
 
@@ -98,6 +99,23 @@ class OrderItem < ApplicationRecord
       elsif update(status: "Revoked")
         deactivate_badge(staff)
         true
+      else
+        false
+      end
+    end
+  end
+
+  # The member's submission of an item in progress, with their comments and files. Returns true for the one
+  # request that moved it to waiting for approval. False with nothing written when it is no longer in progress,
+  # when its order was cancelled (error on :order) or when the attributes do not save (errors on the item).
+  # Locks like award!; the files are assigned after the lock's reload, which would drop them.
+  def submit_for_approval(attributes)
+    transaction do
+      lock_order_and_items
+      if !standing?
+        refuse_cancelled
+      elsif in_progress?
+        update(attributes.merge(status: WAITING))
       else
         false
       end
@@ -156,6 +174,10 @@ class OrderItem < ApplicationRecord
 
   def waiting?
     status == WAITING
+  end
+
+  def in_progress?
+    status == IN_PROGRESS
   end
 
   private

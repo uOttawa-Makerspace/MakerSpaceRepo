@@ -20,7 +20,7 @@ class SamlIdpController < ApplicationController
   # SessionsController#login_authentication (one limit, window and cache key per IP).
   # Only the credential submission is counted.
   rate_limit(**SessionsController::SIGN_IN_RATE_LIMIT, only: :auth, if: -> { params[:submit] == "sign_in" }, with: -> {
-    @error_message = "Too many requests. Please wait a few minutes and try again."
+    @error_message = t("saml.login.too_many_requests")
     render template: "saml/login", status: :too_many_requests
   })
 
@@ -82,7 +82,7 @@ class SamlIdpController < ApplicationController
       sign_out
       nil
     else
-      @error_message = "Invalid request"
+      @error_message = t("saml.login.invalid_request")
       nil
     end
   end
@@ -182,13 +182,13 @@ class SamlIdpController < ApplicationController
     case @sign_in_refusal
     when :locked
       locked_user = User.username_or_email(params[:username])
-      "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{support} to unlock your account#{lock_wait_suffix(locked_user)}."
+      t("saml.login.locked", support_email: support, wait: page_lock_wait(locked_user))
     when :unconfirmed
-      "Please confirm your account before logging in. You can resend the confirmation email from the MakerRepo login page."
+      t("saml.login.unconfirmed")
     when :inactive
-      I18n.t("sessions.account_deactivated", support_email: support)
+      t("sessions.account_deactivated", support_email: support)
     else
-      "Invalid username/password"
+      t("saml.login.invalid_credentials")
     end
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -79,6 +79,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "admin_changes", force: :cascade do |t|
+    t.bigint "subject_id", null: false
+    t.bigint "actor_id"
+    t.string "action", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "occurred_at", null: false
+    t.index ["actor_id", "occurred_at"], name: "index_admin_changes_on_actor_id_and_occurred_at"
+    t.index ["occurred_at"], name: "index_admin_changes_on_occurred_at"
+    t.index ["subject_id", "occurred_at"], name: "index_admin_changes_on_subject_id_and_occurred_at"
+    t.check_constraint "action::text = ANY (ARRAY['role_changed'::character varying, 'spaces_changed'::character varying, 'account_deactivated'::character varying, 'account_reactivated'::character varying, 'account_locked'::character varying, 'account_unlocked'::character varying, 'account_deleted'::character varying, 'account_restored'::character varying, 'booking_access_approved'::character varying, 'booking_access_declined'::character varying, 'booking_access_revoked'::character varying, 'membership_granted'::character varying, 'membership_revoked'::character varying, 'certification_demoted'::character varying, 'certification_restored'::character varying, 'volunteer_hours_corrected'::character varying]::text[])", name: "admin_changes_action_check"
+    t.check_constraint "jsonb_typeof(details) = 'object'::text", name: "admin_changes_details_object_check"
   end
 
   create_table "announcement_dismisses", force: :cascade do |t|
@@ -459,10 +472,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.boolean "share_email"
     t.string "source"
     t.string "subject"
+    t.string "type_of_request"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["user_id"], name: "index_helps_on_user_id"
     t.check_constraint "source::text = ANY (ARRAY['help_page'::character varying, 'app'::character varying]::text[])", name: "helps_source_check"
+    t.check_constraint "type_of_request::text = ANY (ARRAY['General question'::character varying, 'Technical issue'::character varying, 'Feature request'::character varying, 'Other'::character varying]::text[])", name: "helps_type_of_request_check"
   end
 
   create_table "job_options", force: :cascade do |t|
@@ -834,6 +849,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.string "name"
     t.datetime "updated_at", null: false
     t.string "value"
+    t.index ["name"], name: "index_locker_options_on_name", unique: true
   end
 
   create_table "locker_payments", force: :cascade do |t|
@@ -1346,6 +1362,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.integer "count", default: 0, null: false
     t.datetime "expires_at", null: false
     t.index ["expires_at"], name: "index_rate_limit_counters_on_expires_at"
+  end
+
+  create_table "recorded_errors", force: :cascade do |t|
+    t.string "reference", null: false
+    t.string "request_id", null: false
+    t.string "error_class", null: false
+    t.string "message", null: false
+    t.string "source", null: false
+    t.string "http_method", null: false
+    t.string "path", null: false
+    t.integer "user_id"
+    t.boolean "handled", null: false
+    t.datetime "occurred_at", null: false
+    t.index ["occurred_at"], name: "index_recorded_errors_on_occurred_at"
+    t.index ["reference"], name: "index_recorded_errors_on_reference"
+    t.index ["user_id"], name: "index_recorded_errors_on_user_id"
   end
 
   create_table "recurrence_rule_rewrites", force: :cascade do |t|
@@ -2005,6 +2037,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "admin_changes", "users", column: "actor_id"
+  add_foreign_key "admin_changes", "users", column: "subject_id"
   add_foreign_key "announcement_dismisses", "announcements"
   add_foreign_key "announcement_dismisses", "users"
   add_foreign_key "announcements", "users"
@@ -2141,6 +2175,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   add_foreign_key "questions_trainings", "questions"
   add_foreign_key "questions_trainings", "trainings"
   add_foreign_key "quick_access_links", "users"
+  add_foreign_key "recorded_errors", "users", on_delete: :nullify
   add_foreign_key "repo_files", "learning_modules"
   add_foreign_key "repo_files", "proficient_projects"
   add_foreign_key "repo_files", "project_proposals"

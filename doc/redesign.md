@@ -20,7 +20,7 @@ https://getbootstrap.com/docs/5.3/getting-started/introduction/
 
 ## Navbar:
 
-`app/javascript/entrypoints/header.js` contains scripts for scrolling the header navbar. It is currently disabled and really would rather refactor it than just re-enable and patch it.
+The header is part of the page and scrolls away with it. It keeps its size while the page scrolls: a header that shrinks or grows moves everything below it, also from under a click.
 
 Other pages (volunteer page) might add their own navbar at the top, these are conditionally loaded in header as well
 

@@ -90,13 +90,18 @@ RSpec.describe "Reference integrity" do
       expect(rental.reload.course_name_id).to be_nil
     end
 
-    it "keeps the keys and key requests of a deleted space" do
+    it "refuses to delete a space with keys or key requests, which keep their space" do
       space = create(:space)
       key = create(:key, space: space)
-      request = create(:key_request, :all_questions_answered, space: space, user: create(:user), supervisor: create(:user))
-      space.destroy
-      expect(key.reload.space_id).to be_nil
-      expect(request.reload.space_id).to be_nil
+      request = create(:key_request, :all_questions_answered, space: space, user: create(:user), supervisor: create(:user, :admin))
+
+      expect(space.destroy).to be(false)
+
+      expect(space.errors[:base]).to eq(
+        ["keys", "key requests"].map { |name| "Cannot delete record because dependent #{name} exist" }
+      )
+      expect(key.reload.space_id).to eq(space.id)
+      expect(request.reload.space_id).to eq(space.id)
     end
 
     it "refuses to delete a space with signed walk-in safety sheets" do

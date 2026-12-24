@@ -78,15 +78,6 @@ en:
     categories_title: "Categories"
     categories:
       filter: "Filter by"
-      wearables: "Wearables"
-      mobile_development: "Mobile Development"
-      gng_2101: "GNG 2101"
-      health_sciences: "Health sciences"
-      iot: "Internet of Things"
-      gng_1103: "GNG 1103"
-      vr: "Virtual Reality"
-      team_projects: "uOttawa Team Projects"
-      other_projects: "Other Projects"
     sort:
       by: "Sort by"
       relevance: "Relevance"
@@ -119,6 +110,7 @@ en:
     pin: "Pin Page"
     unpin: "Unpin Page"
   users:
+    email_link_expired: "This link has expired or has already been used. If your email is already confirmed, just sign in. Otherwise, request a new link."
     uottawa_proof_notice:
       title: "Confirm your uOttawa email address"
       category: "Your profile says you are %{identity}. This price category is for uOttawa students, faculty and staff, and it needs a confirmed @uottawa.ca email address on your account."
@@ -192,6 +184,13 @@ en:
     account_created: "Account has been created, please look in your emails to confirm your email address."
     already_signed_in: "You are already signed in."
     account_deactivated: "This account has been deactivated. Please contact %{support_email}."
+    refusals:
+      invalid_credentials: "Incorrect username, email or password."
+      locked_html: "Your account has been locked due to too many failed login attempts. Use the unlock link in your email, or %{contact_link} to unlock your account%{wait}."
+      contact_administrator: "contact an administrator"
+      unconfirmed_html: "Please confirm your account before logging in, you can resend the email %{resend_link}."
+      resend_here: "here"
+      or_wait: " or wait %{time}"
     login:
       sign_in: "Sign In"
       username_or_email: "Username or Email Address"
@@ -217,6 +216,15 @@ en:
         volunteer_tasks: "volunteer tasks"
         sub_space_bookings: "sub space bookings"
         users_with_current_space: "users with current space"
+        contact_infos: "contact entries"
+        events: "events"
+        shadowing_hours: "shadowing hours"
+        kiosk_sign_events: "kiosk sign-ins"
+        tap_box_logs: "card reader logs"
+        linked_trainings: "trainings first created for this space"
+        keys: "keys"
+        key_requests: "key requests"
+        shifts: "old staff shifts"
       user:
         student_id: "Student Number"
         email: "Email"
@@ -233,24 +241,23 @@ en:
             password_confirmation:
               confirmation: "Passwords do not match."
             email:
+              blank: "An email address is required."
               taken: "This email address is already in use."
-              invalid: "is invalid"
+              invalid: "This email address is not valid"
             how_heard_about_us:
               too_long: "Maximum of %{count} characters."
             read_and_accepted_waiver_form:
               inclusion: "You must accept the terms of the waiver."
-        volunteer_hour:
-          attributes:
-            base:
-              duplicate_pending: "You already sent these hours for this task and day; they are awaiting review."
-              own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
-            volunteer_task_id:
-              not_joined: "is not a task this volunteer is on or has completed"
         locker_rental:
           attributes:
             rented_by:
               deactivated: "is deactivated"
               deleted: "is deleted"
+        key:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "This key has transactions and cannot be deleted. Revoke it if someone holds it, then mark it as lost, broken or unrecoverable instead."
         locker:
           attributes:
             base:
@@ -273,6 +280,7 @@ en:
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."
     start_date_required: "Start date is required."
+    occurrence_gone: "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
   key_request_mailer:
     denied:
       subject: "Key request denied"
@@ -432,8 +440,13 @@ en:
       use_this_account: "Use this account"
       use_another_account: "Use another account"
       this_will_sign_you_out: "This will sign you out of MakerRepo"
-      currently_signed_in_as: "You are current signed in as"
+      currently_signed_in_as: "You are currently signed in as"
       please_sign_in: "Please sign in using your MakerRepo account."
+      too_many_requests: "Too many requests. Please wait a few minutes and try again."
+      invalid_credentials: "Invalid username/password"
+      locked: "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at %{support_email} to unlock your account%{wait}."
+      unconfirmed: "Please confirm your account before logging in. You can resend the confirmation email from the MakerRepo login page."
+      invalid_request: "Invalid request"
     post:
       redirecting: "Redirecting\u2026"
       redirect: "Click here if you are not redirected within 5 seconds"
@@ -495,6 +508,8 @@ en:
       updated_job_status_to_x: "You have updated the Job Order Status to: %{status}!"
       reminder_recorded_email_failed: "Reminder recorded, but the email could not be sent. Use Reminder again. Reference: %{reference}."
       decline_recorded_email_failed: "Quote declined, but the email could not be sent. Reference: %{reference}."
+      no_email_customer_deleted: "No email was sent: the customer's account was deleted."
+      customer_not_emailed_deleted: "The customer was not emailed: their account was deleted."
       decision_saved_email_failed: "Your decision was saved, but an email about it could not be sent. Reference: %{reference}."
       payment_link_unavailable: "The payment link is temporarily unavailable. Please try again in a few minutes."
       requote_draft_order_failed: "This order's quote could not be updated because its existing payment link could not be cancelled. Nothing was changed. Please try again later. Reference: %{reference}."
@@ -546,7 +561,7 @@ en:
       approve: "Approve"
       deny: "Deny"
       archived_orders: "Archived Orders"
-      no_job_orders: "You do not have any Job Orders currently. You can can create one"
+      no_job_orders: "You do not have any Job Orders currently. You can create one"
       here: "here"
       action_required: "Action required - %{blank}:"
       total_quote: "Total quote"
@@ -625,7 +640,6 @@ en:
       save_draft: "Save Draft"
       delete: "Delete"
       unnamed_task: "Unnamed Task"
-      deleted_user: "[DELETED USER]"
     new:
       title: "What kind of project are you starting?"
       ready_to_make:

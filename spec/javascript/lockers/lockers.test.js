@@ -67,12 +67,13 @@ describe("handleLinkInput", () => {
     expect(paste("https://x.test/Products/42?variant=9")).toBe("42");
   });
 
-  it("keeps the old value when the text has no product id", () => {
-    expect(paste("https://x.test/collections/5")).toBe("old");
+  it("empties the value when the text has no product id", () => {
+    expect(paste("https://x.test/products/42")).toBe("42");
+    expect(paste("https://x.test/collections/5")).toBe("");
   });
 
-  it("keeps the old value when the field is cleared", () => {
-    expect(paste("")).toBe("old");
+  it("empties the value when the field is cleared", () => {
+    expect(paste("")).toBe("");
   });
 
   it("does nothing when there is no value field", () => {

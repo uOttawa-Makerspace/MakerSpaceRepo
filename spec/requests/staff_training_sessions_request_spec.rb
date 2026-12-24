@@ -150,6 +150,48 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(user.keys).to match_array(%w[id username name email role])
       end
 
+      context "with a certified trainee" do
+        before do
+          record.users << student
+          create(:certification, training_session: record, training: training, user: student)
+        end
+
+        def json_session
+          get staff_training_sessions_path(format: :json)
+          response.parsed_body.sole
+        end
+
+        it "keeps the values the staff app reads from a session" do
+          session = json_session
+          expect(response).to have_http_status(:ok)
+          expect(session.slice("id", "course", "level", "updated_at"))
+            .to eq(record.reload.as_json.slice("id", "course", "level", "updated_at"))
+          expect(session["training"].slice("id", "name_en")).to eq("id" => training.id, "name_en" => training.name_en)
+          expect(session["space"].slice("id", "name")).to eq("id" => space.id, "name" => space.name)
+          expect(session["certifications"].map { |c| c.slice("active", "user_id") })
+            .to eq([{ "active" => true, "user_id" => student.id }])
+          expect(session["users"]).to eq([{ "id" => student.id, "username" => student.username, "name" => student.name,
+                                            "email" => student.email, "role" => "regular_user" }])
+        end
+
+        it "holds only those fields of the session, its training, its space and its certifications" do
+          session = json_session
+          expect(session.keys).to match_array(%w[id course level updated_at training space certifications users])
+          expect(session["training"].keys).to match_array(%w[id name_en])
+          expect(session["space"].keys).to match_array(%w[id name])
+          expect(session["certifications"].sole.keys).to match_array(%w[active user_id])
+        end
+
+        it "names the fields the API's session does, and each user's role besides" do
+          api = Api::V1::TrainingSessionSerializer.call(record.reload).as_json
+          session = json_session
+          expect(session.keys).to match_array(api.keys)
+          %w[training space].each { |part| expect(session[part].keys).to match_array(api[part].keys) }
+          expect(session["certifications"].sole.keys).to match_array(api["certifications"].sole.keys)
+          expect(session["users"].sole.keys).to match_array(api["users"].sole.keys + ["role"])
+        end
+      end
+
       def listed_session_ids
         Nokogiri::HTML(response.body).css("td.action-cell a.btn-success").map { |a| a["href"][%r{/(\d+)\z}, 1].to_i }
       end
@@ -166,13 +208,62 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
           create(:certification, training_session: session, training: training, user: create(:user, :regular_user))
         end
         create(:training_session, user: create(:user, :staff))
-        # The model's default order is updated_at; with equal values the index falls back to created_at.
-        TrainingSession.unscoped.where(id: [record, older, newer]).update_all(updated_at: Time.zone.parse("2026-01-01 12:00"))
 
         get staff_training_sessions_path
 
         expect(response).to have_http_status(:ok)
         expect(listed_session_ids).to eq([newer.id, record.id, older.id])
+      end
+
+      # The sessions of the trainer, `record` the first of them, each dated by a [created, changed] pair of days ago.
+      def sessions_dated(*days_ago)
+        days_ago.zip([record]).map do |(created, changed), session|
+          session ||= create(:training_session, user: trainer, training: training, space: space)
+          session.tap { |dated| dated.update_columns(created_at: created.days.ago, updated_at: changed.days.ago) }
+        end
+      end
+
+      it "lists the page newest first, whenever each session was last changed" do
+        second, newest, oldest = sessions_dated([2, 2], [1, 3], [3, 1])
+
+        get staff_training_sessions_path
+
+        expect(listed_session_ids).to eq([newest.id, second.id, oldest.id])
+      end
+
+      it "lists sessions of the page created at the same time with the one made last first" do
+        travel_to(Time.zone.local(2026, 3, 10, 12)) do
+          first, second, third = sessions_dated([1, 1], [1, 2], [1, 3])
+
+          get staff_training_sessions_path
+
+          expect(listed_session_ids).to eq([third.id, second.id, first.id])
+        end
+      end
+
+      it "keeps the JSON in the order of the last change, newest first" do
+        second, newest, oldest = sessions_dated([2, 2], [1, 3], [3, 1])
+
+        get staff_training_sessions_path(format: :json)
+
+        expect(response.parsed_body.map { |session| session["id"] }).to eq([oldest.id, second.id, newest.id])
+      end
+
+      it "asks the database as often for the JSON of five sessions as for that of two" do
+        attended = lambda do |session|
+          create(:certification, user: create(:user, :regular_user), training_session: session, training: training)
+          session.users << create(:user, :regular_user)
+        end
+        another = -> { attended.call(create(:training_session, user: trainer, training: training, space: space)) }
+        attended.call(record)
+        another.call
+        get staff_training_sessions_path(format: :json) # warm up (caches, constants)
+        two = count_queries { get staff_training_sessions_path(format: :json) }
+        3.times { another.call }
+
+        expect(count_queries { get staff_training_sessions_path(format: :json) }).to eq(two)
+        expect(response.parsed_body.map { |session| [session["users"].size, session["certifications"].size] })
+          .to eq([[1, 1]] * 5)
       end
 
       it "shows 50 sessions per page and the rest on the next page" do
@@ -249,10 +340,10 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       it "redirects back with an alert (html) / created:false (json) when invalid" do
         expect { post staff_training_sessions_path, params: create_params(level: "") }.not_to change(TrainingSession, :count)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("The training session was not created. Level A level is required")
+        expect(flash[:alert]).to eq("The training session was not created. Level is required")
         post staff_training_sessions_path(format: :json), params: create_params(level: "")
         expect(JSON.parse(response.body)).to match(
-          "created" => false, "error" => "The training session was not created. Level A level is required", "reference" => be_a(String)
+          "created" => false, "error" => "The training session was not created. Level is required", "reference" => be_a(String)
         )
       end
 
@@ -260,6 +351,15 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect { post staff_training_sessions_path(format: :json), params: create_params(user_id: trainer.id) }
           .to change(TrainingSession, :count).by(1)
         expect(TrainingSession.unscoped.order(:id).last.user_id).to eq(trainer.id)
+      end
+
+      it "answers JSON with both problems, each as a sentence, when two fields are missing" do
+        expect { post staff_training_sessions_path(format: :json), params: create_params(training_id: "", level: "") }
+          .not_to change(TrainingSession, :count)
+
+        expect(response).to have_http_status(:ok)
+        error = "The training session was not created. Training is required. Level is required."
+        expect(response.parsed_body).to match("created" => false, "error" => error, "reference" => be_a(String))
       end
 
       it "refuses staff naming another instructor, with a message, creating nothing" do
@@ -416,7 +516,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
 
       it "gives the validation reason when the update is refused" do
         patch staff_training_session_path(record), params: { changed_params: { training_id: 0 } }
-        expect(flash[:alert]).to eq("The training session was not updated. Training A training subject is required")
+        expect(flash[:alert]).to eq("The training session was not updated. Training is required")
         expect(record.reload.training_id).to eq(training.id)
       end
 
@@ -499,7 +599,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         record.users << enrolled
         patch staff_training_session_path(record),
               params: { changed_params: { training_id: 0 }, added_users: [student.username], dropped_users: [enrolled.username] }
-        expect(flash[:alert]).to eq("The training session was not updated. Training A training subject is required")
+        expect(flash[:alert]).to eq("The training session was not updated. Training is required")
         expect(record.reload.users).to eq([enrolled])
       end
 
@@ -619,6 +719,42 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(Exam.where(user: student)).to be_empty
         expect { post certify_trainees_staff_training_session_path(record) }
         .to change { student.certifications.count }.by(1)
+      end
+
+      context "when trainees' accounts are deleted" do
+        def delete_accounts(*users) = users.each { |user| user.update_columns(deleted: true) }
+
+        it "says that one deleted account was skipped" do
+          delete_accounts(second)
+
+          expect { post certify_trainees_staff_training_session_path(record) }.to change(Certification, :count).by(1)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (1 deleted account skipped)")
+        end
+
+        it "says how many when there are several" do
+          delete_accounts(student, second)
+
+          post certify_trainees_staff_training_session_path(record)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (2 deleted accounts skipped)")
+        end
+
+        it "puts the note between the duplicates and the trainer's own" do
+          third = create(:user, :regular_user)
+          record.users << [third, trainer]
+          post certify_trainees_staff_training_session_path(record)
+          delete_accounts(second)
+
+          post certify_trainees_staff_training_session_path(record)
+          expect(flash[:notice]).to eq("Training Session Completed Successfully (2 duplicates skipped) " \
+                                       "(1 deleted account skipped) (you can't certify yourself)")
+        end
+
+        it "answers JSON { certified: true } and nothing else" do
+          delete_accounts(second)
+
+          post certify_trainees_staff_training_session_path(record, format: :json)
+          expect(JSON.parse(response.body)).to eq("certified" => true)
+        end
       end
 
       context "when one trainee's certification cannot be saved" do

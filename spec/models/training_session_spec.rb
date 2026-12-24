@@ -127,11 +127,11 @@ RSpec.describe TrainingSession, type: :model do
       subject { create(:training_session) }
       it do
         should validate_presence_of(:training).with_message(
-                 "A training subject is required"
+                 "is required"
                )
       end
       it do
-        should validate_presence_of(:level).with_message("A level is required")
+        should validate_presence_of(:level).with_message("is required")
       end
     end
   end
@@ -187,10 +187,11 @@ RSpec.describe TrainingSession, type: :model do
     it "requires a staff/admin trainer, training, level and space" do
       ts = TrainingSession.new(user: create(:user, :regular_user), level: "")
       expect(ts).not_to be_valid
-      expect(ts.errors[:user]).to include("must be staff")
-      expect(ts.errors.full_messages).to include("User must be staff")
-      expect(ts.errors[:training]).to include("A training subject is required")
-      expect(ts.errors[:level]).to include("A level is required")
+      expect(ts.errors[:user]).to include("The trainer must be staff")
+      expect(ts.errors.full_messages)
+        .to include("The trainer must be staff", "Training is required", "Level is required")
+      expect(ts.errors[:training]).to include("is required")
+      expect(ts.errors[:level]).to include("is required")
       expect(ts.errors[:space]).to be_present
     end
 
@@ -309,6 +310,41 @@ RSpec.describe TrainingSession, type: :model do
     end
   end
 
+  describe "#certify_trainees! and deleted accounts" do
+    let(:session) { create(:training_session, level: "Advanced") }
+    let(:kept) { create(:user, :regular_user) }
+    let(:gone) { create(:user, :regular_user) }
+    let(:also_gone) { create(:user, :regular_user) }
+
+    before do
+      session.users << [kept, gone, also_gone]
+      [gone, also_gone].each { |user| user.update_columns(deleted: true) }
+    end
+
+    def certified_ids = Certification.where(training_session: session).pluck(:user_id)
+
+    it "leaves deleted accounts out, certifies the others and counts the ones left out" do
+      result = TrainingSession.find(session.id).certify_trainees!
+
+      expect(certified_ids).to eq([kept.id])
+      expect([result.deleted_skipped, result.duplicates, result.certified?]).to eq([2, 0, true])
+    end
+
+    it "counts none when no account is deleted" do
+      [gone, also_gone].each { |user| user.update_columns(deleted: false) }
+
+      expect(TrainingSession.find(session.id).certify_trainees!.deleted_skipped).to eq(0)
+    end
+
+    it "adds only the restored account when certifying again" do
+      TrainingSession.find(session.id).certify_trainees!
+      gone.update_columns(deleted: false)
+
+      expect { TrainingSession.find(session.id).certify_trainees! }.to change { certified_ids.sort }
+        .from([kept.id]).to([kept.id, gone.id].sort)
+    end
+  end
+
   describe "#certify_trainees! when a certification cannot be saved" do
     let(:session) { create(:training_session, level: "Advanced") }
     let(:first) { create(:user, :regular_user) }
@@ -333,6 +369,16 @@ RSpec.describe TrainingSession, type: :model do
           end
         end
       end
+    end
+
+    it "names the refused trainees by username, however they were enrolled" do
+      refused = %w[cy bob ada].map { |name| create(:user, :regular_user, username: name) }
+      session.users = refused
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes.merge(level: "Expert"))
+      end
+
+      expect(session.certify_trainees!.failed.map(&:username)).to eq(%w[ada bob cy])
     end
 
     it "still saves nothing when called inside a caller's transaction" do
@@ -550,6 +596,39 @@ RSpec.describe TrainingSession, type: :model do
         expect(TrainingSession.filtered_by(training: first_session.training_id, status: "completed")).to eq([first_session])
         expect(TrainingSession.filtered_by(trainers: first_session.user_id, status: "not_completed")).to be_empty
       end
+    end
+  end
+
+  describe "#holder_ids" do
+    let(:session) { create(:training_session, level: "Beginner") }
+    let(:holder) { create(:user, :regular_user) }
+    let(:gone) { create(:user, :regular_user) }
+    let(:newcomer) { create(:user, :regular_user) }
+
+    def certify(user)
+      Certification.create!(user: user, training_session: session, level: "Beginner")
+    end
+
+    before do
+      session.users << holder << gone << newcomer
+      certify(holder)
+      certify(gone)
+      certify(create(:user, :regular_user))
+      gone.update_columns(deleted: true)
+    end
+
+    it "is the set of enrolled users who hold the certificate, deleted accounts included" do
+      expect(session.holder_ids).to eq(Set[holder.id, gone.id])
+    end
+
+    it "answers for the trainees the session already read, the ones its page lists" do
+      listed = TrainingSession.find(session.id)
+      listed.display_users.load
+      late = create(:user, :regular_user)
+      session.users << late
+      certify(late)
+
+      expect(listed.holder_ids).to eq(Set[holder.id, gone.id])
     end
   end
 end

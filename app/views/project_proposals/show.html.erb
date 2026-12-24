@@ -35,12 +35,12 @@
                     <button class="carousel-control-prev" type="button"
                             data-bs-target="#proposalCarousel" data-bs-slide="prev">
                         <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                        <span class="visually-hidden">Previous</span>
+                        <span class="visually-hidden"><%= t('common.previous') %></span>
                     </button>
                     <button class="carousel-control-next" type="button"
                             data-bs-target="#proposalCarousel" data-bs-slide="next">
                         <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                        <span class="visually-hidden">Next</span>
+                        <span class="visually-hidden"><%= t('common.next') %></span>
                     </button>
                 <% end %>
             </div>
@@ -80,10 +80,10 @@
             </div>
             <div class="card-body">
                 <ul class="list-unstyled mb-0">
-                    <li class="mb-1"><b><%= t('project_proposal.possible_tech') %>:</b> <%= sanitize(@project_proposal.equipments) %></li>
-                    <li class="mb-1"><b><%= t('project_proposal.project_type') %>:</b> <%= @project_proposal.project_type %></li>
-                    <li class="mb-1"><b><%= t('project_proposal.expected_budget') %>:</b> <%= @project_proposal.prototype_cost.present? ? number_to_currency(@project_proposal.prototype_cost, precision: 0) : 'Not available' %></li>
-                    <li class="mb-0"><b><%= t('project_proposal.expected_cost') %>:</b> <%= @project_proposal.project_cost.present? ? number_to_currency(@project_proposal.project_cost, precision: 0) : 'Not available' %></li>
+                    <li class="mb-1"><b><%= t('project_proposal.possible_tech') %><%= t('project_proposal.colon') %></b> <%= sanitize(@project_proposal.equipments) %></li>
+                    <li class="mb-1"><b><%= t('project_proposal.project_type') %><%= t('project_proposal.colon') %></b> <%= proposal_value_label(@project_proposal.project_type) %></li>
+                    <li class="mb-1"><b><%= t('project_proposal.expected_budget') %><%= t('project_proposal.colon') %></b> <%= @project_proposal.prototype_cost.present? ? number_to_currency(@project_proposal.prototype_cost, precision: 0) : t('project_proposal.not_available') %></li>
+                    <li class="mb-0"><b><%= t('project_proposal.expected_cost') %><%= t('project_proposal.colon') %></b> <%= @project_proposal.project_cost.present? ? number_to_currency(@project_proposal.project_cost, precision: 0) : t('project_proposal.not_available') %></li>
                 </ul>
             </div>
         </div>
@@ -91,21 +91,21 @@
         <div class="card mb-3 shadow-sm border">
             <div class="card-header bg-body-tertiary fw-bold"><%= t('project_proposal.client_information') %></div>
             <div class="card-body">
-                <% if signed_in? %>
+                <% if ProjectProposal.client_visible_to?(current_user) %>
                     <ul class="list-unstyled mb-0">
-                        <li class="mb-1"><b>Client:</b> <%= @project_proposal.client %></li>
-                        <li class="mb-1"><b><%= t('project_proposal.client_type') %>:</b> <%= @project_proposal.client_type %></li>
-                        <li class="mb-1"><b><%= t('project_proposal.client_interest') %>:</b> <%= @project_proposal.client_interest %></li>
-                        <li class="mb-1"><b><%= t('project_proposal.client_background') %>:</b> <%= sanitize(@project_proposal.client_background) %></li>
+                        <li class="mb-1"><b><%= t('project_proposal.client') %><%= t('project_proposal.colon') %></b> <%= @project_proposal.client %></li>
+                        <li class="mb-1"><b><%= t('project_proposal.client_type') %><%= t('project_proposal.colon') %></b> <%= proposal_value_label(@project_proposal.client_type) %></li>
+                        <li class="mb-1"><b><%= t('project_proposal.client_interest') %><%= t('project_proposal.colon') %></b> <%= proposal_value_label(@project_proposal.client_interest) %></li>
+                        <li class="mb-1"><b><%= t('project_proposal.client_background') %><%= t('project_proposal.colon') %></b> <%= sanitize(@project_proposal.client_background) %></li>
                         <% if @project_proposal.supervisor_background.present? %>
                             <li class="mt-2 text-break">
-                                <b>Supervisor Background:</b> <%= sanitize(@project_proposal.supervisor_background) %>
+                                <b><%= t('project_proposal.supervisor_background') %><%= t('project_proposal.colon') %></b> <%= sanitize(@project_proposal.supervisor_background) %>
                             </li>
                         <% end %>
                     </ul>
                 <% else %>
                     <div class="alert alert-info mb-0">
-                        <%= link_to 'Sign in', login_path %> to view client info.
+                        <%= t('project_proposal.sign_in_to_view_client_html', link: link_to(t('project_proposal.sign_in'), login_path)) %>
                     </div>
                 <% end %>
             </div>
@@ -130,7 +130,7 @@
                     <% end %>
                     <% if experiences[1].present? %>
                         <% experiences[1].split(',').each do |link| %>
-                            <%= link_to link, link, target: '_blank', rel: 'noopener' %> <br>
+                            <%= link_to_if http_url(link), link, http_url(link), target: '_blank', rel: 'noopener' %> <br>
                         <% end %>
                     <% end %>
                 </div>
@@ -148,7 +148,7 @@
 
         <% if @revisions.present? %>
             <div class="card mb-3 shadow-sm border">
-                <div class="card-header bg-body-tertiary fw-bold">Revisions of this proposal</div>
+                <div class="card-header bg-body-tertiary fw-bold"><%= t('project_proposal.revisions') %></div>
                 <div class="card-body">
                     <ul class="mb-0 ps-3">
                         <% @revisions.each do |revision| %>
@@ -187,7 +187,7 @@
 
             <ul class="list-unstyled mb-3">
                 <li class="text-body-secondary mb-1">
-                    <%= t('project_proposal.proposed_by') %>:
+                    <%= t('project_proposal.proposed_by') %><%= t('project_proposal.colon') %>
                     <% if @project_proposal.user_id && @project_proposal.user.present? %>
                         <%= link_to @project_proposal.user.username, user_path(@project_proposal.user.username) %>
                     <% else %>
@@ -195,25 +195,25 @@
                     <% end %>
                 </li>
                 <li class="text-body-secondary mb-1">
-                    <%= t('project_proposal.proposed_on') %>: <%= @project_proposal.created_at.strftime('%b %e, %Y') %>
+                    <%= t('project_proposal.proposed_on') %><%= t('project_proposal.colon') %> <%= l(@project_proposal.created_at, format: :proposal_date) %>
                 </li>
                 <li class="text-body-secondary mb-2">
                     <% if signed_in? %>
-                        <%= t('project_proposal.contact') %>: <%= mail_to @project_proposal.email %>
+                        <%= t('project_proposal.contact') %><%= t('project_proposal.colon') %> <%= mail_to @project_proposal.email %>
                     <% else %>
-                        <%= link_to 'Sign in', login_path %> to view contact information
+                        <%= t('project_proposal.sign_in_to_view_contact_html', link: link_to(t('project_proposal.sign_in'), login_path)) %>
                     <% end %>
                 </li>
 
                 <% if signed_in? && current_user.admin? %>
                     <li class="text-body-secondary mb-2">
-                        Validation:
+                        <%= t('project_proposal.validation_label') %><%= t('project_proposal.colon') %>
                         <% if @project_proposal.approved? %>
-                            <span class="badge text-bg-success"><%= t('project_proposal.validation.approved') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.approved'), kind: :success) %>
                         <% elsif @project_proposal.not_approved? %>
-                            <span class="badge text-bg-danger"><%= t('project_proposal.validation.declined') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.declined'), kind: :danger) %>
                         <% else %>
-                            <span class="badge text-bg-warning"><%= t('project_proposal.validation.not_validated') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.not_validated'), kind: :warning) %>
                         <% end %>
                     </li>
                 <% end %>
@@ -227,7 +227,7 @@
                             <li class="small mb-1">
                                 <i class="fa-regular fa-file-lines"></i>
                                 <%= link_to f.filename.to_s, rails_storage_proxy_path(f, disposition: 'attachment') %>
-                                <span class="text-body-secondary">(<%= (f.byte_size / 1024.0).round(1) %> KB)</span>
+                                <span class="text-body-secondary">(<%= t('project_proposal.file_size', size: number_with_precision((f.byte_size / 1024.0).round(1), precision: 1)) %>)</span>
                             </li>
                         <% end %>
                     </ul>
@@ -239,7 +239,7 @@
                     <b class="d-block mb-2"><%= t('repository.categories') %></b>
                     <div class="d-flex flex-wrap gap-1">
                         <% @project_proposal.categories.each do |category| %>
-                            <%= link_to category.name, category_path(slug: category.name.gsub(' ', '-').downcase), class: "badge bg-primary text-decoration-none" %>
+                            <%= link_to category.name, category_path(slug: category.slug), class: "badge bg-primary text-decoration-none" %>
                         <% end %>
                     </div>
                 </div>
@@ -267,7 +267,7 @@
 
         <% if signed_in? && current_user.admin? %>
             <div class="p-3 bg-body-secondary border rounded shadow-sm mb-3">
-                <h2 class="fs-5 fw-bold mb-3">Admin Review & Tools</h2>
+                <h2 class="fs-5 fw-bold mb-3"><%= t('project_proposal.admin_tools_html') %></h2>
 
                 <div class="d-flex gap-2 mb-3">
                     <%= button_to "<i class=\"fa-solid fa-thumbs-up\"></i> #{t('project_proposal.admin.approve')}".html_safe, approve_project_proposals_path(id: @project_proposal.id),
@@ -284,14 +284,14 @@
                 </div>
 
                 <%= form_with model: @project_proposal do |f| %>
-                    <%= f.label :season, 'Active Semester:', class: 'form-label fw-semibold small mb-1' %>
+                    <%= f.label :season, t('project_proposal.active_semester'), class: 'form-label fw-semibold small mb-1' %>
                     <div class="input-group input-group-sm mb-2">
-                        <%= f.select :season, ProjectProposal.seasons.keys.map {|s| [s.capitalize, s]}, { include_blank: 'Semester' }, { class: 'form-select', required: true } %>
-                        <%= f.number_field :year, placeholder: 'Year', min: 1900, max: 2100, class: 'form-control', required: true %>
-                        <%= f.submit "Set", class: 'btn btn-primary' %>
+                        <%= f.select :season, ProjectProposal.seasons.keys.map {|s| [ProjectProposal.season_label(s), s]}, { include_blank: t('project_proposal.semester') }, { class: 'form-select', required: true } %>
+                        <%= f.number_field :year, placeholder: t('project_proposal.year'), min: 1900, max: 2100, class: 'form-control', required: true %>
+                        <%= f.submit t('project_proposal.set_semester'), class: 'btn btn-primary' %>
                     </div>
                     <% if @project_proposal.active_semester_label %>
-                        <div class="small text-body-secondary">Currently active for <b><%= @project_proposal.active_semester_label %></b></div>
+                        <div class="small text-body-secondary"><%= t('project_proposal.currently_active_html', semester: @project_proposal.active_semester_label) %></div>
                     <% end %>
                 <% end %>
                 <% if @project_proposal.active_semester_label %>
@@ -326,7 +326,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 mb-4">
         <% @repositories.each do |repository| %>
             <div class="col">
-                <%= render 'repositories/repository_card', repository: repository %>
+                <%= render 'repositories/repository_card', repository: repository, heading: :h4 %>
             </div>
         <% end %>
     </div>

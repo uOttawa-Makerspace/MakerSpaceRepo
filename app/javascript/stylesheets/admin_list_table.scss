@@ -1,0 +1,32 @@
+// The lists of the admin area: every cell boxed. TableComponent's :admin_list kind,
+// and the tables written by hand with the same class.
+table.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+    padding: 8px;
+    border: 1px solid var(--bs-border-color);
+
+    a {
+      text-decoration: underline;
+      color: inherit;
+    }
+  }
+
+  td {
+    padding: 8px 10px;
+    border: 1px solid var(--bs-border-color);
+  }
+
+  tr.current-session {
+    background-color: rgba(25, 135, 84, 0.15);
+  }
+
+  .link-table {
+    color: var(--bs-link-color);
+    text-align: center;
+  }
+}

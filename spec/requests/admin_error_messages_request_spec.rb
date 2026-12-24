@@ -63,17 +63,22 @@ RSpec.describe "Admin error messages", type: :request,
     let!(:info) { create(:contact_info) }
 
     it "names the failed update and delete" do
-      refuse_writes(ContactInfo, :update, :destroy)
+      refuse_writes(ContactInfo, :save, :destroy)
       patch admin_contact_info_path(info), params: { contact_info: { email: "x@example.com" } }
-      expect(flash[:alert]).to eq("The contact information was not updated. Refused for the spec")
+      expect(Nokogiri::HTML5(response.body).css("#error_explanation li").map(&:text)).to eq(["Refused for the spec"])
+      expect(flash[:alert]).to be_nil
       delete admin_contact_info_path(info)
       expect(flash[:alert]).to eq("The contact information was not deleted. Refused for the spec")
     end
 
     it "answers in French" do
-      refuse_writes(ContactInfo, :update)
+      refuse_writes(ContactInfo, :save)
       patch admin_contact_info_path(info), params: { contact_info: { email: "x@example.com" }, locale: "fr" }
-      expect(flash[:alert]).to eq("Les coordonnées n'ont pas été modifiées. Refused for the spec")
+      page = Nokogiri::HTML5(response.body)
+      heading = "1 erreur a empêché l'enregistrement de cette fiche de contact"
+      expect(page.at_css("#error_explanation").text).to include(heading)
+      expect(page.css("#error_explanation li").map(&:text)).to eq(["Refused for the spec"])
+      expect(flash[:alert]).to be_nil
     end
   end
 
@@ -104,7 +109,7 @@ RSpec.describe "Admin error messages", type: :request,
 
     it "names the failed update in English and French" do
       patch admin_training_session_path(session_record), params: { training_session: { user_id: create(:user, :regular_user).id } }
-      expect(flash[:alert]).to eq("The training session was not updated. User must be staff")
+      expect(flash[:alert]).to eq("The training session was not updated. The trainer must be staff")
       patch admin_training_session_path(session_record),
             params: { training_session: { user_id: create(:user, :regular_user).id }, locale: "fr" }
       expect(flash[:alert]).to start_with("La séance de formation n'a pas été modifiée. ")
@@ -154,14 +159,19 @@ RSpec.describe "Admin error messages", type: :request,
 
   # The controller loads the row itself, so the instance it gets is the one that refuses the save.
   def refuse_certification_save(certification)
-    allow(Certification).to receive(:unscoped).and_wrap_original do |original|
-      original.call.tap do |relation|
-        allow(relation).to receive(:find).and_return(certification)
-      end
-    end
+    hand_out(certification)
     allow(certification).to receive(:save!) do
       certification.errors.add(:base, "Refused for the spec")
       raise ActiveRecord::RecordInvalid, certification
+    end
+  end
+
+  # Certification.unscoped.find gives this instance; with a block it is the row being read again.
+  def hand_out(certification)
+    found = Certification.unscoped
+    allow(found).to receive(:find).and_return(certification)
+    allow(Certification).to receive(:unscoped).and_wrap_original do |original, &block|
+      block ? original.call(&block) : found
     end
   end
 
@@ -212,33 +222,38 @@ RSpec.describe "Admin error messages", type: :request,
     let(:option) { create(:job_option) }
     let(:group) { create(:job_service_group) }
 
+    # A refused save shows the form again: its heading says what was not saved, its list why.
+    def refused_form
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      [page.at_css("#error_explanation h2")&.text, page.css("#error_explanation li").map(&:text)]
+    end
+
     {
-      "job type create" => [-> { post admin_job_types_path, params: { job_type: { name: "" } } },
-                            "The job type was not created. "],
-      "job type update" => [-> { patch admin_job_type_path(job_type), params: { job_type: { name: "" } } },
-                            "The job type was not updated. "],
-      "service create" => [-> { post admin_job_services_path, params: { job_service: { name: "" } } },
-                           "The service was not created. "],
+      "job type create" => [-> { post admin_job_types_path, params: { job_type: { name: "" } } }, "job type"],
+      "job type update" => [-> { patch admin_job_type_path(job_type), params: { job_type: { name: "" } } }, "job type"],
+      "service create" => [-> { post admin_job_services_path, params: { job_service: { name: "" } } }, "service"],
       "service update" => [-> { patch admin_job_service_path(service), params: { job_service: { name: "" } } },
-                           "The service was not updated. "],
-      "option create" => [-> { post admin_job_options_path, params: { job_option: { name: "" } } },
-                          "The option was not created. "],
-      "option update" => [-> { patch admin_job_option_path(option), params: { job_option: { name: "" } } },
-                          "The option was not updated. "],
+                           "service"],
+      "option create" => [-> { post admin_job_options_path, params: { job_option: { name: "" } } }, "option"],
+      "option update" => [-> { patch admin_job_option_path(option), params: { job_option: { name: "" } } }, "option"],
       "service group create" => [-> { post admin_job_service_groups_path, params: { job_service_group: { name: "" } } },
-                                 "The service group was not created. "],
+                                 "service group"],
       "service group update" => [-> { patch admin_job_service_group_path(group), params: { job_service_group: { name: "" } } },
-                                 "The service group was not updated. "]
-    }.each do |name, (call, start)|
+                                 "service group"]
+    }.each do |name, (call, kind)|
       it "names the failed #{name} and shows the validation message" do
         instance_exec(&call)
-        expect(flash[:alert]).to start_with(start + blank_name)
+        heading, problems = refused_form
+        expect(heading).to include("prohibited this #{kind} from being saved")
+        expect(problems).to include(blank_name)
       end
     end
 
     it "answers a failed update in French" do
       patch admin_job_type_path(job_type), params: { job_type: { name: "" }, locale: "fr" }
-      expect(flash[:alert]).to start_with("Le type de travail n'a pas été modifié. ")
+      expect(refused_form).to eq(["1 erreur a empêché l'enregistrement de ce type de commande :",
+                                  ["Nom Ce champ est requis."]])
     end
 
     {
@@ -270,6 +285,7 @@ RSpec.describe "Admin error messages", type: :request,
       "Admin::SpacesController#add_space_manager",
       "Admin::SpacesController#destroy",
       "Admin::SpacesController#update_staff_needed_calendars",
+      "Admin::SpacesController#update_sub_space",
       "Admin::SpacesController*",
     ] do
     let!(:space) { create(:space, name: "Alpha") }
@@ -339,7 +355,7 @@ RSpec.describe "Admin error messages", type: :request,
 
     it "names the failed create and update, in French too" do
       post admin_teams_path, params: { team: { name: "" }, captain: captain.id }
-      expect(flash[:alert]).to eq("The team was not created. Name A team name is required.")
+      expect(flash[:alert]).to eq("The team was not created. A team name is required.")
       post admin_teams_path, params: { team: { name: "" }, captain: captain.id, locale: "fr" }
       expect(flash[:alert]).to start_with("L'équipe n'a pas été créée. ")
       patch admin_team_path(team), params: { team: { name: "" }, captain: captain.id, locale: "fr" }
@@ -375,17 +391,26 @@ RSpec.describe "Admin error messages", type: :request,
     let!(:space) { create(:space) }
     let!(:key) { create(:key, :regular_key_type, :inventory_status, space: space, number: 11) }
 
+    def refused_key_form
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      [page.at_css("#error_explanation h2").text, page.css("#error_explanation li").map(&:text)]
+    end
+
     it "names the failed update and delete in English" do
-      patch admin_key_path(key), params: { key: { number: "" } }
-      expect(flash[:alert]).to start_with("The key was not updated. ")
+      expect { patch admin_key_path(key), params: { key: { number: "" } } }.not_to(change { key.reload.attributes })
+      expect(refused_key_form).to eq(["1 error prohibited this key from being saved:", ["A key number is required"]])
       refuse_writes(Key, :destroy)
       delete admin_key_path(key)
       expect(flash[:alert]).to eq("The key was not deleted. Refused for the spec")
     end
 
     it "names the failed create and delete in French" do
-      post admin_keys_path, params: { key: { number: 11, space_id: space.id, status: "inventory", key_type: "regular" }, locale: "fr" }
-      expect(flash[:alert]).to start_with("La clé n'a pas été créée. ")
+      typed = { number: 11, space_id: space.id, status: "inventory", key_type: "regular" }
+      expect { post admin_keys_path, params: { key: typed, locale: "fr" } }.not_to change(Key, :count)
+      heading, problems = refused_key_form
+      expect(heading).to start_with("1 erreur ").and include("cette clé")
+      expect(problems).to eq(["Une clé porte déjà ce numéro"])
       refuse_writes(Key, :destroy)
       delete admin_key_path(key)
       expect(flash[:alert]).to eq("La clé n'a pas été supprimée. Refused for the spec")

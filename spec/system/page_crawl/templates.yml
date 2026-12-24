@@ -5,6 +5,7 @@
 # one fails until it is added here.
 - /learning_area/:id/scorm_assets/*path
 - admin/add_new_staff/index.html.erb
+- admin/admin_changes/index.html.erb
 - admin/announcements/edit.html.erb
 - admin/announcements/index.html.erb
 - admin/announcements/new.html.erb
@@ -23,6 +24,7 @@
 - admin/drop_off_locations/index.html.erb
 - admin/drop_off_locations/new.html.erb
 - admin/index.html.erb
+- admin/integration_healths/show.html.erb
 - admin/job_options/edit.html.erb
 - admin/job_options/new.html.erb
 - admin/job_service_groups/edit.html.erb
@@ -43,6 +45,7 @@
 - admin/keys/revoke.html.erb
 - admin/keys/show.html.erb
 - admin/memberships/index.html.erb
+- admin/recorded_errors/index.html.erb
 - admin/report_generator/index.html.erb
 - admin/settings/index.html.erb
 - admin/skills/edit.html.erb
@@ -64,6 +67,7 @@
 - admin/uni_programs/index.html.erb
 - admin/users/edit.html.erb
 - admin/users/index.html.erb
+- admin/users/inspections/show.html.erb
 - admin/users/manage_roles.erb
 - admin/users/search.html.erb
 - admin/users/show.html.erb
@@ -168,6 +172,7 @@
 - search/equipment.html.erb
 - search/explore.html.erb
 - sessions/login.html.erb
+- sessions/resend_email_confirmation.html.erb
 - settings/admin.html.erb
 - settings/profile.html.erb
 - staff/my_calendar/index.html.erb
@@ -199,11 +204,8 @@
 - users/show.html.erb
 - videos/index.html.erb
 - videos/new.html.erb
-- volunteer_hours/edit.html.erb
-- volunteer_hours/index.html.erb
-- volunteer_hours/new.html.erb
+- volunteer_hours/corrections/new.html.erb
 - volunteer_hours/volunteer_hour_per_user.html.erb
-- volunteer_hours/volunteer_hour_requests.html.erb
 - volunteer_task_requests/_pending_requests.html.erb
 - volunteer_task_requests/_processed_requests.html.erb
 - volunteer_task_requests/index.html.erb

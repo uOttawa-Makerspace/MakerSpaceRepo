@@ -2,10 +2,11 @@
 
 # Helpers for the calendar page-script system specs (spec/system/js/calendars).
 # The server clock is frozen by the example (travel_to); the browser keeps its
-# real clock, so the visible week is chosen through the page's own "recall
-# dates on refresh" localStorage key.
+# real clock, so the visible week is chosen by the date in the page's address
+# (date=).
 module CalendarJsHelpers
-  WEEK_MIDDAY = "2027-03-16T12:00:00.000Z"
+  # A day of the week of Sun 2027-03-14.
+  WEEK_DAY = "2027-03-16"
 
   TORONTO = ActiveSupport::TimeZone["America/Toronto"]
 
@@ -34,12 +35,6 @@ module CalendarJsHelpers
   # input and change for it).
   def fill_datetime(field, local_value)
     fill_in field, with: Time.strptime(local_value, "%Y-%m-%dT%H:%M")
-  end
-
-  def show_week_of_march_14(storage_key, path)
-    visit "/robots.txt" # any page of the app origin will do: only its localStorage is needed
-    page.execute_script("localStorage.#{storage_key} = '#{WEEK_MIDDAY}'")
-    visit path
   end
 
   def calendar_event(title)

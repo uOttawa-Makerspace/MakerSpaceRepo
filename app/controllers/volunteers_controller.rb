@@ -58,12 +58,8 @@ class VolunteersController < SessionsController
   end
 
   def join_volunteer_program
-    if current_user.staff?
-      flash[:notice] = I18n.t("volunteer_area.flash.program_already")
-    else
-      Program.join(current_user, Program::VOLUNTEER)
-      flash[:notice] = I18n.t("volunteer_area.flash.program_joined")
-    end
+    Program.join(current_user, Program::VOLUNTEER)
+    flash[:notice] = I18n.t("volunteer_area.flash.program_joined")
 
     # Redirect to external HubSpot intake form
     redirect_to 'https://5oe8xl.share-na3.hsforms.com/20slW0brbQJCsdeEck-8vuQ', allow_other_host: true
@@ -71,11 +67,11 @@ class VolunteersController < SessionsController
 
   def my_stats
     volunteer_task_requests = current_user.volunteer_task_requests
-    scope = volunteer_task_requests.processed.approved.includes(:volunteer_task).order(created_at: :desc)
+    scope = volunteer_task_requests.processed.approved.includes(:volunteer_task, :award).order(created_at: :desc)
     @pagy, @processed_volunteer_task_requests = pagy(scope, limit: 15)
     @certifications = current_user.certifications.highest_level
     @remaining_trainings = current_user.remaining_trainings
-    @skills = Skill.includes(trainings: [:proficient_projects, :learning_modules])
+    @skills = Skill.includes(trainings: [:proficient_projects, :learning_modules]).order(:id)
   end
 
   def calendar
@@ -140,7 +136,7 @@ class VolunteersController < SessionsController
     @approved_task_requests = @volunteer.volunteer_task_requests
                                          .processed
                                          .approved
-                                         .includes(volunteer_task: :space)
+                                         .includes(:award, volunteer_task: :space)
                                          .order(updated_at: :desc)
     @total_hours = @volunteer.get_total_hours
     @total_cc = @volunteer.get_total_cc

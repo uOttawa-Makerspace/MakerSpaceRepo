@@ -37,7 +37,7 @@ class Admin::SpacesController < AdminAreaController
       if subspace.destroy
         flash[:notice] = t("admin_area.spaces.flash.sub_space_deleted")
       else
-        flash[:alert] = subspace.errors.full_messages.to_sentence
+        flash[:alert] = ErrorSentences.of(subspace)
       end
     end
     @sub_spaces =
@@ -79,6 +79,7 @@ class Admin::SpacesController < AdminAreaController
   def edit
     @staff_needed_calendars = StaffNeededCalendar.where(space: params[:id])
     @new_training = Training.new
+    @skills = Skill.order(:name).pluck(:name, :id)
     @sub_spaces = SubSpace.where(space_id: params[:id]).order(:name)
     # readers seen tapping but not registered (those already in pi_readers show in the tables above)
     registered = PiReader.pluck(:pi_mac_address).filter_map { |mac| PiReader.normalize_mac(mac) }.to_set
@@ -87,6 +88,7 @@ class Admin::SpacesController < AdminAreaController
     @unknown_readers_more = unknown.size - @unknown_readers.size
     @admin_options = User.admin_options.unshift([t("admin_area.spaces.edit.select_admin"), -1])
     @space = Space.find(params[:id])
+    @space_manager_joins = @space.space_manager_joins.includes(:display_user)
     count_training_records
   end
 
@@ -191,6 +193,7 @@ class Admin::SpacesController < AdminAreaController
       return redirect_back(fallback_location: root_path)
     end
 
+    space_id = params[:space_id]
     calendar_urls = Array(params[:staff_needed_calendar])
     calendar_names = Array(params[:staff_needed_calendar_name])
     calendar_colors = Array(params[:staff_needed_calendar_color])
@@ -204,7 +207,7 @@ class Admin::SpacesController < AdminAreaController
 
     begin
       StaffNeededCalendar.transaction do
-        StaffNeededCalendar.where(space_id: params[:space_id]).destroy_all
+        StaffNeededCalendar.where(space_id: space_id).destroy_all
 
         calendar_urls.each_with_index do |url, i|
           next if url.blank?
@@ -213,7 +216,7 @@ class Admin::SpacesController < AdminAreaController
             name: calendar_names[i],
             color: calendar_colors[i],
             role: calendar_roles[i].presence,
-            space_id: params[:space_id],
+            space_id: space_id,
             calendar_url: url
           )
         end
@@ -223,6 +226,8 @@ class Admin::SpacesController < AdminAreaController
       return redirect_back(fallback_location: root_path)
     end
 
+    ImportedCalendar.forget_failures(calendar_urls)
+    ImportedCalendarRefreshJob.perform_later(space_id: space_id)
     flash[:notice] = t("admin_area.spaces.flash.calendars_updated")
     redirect_back(fallback_location: root_path)
   end
@@ -279,7 +284,7 @@ class Admin::SpacesController < AdminAreaController
   # No request is recorded, and one pending from before the history appeared is cleared.
   def refuse_space_deletion_request(space, refusals)
     space.update_columns(destroy_admin_id: nil) if space.destroy_admin_id.present?
-    flash[:alert] = refusals.to_sentence
+    flash[:alert] = ErrorSentences.join(refusals)
   end
 
   # Sessions and active certifications of each training offered in the space, over every space,

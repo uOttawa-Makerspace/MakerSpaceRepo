@@ -12,22 +12,22 @@
     <br />
 
     <div class="table-responsive">
-      <table class="table sessions-table  table-striped">
+      <table class="table sessions-table  table-striped" data-controller="table-sort">
         <thead class="table-primary">
           <tr>
-            <th><%= t('admin_pages.announcements.date_submitted') %> <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
-            <th><%= t('admin_pages.common.description') %> <span onclick="sortTable('sessions-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-            <th><%= t('admin_pages.announcements.public') %><span onclick="sortTable('sessions-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-            <th><%= t('admin_pages.announcements.active') %><span onclick="sortTable('sessions-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-            <th><%= t('admin_pages.announcements.created_by') %><span onclick="sortTable('sessions-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-            <th><%= t('admin_pages.announcements.dismissed_by') %><span onclick="sortTable('sessions-table', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
+            <%= render SortableHeaderComponent.new(t('admin_pages.announcements.date_submitted')) %>
+            <%= render SortableHeaderComponent.new(t('admin_pages.common.description')) %>
+            <%= render SortableHeaderComponent.new(t('admin_pages.announcements.public')) %>
+            <%= render SortableHeaderComponent.new(t('admin_pages.announcements.active')) %>
+            <%= render SortableHeaderComponent.new(t('admin_pages.announcements.created_by')) %>
+            <%= render SortableHeaderComponent.new(t('admin_pages.announcements.dismissed_by')) %>
             <th class="action-header"><%= t('admin_pages.common.action') %></th>
           </tr>
         </thead>
         <tbody>
         <% @announcements.each do |a| %>
           <tr>
-            <td>
+            <td data-sort-as="<%= date_sort_key(a.created_at) %>">
               <%= a.created_at.strftime('%m/%e/%Y (%b)') %>
               <br>
               <%= a.created_at.strftime('%I:%M %p').downcase %>
@@ -46,7 +46,7 @@
             </td>
 
             <td class = "username">
-              <%= link_to a.user.name.titleize, user_path(a.user.username) %>
+              <%= staff_user_link(a.display_user) %>
               <br />
             </td>
 

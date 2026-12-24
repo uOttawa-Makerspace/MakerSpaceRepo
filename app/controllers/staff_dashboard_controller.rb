@@ -21,7 +21,7 @@ class StaffDashboardController < StaffAreaController
           User.includes(:rfid).where(id: LabSession.active.where(space: @space).select(:user_id))
         )
         @unlinked_cards = @space.unlinked_cards_for(@signed_in_users)
-        @signed_out_users = @space.recently_signed_out_users_with_history
+        @signed_out_users = @space.recently_signed_out_users
         load_table_context
       end
       format.json do
@@ -191,7 +191,7 @@ class StaffDashboardController < StaffAreaController
     end
     respond_to do |format|
       format.html do
-        flash[:alert] = message if http_status
+        flash[:alert] = change_space_alert(message, errors) if http_status
         redirect_back(fallback_location: staff_dashboard_index_path)
       end
       format.json do
@@ -283,6 +283,8 @@ class StaffDashboardController < StaffAreaController
       format.html do
         @users = @users.includes(:rfid, :lab_sessions)
         @unlinked_cards = @space.unlinked_cards_for(@users)
+        # The dashboard's two lower tables, loaded as its live updates load them. This page does not subscribe to those.
+        @tables = StaffDashboardChannel.table_locals(@space)
       end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
     end
@@ -310,6 +312,11 @@ class StaffDashboardController < StaffAreaController
   end
 
   private
+
+  # The alert of a refused space change on a page. The JSON answer keeps its own wording for the staff app.
+  def change_space_alert(message, errors)
+    errors ? "Space not changed: #{ErrorSentences.join(errors)}" : message
+  end
 
   # A search with neither a query nor a username: the page goes back to the dashboard, the staff app gets an error object.
   def reject_blank_search

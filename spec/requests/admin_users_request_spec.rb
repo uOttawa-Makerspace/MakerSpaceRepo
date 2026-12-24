@@ -542,7 +542,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
 
     it "refuses a malformed address before creating a token or sending anything, in either language" do
       %i[en fr].each do |locale|
-        expect_any_instance_of(User).not_to receive(:generate_email_change_token)
+        expect(MailedLink).not_to receive(:request)
         patch change_email_admin_user_path(target, locale: locale), params: { new_email: "not-an-address", confirm_new_email: "not-an-address" }
         expect(response).to redirect_to(edit_admin_user_path(target))
         expect(flash[:alert]).to eq(I18n.with_locale(locale) { User.email_shape_error("not-an-address") })
@@ -565,7 +565,10 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PATCH /admin/users/set_role", mutant_expression: "Admin::UsersController#set_role" do
+  describe "PATCH /admin/users/set_role",
+    mutant_expression: ["Admin::UsersController#set_role",
+                        "User.change_roles!", "User.change_roles_and_spaces!",
+                        "User#change_role!", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     it "changes roles for several users, redirecting back (html)" do
@@ -774,7 +777,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "DELETE /admin/users/delete_user (soft delete)", mutant_expression: "Admin::UsersController#delete_user" do
+  describe "DELETE /admin/users/delete_user (soft delete)",
+    mutant_expression: ["Admin::UsersController#delete_user",
+                        "User.delete_account!", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     it "refuses an admin who was demoted after the request was authorised" do
@@ -921,17 +926,34 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
         expect(Repository.unscoped.find(repo.id)).to have_attributes(user_id: target.id, deleted: true)
       end
 
-      it "leaves the cached zip alone when the deletion is rolled back" do
-        repo = create(:repository, owner: target)
-        repo.users << [target, partner]
-        FileUtils.mkdir_p(repo.zip_path.dirname)
-        File.write(repo.zip_path, "zip")
-        User.transaction do
-          Repository.release_owned_by!(target)
-          raise ActiveRecord::Rollback
+      context "with zips in the download cache" do
+        include_context "own zip cache folder"
+
+        it "leaves the cached zip alone when the deletion is rolled back" do
+          repo = create(:repository, owner: target)
+          repo.users << [target, partner]
+          File.write(repo.zip_path, "zip")
+          User.transaction do
+            Repository.release_owned_by!(target)
+            raise ActiveRecord::Rollback
+          end
+          expect(File.exist?(repo.zip_path)).to be(true)
         end
-        expect(File.exist?(repo.zip_path)).to be(true)
-        File.delete(repo.zip_path)
+
+        it "moves updated_at and drops the cached zip when it hands over or hides" do
+          handed = create(:repository, owner: target)
+          handed.users << [target, partner]
+          hidden = create(:repository, owner: target)
+          hidden.users << target
+          old = 1.day.ago.change(usec: 0)
+          Repository.unscoped.where(id: [handed.id, hidden.id]).update_all(updated_at: old)
+          [handed, hidden].each { |repo| File.write(repo.zip_path, "zip") }
+          delete delete_user_admin_users_path, params: { id: target.id, password: password }
+          [handed, hidden].each do |repo|
+            expect(Repository.unscoped.find(repo.id).updated_at).to be > old
+            expect(File.exist?(repo.zip_path)).to be(false)
+          end
+        end
       end
 
       it "skips deactivated and locked members" do
@@ -952,24 +974,6 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
         repo.users << [target, locked]
         delete delete_user_admin_users_path, params: { id: target.id, password: password }
         expect(Repository.unscoped.find(repo.id).deleted).to be(true)
-      end
-
-      it "moves updated_at and drops the cached zip when it hands over or hides" do
-        handed = create(:repository, owner: target)
-        handed.users << [target, partner]
-        hidden = create(:repository, owner: target)
-        hidden.users << target
-        old = 1.day.ago.change(usec: 0)
-        Repository.unscoped.where(id: [handed.id, hidden.id]).update_all(updated_at: old)
-        [handed, hidden].each do |repo|
-          FileUtils.mkdir_p(repo.zip_path.dirname)
-          File.write(repo.zip_path, "zip")
-        end
-        delete delete_user_admin_users_path, params: { id: target.id, password: password }
-        [handed, hidden].each do |repo|
-          expect(Repository.unscoped.find(repo.id).updated_at).to be > old
-          expect(File.exist?(repo.zip_path)).to be(false)
-        end
       end
 
       it "leaves a repository the user only collaborates on, and its owner, as it was" do
@@ -1060,7 +1064,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PATCH /admin/users/restore_user", mutant_expression: "Admin::UsersController#restore_user" do
+  describe "PATCH /admin/users/restore_user",
+    mutant_expression: ["Admin::UsersController#restore_user",
+                        "User.restore_account!", "User#restore!"] do
     before { login!(admin) }
 
     it "restores a soft-deleted user and their repositories" do
@@ -1170,7 +1176,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user", mutant_expression: "Admin::UsersController#toggle_lock_user" do
+  describe "PUT /admin/users/toggle_lock_user", mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "locks for 99 years with 5 attempts, then unlocks" do
@@ -1193,7 +1200,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user deciding under the lock",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "decides lock vs unlock from the row as it is under the guard, not from the earlier read" do
@@ -1210,7 +1218,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user and token_version",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "bumps the target's token_version when locking, not when unlocking" do
@@ -1223,7 +1232,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "locks (token_version bumped, sessions and JWTs dead) and unlocks without validating the row" do
@@ -1258,7 +1268,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user last-admin guard",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     # locking cannot remove the last usable admin
@@ -1289,6 +1300,62 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       other = create(:user, :admin, locked: true, locked_until: 99.years.from_now)
       put toggle_lock_user_admin_users_path, params: { id: other.id }
       expect(flash[:notice]).to eq("User unlocked!")
+    end
+  end
+
+  describe "PUT /admin/users/toggle_lock_user with the state the button names",
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
+    before { login!(admin) }
+
+    def press(user, locked)
+      put toggle_lock_user_admin_users_path, params: { id: user.id, locked: locked }
+    end
+
+    # What the change history holds about the account, by the admin who pressed.
+    def recorded(user)
+      AdminChange.where(subject_id: user.id, actor_id: admin.id).pluck(:action).sort
+    end
+
+    def sent_by_the_button(user)
+      get user_path(user.username)
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{toggle_lock_user_admin_users_path(id: user)}']")
+      form.at_css("input[name='locked']")&.[]("value")
+    end
+
+    it "keeps an account locked, or unlocked, however often the same press is sent" do
+      2.times { press(target, "true") }
+      expect(flash[:notice]).to eq("User locked!")
+      expect(target.reload.locked).to be(true)
+      expect(recorded(target)).to eq(["account_locked"])
+
+      2.times { press(target, "false") }
+      expect(flash[:notice]).to eq("User unlocked!")
+      expect(target.reload.locked).to be(false)
+      expect(recorded(target)).to eq(%w[account_locked account_unlocked])
+    end
+
+    it "sends the state the button names" do
+      expect(sent_by_the_button(target)).to eq("true")
+      target.update_columns(locked: true, locked_until: 99.years.from_now)
+      expect(sent_by_the_button(target)).to eq("false")
+    end
+
+    it "turns a lock by failed sign-ins into an admin lock when the page still said lock" do
+      target.update_columns(locked: true, locked_until: 5.minutes.from_now)
+      press(target, "true")
+
+      expect(target.reload.locked_until).to be > 90.years.from_now
+      expect(recorded(target)).to eq(["account_locked"])
+    end
+
+    it "refuses to lock the only usable admin, and never refuses an unlock" do
+      press(admin, "false")
+      expect(flash[:notice]).to eq("User unlocked!")
+
+      press(admin, "true")
+      expect(flash[:alert]).to eq("You cannot lock the last admin.")
+      expect(admin.reload.locked).to be(false)
     end
   end
 
@@ -1429,10 +1496,10 @@ RSpec.describe "Bulk role change atomicity", type: :request, mutant_expression: 
     a = create(:user, :staff)
     b = create(:user, :staff)
     calls = 0
-    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |m, *args|
+    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |m, *args, **kwargs|
       calls += 1
       raise ActiveRecord::StatementInvalid, "boom" if calls == 2
-      m.call(*args)
+      m.call(*args, **kwargs)
     end
     begin
       patch set_role_admin_users_path, params: { role: "regular_user", user_ids: [a.id, b.id] }

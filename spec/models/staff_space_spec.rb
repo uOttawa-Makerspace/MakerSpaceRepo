@@ -8,7 +8,7 @@ RSpec.describe StaffSpace, type: :model do
     end
   end
 
-  describe "colour assignment" do
+  describe "colour assignment", mutant_expression: ["StaffSpace#generate_color", "StaffSpace#ensure_color"] do
     let(:space) { create(:space) }
 
     it "keeps a colour passed on create" do
@@ -52,7 +52,7 @@ RSpec.describe StaffSpace, type: :model do
     end
   end
 
-  describe "colour format" do
+  describe "colour format", mutant_expression: ["StaffSpace#generate_color", "StaffSpace#ensure_color"] do
     let(:space) { create(:space) }
 
     it "accepts a #rrggbb value in either case and stores it lower case" do
@@ -82,7 +82,9 @@ RSpec.describe StaffSpace, type: :model do
   end
 end
 
-RSpec.describe StaffSpace, "calendar staff of a space", type: :model do
+RSpec.describe StaffSpace, "calendar staff of a space",
+               type: :model, mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.calendar_staff",
+                                                 "StaffSpace.colors_in", "StaffSpace.name_order"] do
   let(:space) { create(:space) }
   let!(:zed) { create(:staff_space, space: space, color: "#111111", user: create(:user, :staff, name: "zed")).user }
   let!(:amy) { create(:staff_space, space: space, color: "#222222", user: create(:user, :admin, name: "Amy")).user }
@@ -111,5 +113,151 @@ RSpec.describe StaffSpace, "calendar staff of a space", type: :model do
       { id: zed.id, name: "zed", color: "#111111", busy: true },
       { id: amy.id, name: "Amy", color: "#222222", busy: false }
     ])
+  end
+end
+
+RSpec.describe StaffSpace, "the colour when the palette is used up",
+               type: :model, mutant_expression: "StaffSpace#generate_color" do
+  let(:space) { create(:space) }
+
+  before { 22.times { create(:staff_space, space: space, color: nil) } }
+
+  def colour_for(user) = create(:staff_space, space: space, user: user, color: nil).color
+
+  it "comes from the member: the same for one person, different between people" do
+    ann, bob, cat = create_list(:user, 3, :staff)
+    first = colour_for(ann)
+    described_class.where(user: ann).delete_all
+
+    expect(colour_for(ann)).to eq(first)
+    expect([first, colour_for(bob), colour_for(cat)].uniq.size).to eq(3)
+  end
+end
+
+RSpec.describe StaffSpace, "names in the sidebar",
+               type: :model, mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.name_order"] do
+  it "are ordered whatever their case" do
+    space = create(:space)
+    %w[Bob adam Cleo].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[adam Bob Cleo])
+  end
+
+  it "are compared in lower case, so a sign that stands between the two cases comes before the letters" do
+    space = create(:space)
+    %w[Ab a_b].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[a_b Ab])
+  end
+
+  it "read an accented name as its letter, as the event dialog's staff do" do
+    space = create(:space)
+    %w[zed Émile Fay].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[Émile Fay zed])
+  end
+end
+
+RSpec.describe StaffSpace, "names beyond the Latin table",
+               type: :model,
+               mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.conflicts", "StaffSpace.name_order"] do
+  it "keep their own letters, so they follow the Latin names in a fixed order" do
+    space = create(:space)
+    %w[Борис Ấn zed Анна].each do |name|
+      create(:staff_space, space: space, user: create(:user, :staff, name: name))
+    end
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[zed Анна Борис Ấn])
+    expect(described_class.conflicts(space.id, []).map { |member| member[:name] }).to eq(%w[zed Анна Борис Ấn])
+  end
+end
+
+RSpec.describe StaffSpace, ".calendar_colors",
+               type: :model, mutant_expression: ["StaffSpace.calendar_colors", "StaffSpace.name_order"] do
+  it "is every member of the space with profile and colour, in the order of the staff lists" do
+    space = create(:space)
+    zed, emile, fay = %w[zed Émile Fay].map { |name| create(:user, :staff, name: name) }
+    [zed, emile].each { |user| create(:staff_space, space: space, user: user, color: "#111111") }
+    create(:staff_space, space: space, user: fay, color: "#222222")
+    create(:staff_space, space: create(:space))
+
+    rows = nil
+    expect(count_queries { rows = described_class.calendar_colors(space.id) }).to eq(2) # the rows, then their users
+    expect(rows).to eq([
+      { id: emile.id, name: "Émile", username: emile.username, color: "#111111" },
+      { id: fay.id, name: "Fay", username: fay.username, color: "#222222" },
+      { id: zed.id, name: "zed", username: zed.username, color: "#111111" }
+    ])
+  end
+
+  it "leaves out a deleted account, which keeps its row" do
+    space = create(:space)
+    fay, gone = %w[Fay Gone].map { |name| create(:user, :staff, name: name) }
+    [fay, gone].each { |user| create(:staff_space, space: space, user: user) }
+    User.delete_account!(gone, by: create(:user, :admin))
+
+    expect(described_class.where(user_id: gone.id)).to exist
+    expect(described_class.calendar_colors(space.id).map { |row| row[:name] }).to eq(%w[Fay])
+  end
+end
+
+# The staff ranking of the event dialog: who is free for the planned times, and when the others are not.
+RSpec.describe StaffSpace, ".conflicts_for",
+               type: :model,
+               mutant_expression: ["StaffSpace.conflicts_for", "StaffSpace.conflicts", "StaffSpace.name_order"] do
+  let(:zone) { RecurrenceRule::ZONE }
+  let(:space) { create(:space) }
+  let!(:zed) { member("zed", "#111111") }
+  let!(:emile) { member("Émile", "#222222") }
+  let!(:amy) { member("amy", "#333333") }
+  let!(:fay) { member("Fay", "#444444") }
+
+  def member(name, color)
+    create(:staff_space, space: space, color: color, user: create(:user, :staff, name: name)).user
+  end
+
+  def busy(user, from, to, rule: nil)
+    create(:staff_unavailability, user: user, recurrence_rule: rule,
+                                  start_time: zone.local(*from), end_time: zone.local(*to))
+  end
+
+  def ranking(from, to, rule: nil)
+    described_class.conflicts_for(space.id, rule: rule, window: CalendarWindow.new(zone.local(*from), zone.local(*to)))
+  end
+
+  it "lists the free staff first, then the busy ones with the UTC starts they are busy for, each part by name" do
+    busy(emile, [2027, 3, 1, 9], [2027, 3, 1, 12])
+    busy(amy, [2027, 3, 1, 9], [2027, 3, 1, 12])
+
+    expect(ranking([2027, 3, 1, 10], [2027, 3, 1, 11])).to eq([
+      { id: fay.id, name: "Fay", color: "#444444", unavailableStarts: [] },
+      { id: zed.id, name: "zed", color: "#111111", unavailableStarts: [] },
+      { id: amy.id, name: "amy", color: "#333333", unavailableStarts: ["2027-03-01T15:00:00Z"] },
+      { id: emile.id, name: "Émile", color: "#222222", unavailableStarts: ["2027-03-01T15:00:00Z"] }
+    ])
+  end
+
+  it "reads an accented name as its letter when ordering" do
+    expect(ranking([2027, 3, 1, 10], [2027, 3, 1, 11]).map { |row| row[:name] }).to eq(%w[amy Émile Fay zed])
+  end
+
+  it "checks each repeat over four weeks from the start, keeping the Toronto time across the clock change" do
+    busy(fay, [2027, 3, 8, 9], [2027, 3, 8, 12])
+    busy(fay, [2027, 3, 22, 9], [2027, 3, 22, 12])
+    busy(fay, [2027, 4, 5, 9], [2027, 4, 5, 12])
+
+    weekly = "DTSTART;TZID=America/Toronto:20270308T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
+    rows = ranking([2027, 3, 8, 10], [2027, 3, 8, 11], rule: weekly)
+
+    expect(rows.last).to include(name: "Fay", unavailableStarts: %w[2027-03-08T15:00:00Z 2027-03-22T14:00:00Z])
+  end
+
+  it "is the calendar staff of that space only, and nobody for a space without staff" do
+    create(:staff_space, space: create(:space), user: create(:user, :staff))
+    create(:staff_space, space: space, user: create(:user, :regular_user))
+
+    listed = ranking([2027, 3, 1, 10], [2027, 3, 1, 11]).map { |row| row[:id] }
+    expect(listed).to contain_exactly(zed.id, emile.id, amy.id, fay.id)
+    expect(described_class.conflicts(create(:space).id, [])).to eq([])
   end
 end

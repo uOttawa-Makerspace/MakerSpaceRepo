@@ -12,6 +12,7 @@ RSpec.describe "Calendar dialog answers",
     "Admin::Events::PublicationsController*",
     "Admin::CalendarController*",
     "Staff::UnavailabilitiesController*",
+    "CalendarDialog*",
   ] do
   include SpacesSpecHelpers
 
@@ -161,6 +162,75 @@ RSpec.describe "Calendar dialog answers",
       patch publish_admin_events_path, params: { space_id: space.id, view_start_date: "2027-04-01", view_end_date: "2027-04-30" },
                                        headers: from_calendar
       expect(response).to redirect_to(admin_calendar_index_url)
+    end
+  end
+
+  describe "where a request that did not ask for a stream goes next" do
+    it "goes back to the page it came from" do
+      expect do
+        post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => staff_unavailabilities_url }
+      end.to change(Event, :count).by(1)
+      expect(response).to redirect_to(staff_unavailabilities_url)
+    end
+
+    it "goes to the admin calendar when it came from another site or from nowhere" do
+      expect do
+        post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => "https://other.example/page" }
+      end.to change(Event, :count).by(1)
+      expect(response).to redirect_to(admin_calendar_index_path)
+      expect { post admin_events_path, params: event_params }.to change(Event, :count).by(1)
+      expect(response).to redirect_to(admin_calendar_index_path)
+    end
+  end
+
+  describe "what a stream shows" do
+    it "shows only the notice after a save, never an empty alert" do
+      post admin_events_path, params: event_params, headers: turbo
+      page = Nokogiri::HTML5.fragment(response.body)
+      expect(page.css(".alert-success").map(&:text).join).to include("Event created successfully.")
+      expect(page.css(".alert-danger")).to be_empty
+    end
+
+    it "shows only the alert after a refusal, never an empty notice" do
+      post admin_events_path, params: event_params.deep_merge(event: { space_id: nil }), headers: turbo
+      page = Nokogiri::HTML5.fragment(response.body)
+      expect(page.css(".alert-danger").map(&:text).join).to include("Failed to create event")
+      expect(page.css(".alert-success")).to be_empty
+    end
+  end
+
+  describe "cutting a series that was stored without a start line" do
+    it "starts the cut series where the event starts" do
+      bare = create(:event, space: space, created_by: admin, start_time: Time.utc(2027, 4, 5, 14),
+                            end_time: Time.utc(2027, 4, 5, 15),
+                            recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4")
+      delete delete_with_scope_admin_event_path(bare),
+             params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
+      expect_stream("This and following deleted.")
+      expect(bare.reload.recurrence_rule).to include("DTSTART;TZID=America/Toronto:20270405T100000")
+                                               .and include("UNTIL=20270419T035959Z")
+    end
+
+    it "reads the occurrence's start in any zone offset" do
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270419T035959Z")
+    end
+  end
+
+  describe "cutting a series that changed after the request read it" do
+    it "works from the stored rule, so the later cut is not written over it, and records the editor" do
+      stale = Event.find(series.id)
+      cut_elsewhere = "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270419T035959Z"
+      series.update!(recurrence_rule: cut_elsewhere)
+      stored = series.recurrence_rule
+      allow(Event).to receive(:find).and_return(stale)
+
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
+
+      expect_stream("This and following deleted.")
+      expect(Event.where(id: series.id).pick(:recurrence_rule, :updated_by_id)).to eq([stored, admin.id])
     end
   end
 

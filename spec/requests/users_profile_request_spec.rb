@@ -428,20 +428,23 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(response.body).not_to include(repo.title)
     end
 
-    it "shows the profile's repository cards 18 to a page, newest first" do
+    it "shows the profile's repository cards 18 to a page, newest first, and numbers the tab with all of them" do
       repos = Array.new(19) do |i|
         create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i),
                             created_at: (i + 1).minutes.ago)
       end
       card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
+      tab_numbers = -> { Nokogiri::HTML(response.body).css("#user-show-links .number").map(&:text) }
 
       get user_path(user.username)
       expect(card_titles.call).to eq(repos.first(18).map(&:title))
       expect(response.body).not_to include("Paged Repo 18")
       expect(response.body).to include("Displaying")
+      expect(tab_numbers.call).to eq(%w[19 0 0])
 
       get user_path(user.username, page: 2)
       expect(card_titles.call).to eq(["Paged Repo 18"])
+      expect(tab_numbers.call).to eq(%w[19 0 0])
     end
 
     it "pages the makes tab 18 to a page on its own page key" do
@@ -457,6 +460,22 @@ RSpec.describe "Users profile (HTTP contract)",
 
       get user_path(user.username, show: :makes, page_makes: 2)
       expect(card_titles.call).to eq(["Paged Make 18"])
+    end
+
+    it "counts the makes on the makes tab and above its cards, and links to their next page" do
+      own = create_list(:repository, 2, owner: user, users: [user])
+      19.times { |i| create(:repository, owner: user, users: [user], title: "Make #{i}", make_id: own.first.id) }
+      bar = -> { Nokogiri::HTML(response.body).at_css("section.mb-3") }
+
+      get user_path(user.username, show: :makes)
+      expect(bar.call.at_css("small").text.squish).to eq("Displaying 1 - 18 of 19 makes")
+      expect(Nokogiri::HTML(response.body).css("#user-show-links .number").map(&:text)).to eq(%w[2 19 0])
+
+      get bar.call.at_css("a.page-link[rel='next']")["href"]
+      expect(bar.call.at_css("small").text.squish).to eq("Displaying 19 - 19 of 19 makes")
+
+      get user_path(user.username, show: :makes, locale: :fr)
+      expect(bar.call.at_css("small").text.squish).to eq("Affichage de 1 à 18 sur 19 créations")
     end
   end
 
@@ -668,7 +687,8 @@ RSpec.describe "Users profile (HTTP contract)",
     end
   end
 
-  describe "PATCH /:username/change_password", mutant_expression: "UsersController#change_password" do
+  describe "PATCH /:username/change_password",
+    mutant_expression: ["UsersController#change_password", "User#store_new_password!"] do
     let(:new_pw) { "NewPassw0rd!x#9" }
 
     def change!(old: password, pw: new_pw, confirm: pw)
@@ -865,7 +885,8 @@ RSpec.describe "Users profile (HTTP contract)",
   end
 
   describe "flags (staff moderation)",
-    mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag"] do
+    mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag",
+                        "Flaggable*"] do
     it "staff can flag, appending messages" do
       login!(staff)
       post flag_users_path, params: { flagged_user: user.id, flag_message: "late" }
@@ -925,6 +946,102 @@ RSpec.describe "Users profile (HTTP contract)",
         expect(user.reload.flagged).to be(false)
         expect(user.flag_message).to eq("")
       end
+    end
+
+    def flag_member(text)
+      post flag_users_path, params: { flagged_user: user.id, flag_message: text }
+    end
+
+    def remove(text)
+      put remove_flag_users_path, params: { repo_user_id: user.id, flag_msg: text }
+      expect(response).to redirect_to(user_path(user.username))
+    end
+
+    def stored_flag
+      user.reload.slice(:flagged, :flag_message).symbolize_keys
+    end
+
+    it "lists a flag once, however often it is sent" do
+      login!(staff)
+      ["late", "late", "again", "late"].each { |text| flag_member(text) }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late; again")
+    end
+
+    it "adds a text that is only part of an entry already listed" do
+      user.update_columns(flagged: true, flag_message: "; late again")
+      login!(staff)
+      flag_member("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late again; late")
+    end
+
+    it "keeps a text that holds the separator as two entries, and lists it once" do
+      login!(staff)
+      2.times { flag_member("keys; late") }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys; late")
+    end
+
+    it "flags again a member whose listed message was left unflagged" do
+      user.update_columns(flagged: false, flag_message: "; late")
+      login!(staff)
+      flag_member("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late")
+    end
+
+    it "removes whole entries only" do
+      user.update_columns(flagged: true, flag_message: "; late again; late; keys late")
+      login!(staff)
+      remove("late")
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late again; keys late")
+    end
+
+    it "removes every entry with the same text, so that pressing twice removes nothing more" do
+      user.update_columns(flagged: true, flag_message: "; late; keys; late")
+      login!(staff)
+      2.times { remove("late") }
+
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys")
+    end
+
+    it "answers a repeated removal of the last entry, and one for a member who was never flagged" do
+      user.update_columns(flagged: true, flag_message: "; late")
+      login!(staff)
+      2.times { remove("late") }
+      expect(stored_flag).to eq(flagged: false, flag_message: "")
+
+      user.update_columns(flagged: nil, flag_message: nil)
+      remove("late")
+      expect(stored_flag).to eq(flagged: nil, flag_message: nil)
+    end
+
+    it "keeps text written before the first entry" do
+      user.update_columns(flagged: true, flag_message: "Owes a key; late")
+      login!(staff)
+      remove("Owes a key")
+      expect(stored_flag).to eq(flagged: true, flag_message: "Owes a key; late")
+
+      remove("late")
+      expect(stored_flag).to eq(flagged: true, flag_message: "Owes a key")
+    end
+
+    it "flags, removes and clears the flags of an account whose other fields no longer pass" do
+      user.update_columns(gender: "Bogus")
+      expect(user.reload).not_to be_valid
+      login!(staff)
+
+      flag_member("late")
+      flag_member("keys")
+      expect(stored_flag).to eq(flagged: true, flag_message: "; late; keys")
+
+      remove("late")
+      expect(stored_flag).to eq(flagged: true, flag_message: "; keys")
+
+      post unflag_users_path, params: { flagged_user: user.id }
+      expect(stored_flag).to eq(flagged: false, flag_message: nil)
     end
 
     it "guest cannot remove a flag" do
@@ -1145,10 +1262,10 @@ RSpec.describe "Users profile (HTTP contract)",
       13.times { |i| Like.create!(user_id: viewer.id, repository_id: create(:repository, user_id: other.id, title: "Extra #{i}", share_type: "public").id) }
       login!(viewer)
       get likes_user_path(viewer.username)
-      expect(response.body.scan('class="repository-container"').size).to eq(12)
+      expect(Nokogiri::HTML(response.body).css("#repositories-container .card").size).to eq(12)
       expect(response.body).not_to include("Hidden Thing")
       get likes_user_path(viewer.username, page: 2)
-      expect(response.body.scan('class="repository-container"').size).to eq(2)
+      expect(Nokogiri::HTML(response.body).css("#repositories-container .card").size).to eq(2)
       expect(response.body).not_to include("Hidden Thing")
     end
   end
@@ -1247,7 +1364,7 @@ RSpec.describe "Users profile (HTTP contract)",
     end
 
     def makes_count
-      response.body[%r{show=makes#user-show-links">\s*<span class="number">(\d+)</span>}, 1]
+      response.body[%r{show=makes#user-show-links">\s*<span class="number[^"]*">(\d+)</span>}, 1]
     end
 
     it "hides a private make and excludes it from the count for guests and unrelated users" do
@@ -1279,6 +1396,25 @@ RSpec.describe "Users profile (HTTP contract)",
       get user_path(user.username, show: :makes)
       expect(response.body).to include("Public Make", "Secret Make Title")
       expect(makes_count).to eq("2")
+    end
+  end
+
+  describe "the delete-account dialog", mutant_expression: ["UsersController#show"] do
+    def dialog_forms
+      Nokogiri::HTML5(response.body).css("#delete-modal form").size
+    end
+
+    it "is part of the profile page for admins only" do
+      [user, staff].each do |viewer|
+        login!(viewer)
+        get user_path(viewer.username)
+        expect(response).to have_http_status(:ok)
+        expect(Nokogiri::HTML5(response.body).css("#delete-modal")).to be_empty
+      end
+
+      login!(admin)
+      get user_path(other.username)
+      expect(dialog_forms).to eq(1)
     end
   end
 end

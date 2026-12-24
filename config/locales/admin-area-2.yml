@@ -1,5 +1,5 @@
 # Wording of the admin area pages, part 2: announcements, unclaimed CC money, contact infos, deleted
-# repositories, Design Day, drop-off locations, keys and key transactions, membership tiers, general
+# repositories, the error lookup, Design Day, drop-off locations, keys and key transactions, membership tiers, general
 # settings, teams, time periods, adding staff and the job order settings forms (types, service groups,
 # services and options), and the messages shown after their actions.
 en:
@@ -94,7 +94,7 @@ en:
       new_title: "Create a new Contact Info"
       name_placeholder: "Write the space's name here"
       name_label: "Name of the Space"
-      associated_space: "Assosciated Space"
+      associated_space: "Associated Space"
       select_space: "Select a Space or enter a custom name"
       url_label: "URL of the Space"
       url_placeholder: "Write the url for the space"
@@ -106,13 +106,17 @@ en:
       new_opening_hour: "New opening hour"
       submit_edit: "Edit Contact Info"
       submit_create: "Create Contact Info"
-      target_en: "Target Audience (English)"
-      target_fr: "Target Audience (French)"
+      target_en: "Table header (English)"
+      target_fr: "Table header (French)"
       notes_en: "Notes (English)"
       notes_fr: "Notes (French)"
       english_header: "English table header: "
       french_header: "French table header: "
       display_week: "Display week?"
+      states:
+        open: "open"
+        closed: "closed"
+        hidden: "hidden"
       mark_for_deletion: "Mark for deletion?"
       to: "to"
       english_footer: "English footer notes"
@@ -130,6 +134,23 @@ en:
       restore: "Restore"
       flash:
         restored: "Repository restored."
+    recorded_errors:
+      title: "Error lookup"
+      intro: "Find an unexpected error by the reference code a user was shown. Errors are kept 30 days."
+      reference: "Reference"
+      search: "Look up"
+      matching: "Errors with reference %{reference}"
+      latest: "Latest %{count} errors"
+      none_matching: "No error was recorded with this reference in the last 30 days."
+      empty: "No error has been recorded in the last 30 days."
+      occurred_at: "Time"
+      error: "Error"
+      request: "Request"
+      user: "User"
+      no_user: "Not signed in"
+      handled: "Handled"
+      handled_yes: "Yes (the user saw a message)"
+      handled_no: "No (the user saw the error page)"
     design_days:
       slated_for: "Design day 1 slated for %{day}"
       starts_at: "Design days start at:"
@@ -348,6 +369,7 @@ en:
         area_added: "Area added successfully!"
         area_removed: "Area removed successfully!"
         select_area: "Please select an area."
+        select_course: "Please select a course."
         invalid_equipment: "Invalid equipment name."
         equipment_added: "Equipment added successfully!"
         select_equipment: "Please select a piece of equipment."
@@ -418,6 +440,9 @@ en:
       assigned_spaces: "Assigned Spaces"
       confirm: "Confirm Changes"
     job_settings:
+      job_type_errors_heading:
+        one: "%{count} error prohibited this job type from being saved:"
+        other: "%{count} errors prohibited this job type from being saved:"
       service_errors_heading:
         one: "%{count} error prohibited this service from being saved:"
         other: "%{count} errors prohibited this service from being saved:"
@@ -429,12 +454,14 @@ en:
         other: "%{count} errors prohibited this option from being saved:"
       job_type: "Job Type"
       service_group_name: "Name of the Service Group"
+      option_name: "Name of the Option"
       new_option: "New Option"
       edit_option: "Edit Job Order Option"
       fees: "Fees ($)"
       need_files: "Need files?"
       job_wide: "Applies to all tasks in job order?"
       new_service_group: "New Service Group"
+      new_service: "New Service"
       editing_service_group: "Editing Service Group"
       text_field_input: "Accept text-field input"
       option: "Option"
@@ -465,6 +492,21 @@ en:
         job_type_created: "The Job Type has been created!"
         job_type_updated: "The Job Type has been updated"
 fr:
+  # The submit buttons of the job order settings forms. English reads the default "Create Job option".
+  helpers:
+    submit:
+      job_type:
+        create: "Créer le type de commande"
+        update: "Modifier le type de commande"
+      job_service_group:
+        create: "Créer le groupe de services"
+        update: "Modifier le groupe de services"
+      job_service:
+        create: "Créer le service"
+        update: "Modifier le service"
+      job_option:
+        create: "Créer l'option"
+        update: "Modifier l'option"
   admin_pages:
     common:
       action: "Action"
@@ -568,13 +610,17 @@ fr:
       new_opening_hour: "Nouvel horaire"
       submit_edit: "Modifier les coordonnées"
       submit_create: "Créer les coordonnées"
-      target_en: "Public cible (anglais)"
-      target_fr: "Public cible (français)"
+      target_en: "En-tête du tableau (anglais)"
+      target_fr: "En-tête du tableau (français)"
       notes_en: "Notes (anglais)"
       notes_fr: "Notes (français)"
       english_header: "En-tête du tableau en anglais : "
       french_header: "En-tête du tableau en français : "
       display_week: "Afficher la semaine?"
+      states:
+        open: "ouvert"
+        closed: "fermé"
+        hidden: "masqué"
       mark_for_deletion: "Marquer pour suppression?"
       to: "à"
       english_footer: "Notes de bas de tableau en anglais"
@@ -592,6 +638,23 @@ fr:
       restore: "Restaurer"
       flash:
         restored: "Dépôt restauré."
+    recorded_errors:
+      title: "Recherche d'erreurs"
+      intro: "Retrouvez une erreur inattendue grâce à la référence montrée à l'utilisateur. Les erreurs sont conservées 30 jours."
+      reference: "Référence"
+      search: "Rechercher"
+      matching: "Erreurs de la référence %{reference}"
+      latest: "Les %{count} dernières erreurs"
+      none_matching: "Aucune erreur n'a été enregistrée avec cette référence au cours des 30 derniers jours."
+      empty: "Aucune erreur n'a été enregistrée au cours des 30 derniers jours."
+      occurred_at: "Heure"
+      error: "Erreur"
+      request: "Requête"
+      user: "Utilisateur"
+      no_user: "Non connecté"
+      handled: "Traitée"
+      handled_yes: "Oui (l'utilisateur a vu un message)"
+      handled_no: "Non (l'utilisateur a vu la page d'erreur)"
     design_days:
       slated_for: "Design Day 1 prévu le %{day}"
       starts_at: "Les Design Days commencent le :"
@@ -810,6 +873,7 @@ fr:
         area_added: "Domaine ajouté!"
         area_removed: "Domaine retiré!"
         select_area: "Veuillez choisir un domaine."
+        select_course: "Veuillez choisir un cours."
         invalid_equipment: "Nom d'équipement invalide."
         equipment_added: "Équipement ajouté!"
         select_equipment: "Veuillez choisir un équipement."
@@ -880,6 +944,9 @@ fr:
       assigned_spaces: "Espaces assignés"
       confirm: "Confirmer les changements"
     job_settings:
+      job_type_errors_heading:
+        one: "%{count} erreur a empêché l'enregistrement de ce type de commande :"
+        other: "%{count} erreurs ont empêché l'enregistrement de ce type de commande :"
       service_errors_heading:
         one: "%{count} erreur a empêché l'enregistrement :"
         other: "%{count} erreurs ont empêché l'enregistrement :"
@@ -891,12 +958,14 @@ fr:
         other: "%{count} erreurs ont empêché l'enregistrement de cette option :"
       job_type: "Type de commande"
       service_group_name: "Nom du groupe de services"
+      option_name: "Nom de l'option"
       new_option: "Nouvelle option"
       edit_option: "Modifier l'option de commande"
       fees: "Frais ($)"
       need_files: "Fichiers requis?"
       job_wide: "S'applique à toutes les tâches de la commande?"
       new_service_group: "Nouveau groupe de services"
+      new_service: "Nouveau service"
       editing_service_group: "Modification du groupe de services"
       text_field_input: "Accepter une saisie de texte"
       option: "Option"

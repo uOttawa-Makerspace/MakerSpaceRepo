@@ -103,9 +103,13 @@ class LockersController < AdminAreaController
 
   def price
     # Updates db value
+    # The page leaves the value empty for a link without a product number; the model refuses that and anything else
+    # that is not a product's number.
     LockerOption.locker_product_link =
-      "gid://shopify/Product/#{params.require(:value)}"
+      "gid://shopify/Product/#{params[:value]}"
     redirect_to lockers_path
+  rescue ActiveRecord::RecordInvalid
+    redirect_to lockers_path, alert: I18n.t('errors.lockers.product_link_invalid')
   end
 
   def enabled
@@ -162,12 +166,12 @@ class LockersController < AdminAreaController
     end
   end
 
-  # "12 and 15: Specifier has already been taken": the refused lockers grouped by the reasons they were refused for,
-  # one group per distinct set of validation messages, joined by semicolons.
+  # "12 and 15: Specifier has already been taken.": the refused lockers grouped by the reasons they were refused for,
+  # one group per distinct set of validation messages, each ending as a sentence.
   def refusals_of(lockers)
-    lockers.group_by { |locker| locker.errors.full_messages.to_sentence }
-           .map { |reasons, refused| "#{specifiers_of(refused)}: #{reasons}" }
-           .join("; ")
+    lockers.group_by { |locker| ErrorSentences.of(locker) }
+           .map { |reasons, refused| ErrorSentences.sentence("#{specifiers_of(refused)}: #{reasons}") }
+           .join(" ")
   end
 
   # "12, 15 and #7": each locker's stored specifier (a refused edit has already assigned the new one

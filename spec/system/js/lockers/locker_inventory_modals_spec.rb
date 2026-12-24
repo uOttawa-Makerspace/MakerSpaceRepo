@@ -220,7 +220,16 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
       wait_until("link not saved") { LockerOption.locker_product_link == "gid://shopify/Product/10478024917048" }
     end
 
-    it "leaves the id empty when the pasted text has no product id" do
+    it "leaves the id empty when the pasted text has no product id, and saving says why nothing changed" do
+      fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/collections/9"
+      expect(page).to have_field("value", with: "", readonly: true)
+      find("form[action='/lockers/price'] input[type=submit]").click
+      expect(page).to have_text("That is not a Shopify product link. The locker product was not changed.")
+    end
+
+    it "empties the id again when a link without a product id replaces a good one" do
+      fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/products/10478024917048"
+      expect(page).to have_field("value", with: "10478024917048", readonly: true)
       fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/collections/9"
       expect(page).to have_field("value", with: "", readonly: true)
     end

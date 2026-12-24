@@ -26,19 +26,39 @@ class KeyRequest < ApplicationRecord
 
   # Submits a request that is being filled in, or resubmits a denied one for approval. The denial
   # reason is cleared only when the resubmission is saved. A request already waiting or approved
-  # is left as it is.
+  # is left as it is. Locks like deny, so of two simultaneous submissions only one returns true.
   def submit
-    editable_by_owner? && update(status: :waiting_for_approval, denial_reason: nil)
+    with_lock do
+      editable_by_owner? && update(status: :waiting_for_approval, denial_reason: nil)
+    end
+  end
+
+  # Saves what the owner typed in the form, under the same lock as submit, so a request submitted meanwhile
+  # is not changed. A request that may no longer be edited is refused without errors.
+  def save_answers(answers)
+    with_lock do
+      editable_by_owner? && update(answers)
+    end
+  end
+
+  # An admin's approval of a waiting request; true only for the call that changed it (see answer_while_waiting).
+  def approve
+    answer_while_waiting(status: :approved)
   end
 
   # An admin's refusal of a waiting request, with the reason they typed (kept until resubmission).
-  # The request is locked and re-read first, so of two simultaneous denials only one changes the
-  # row and returns true.
   def deny(reason)
+    answer_while_waiting(status: :denied, denial_reason: reason.to_s.strip.presence)
+  end
+
+  # The request is locked and re-read first, so of two answers given at the same moment only one changes
+  # the row and returns true. The other one leaves no errors.
+  def answer_while_waiting(changes)
     with_lock do
-      status_waiting_for_approval? && update(status: :denied, denial_reason: reason.to_s.strip.presence)
+      status_waiting_for_approval? && update(changes)
     end
   end
+  private :answer_while_waiting
 
   NUMBER_OF_QUESTIONS = 14
   QUESTIONS = [
@@ -59,7 +79,10 @@ class KeyRequest < ApplicationRecord
   ]
 
   validates :user, presence: true
-  validates :supervisor, presence: true
+  # Only a newly chosen supervisor is checked (as JobOrder's assignee), so an old request whose supervisor
+  # is no longer an admin, or whose account was deleted, stays valid.
+  validates :supervisor, presence: true, if: :supervisor_to_check?
+  validate :supervisor_must_be_admin, if: :supervisor_to_check?
   validates :space, presence: true
   validates :user_status, presence: true
 
@@ -93,5 +116,16 @@ class KeyRequest < ApplicationRecord
                 question_number: i
               },
               unless: :editable_by_owner?
+  end
+
+  private
+
+  def supervisor_to_check?
+    supervisor_id.nil? || will_save_change_to_supervisor_id?
+  end
+
+  # A missing account is the presence check's to name.
+  def supervisor_must_be_admin
+    errors.add(:supervisor, :not_admin) unless supervisor.nil? || supervisor.admin?
   end
 end

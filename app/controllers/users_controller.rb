@@ -3,6 +3,7 @@
 class UsersController < SessionsController
   include TurnstileHelper
   include RepositorySorting
+  include CategoryFilter
   include StaffOnly
   include AnswersUserPicker
   
@@ -33,6 +34,13 @@ class UsersController < SessionsController
                 ]
 
   before_action :ensure_staff, only: %i[flag unflag remove_flag change_programs]
+  # The list brings its own container, like the other project lists.
+  before_action :no_container, only: :likes
+
+  # A request can mail any address that is typed, so a member can make only so many. Before the re-authentication
+  # limit: the password of a refused request is neither checked nor counted.
+  rate_limit to: 10, within: 1.hour, only: :change_email, name: 'email-change-member', by: -> { @user.id },
+             with: -> { redirect_to settings_admin_path, alert: t('users.change_email.rate_limited') }
 
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).
@@ -64,6 +72,7 @@ class UsersController < SessionsController
 
     if !verify_turnstile
       @new_user.validate
+      hide_taken_email
       flash.now[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
@@ -76,11 +85,6 @@ class UsersController < SessionsController
     end
   end
 
-  # The answer is the same whether or not the email belongs to an account (and when the
-  # request is rate limited); only an account that is still unconfirmed is mailed.
-  RESEND_CONFIRMATION_NOTICE =
-    'If that email belongs to an account that still needs confirming, a confirmation email has been sent.'
-
   rate_limit to: 30, within: 1.hour, only: :send_confirmation, name: 'resend-ip',
              by: -> { request.remote_ip }, with: -> { resend_confirmation_response }
 
@@ -91,13 +95,13 @@ class UsersController < SessionsController
     redirect_to resend_email_confirmation_path if @email.blank?
   end
 
-  # POST: sends the mail.
+  # POST: sends the mail. The answer is the same whether or not the email belongs to an account (and when the
+  # request is rate limited); only an account that is still unconfirmed is mailed.
   def send_confirmation
     email = resend_confirmation_email
     user = User.find_by(email: email) if email.present?
     if user && !user.confirmed? && mail_budget_left?('resend', email)
-      hash = user.generate_token_for(:email_confirmation)
-      MsrMailer.confirmation_email(user, hash).deliver_later
+      MsrMailer.confirmation_email(user, MailedLink.request(user, :email_confirmation)).deliver_later
     end
     resend_confirmation_response
   end
@@ -107,7 +111,7 @@ class UsersController < SessionsController
   def confirm
     return if User.find_by_token_for(:email_confirmation, params[:token])
 
-    flash[:alert] = LINK_EXPIRED_ALERT
+    flash[:alert] = email_link_expired_alert
     redirect_to root_path
   end
 
@@ -115,13 +119,12 @@ class UsersController < SessionsController
   def apply_confirmation
     user = User.find_by_token_for(:email_confirmation, params[:token])
     if user
-      user.confirm_email!
-      MsrMailer.welcome_email(user).deliver_later
+      MsrMailer.welcome_email(user).deliver_later if user.confirm_email!
       flash[
         :notice
       ] = 'The email has been confirmed, you can now fully use your Makerepo Account !'
     else
-      flash[:alert] = LINK_EXPIRED_ALERT
+      flash[:alert] = email_link_expired_alert
     end
     redirect_to root_path
   end
@@ -138,16 +141,16 @@ class UsersController < SessionsController
 
   # POST /confirm_edited_email: applies the change for the signed-in owner of the
   # token. The token is bound to the address it was issued for (and the account's
-  # token_version), so it is refused once the address has changed.
+  # token_version), so it is refused once the address has become another one. Sent
+  # again after it was applied, it says the same and mails nobody.
   def apply_edited_email
-    user, new_email = User.email_change_from_token(params[:token])
-    if !email_change_token_for_current_user?(user)
-      nil # the alert is set
-    elsif change_email_to(user, new_email)
-      MsrMailer.email_changed_email(user, @old_email).deliver_later
-      flash[:notice] = "The email has been updated to #{user.email} !"
-    else
-      flash[:alert] = email_update_failure_alert(user)
+    case @user.apply_email_change(params[:token])
+    when :changed
+      MsrMailer.email_changed_email(@user, @user.email_previously_was).deliver_later
+      email_updated_notice
+    when :already_changed then email_updated_notice
+    when :refused then flash[:alert] = email_update_failure_alert(@user)
+    else email_change_token_for_current_user?(User.email_change_from_token(params[:token])&.first)
     end
     redirect_to root_path
   end
@@ -184,15 +187,7 @@ class UsersController < SessionsController
   def flag
     if params[:flagged_user].present? and params[:flag_message].present?
       @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.flagged = true
-
-      if @flagged_user.flag_message.blank?
-        @flagged_user.flag_message = "; #{params[:flag_message]}"
-      else
-        @flagged_user.flag_message += "; #{params[:flag_message]}"
-      end
-
-      @flagged_user.save
+      @flagged_user.add_flag(params[:flag_message])
       redirect_to user_path(@flagged_user.username) and return
     else
       redirect_to user_path(@user.username) and return
@@ -202,7 +197,7 @@ class UsersController < SessionsController
   def unflag
     if params[:flagged_user].present?
       @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.update(flagged: false, flag_message: nil)
+      @flagged_user.clear_flags
       redirect_to user_path(@flagged_user.username) and return
     else
       redirect_to user_path(@user.username) and return
@@ -211,10 +206,7 @@ class UsersController < SessionsController
 
   def remove_flag
     @repo_user = User.find(params[:repo_user_id])
-    msg = params[:flag_msg]
-    @repo_user.flag_message = @repo_user.flag_message.gsub("; #{msg}", '')
-    @repo_user.flagged = (@repo_user.flag_message.blank? ? false : true)
-    @repo_user.save
+    @repo_user.remove_flag(params[:flag_msg])
     redirect_to user_path(@repo_user.username)
   end
 
@@ -255,26 +247,7 @@ class UsersController < SessionsController
       return
     end
 
-    if params[:new_email].present? and params[:confirm_new_email].present?
-      if params[:new_email] != params[:confirm_new_email]
-        flash[:alert] = "This confirmation email isn't matching the new email"
-      elsif (shape_error = User.email_shape_error(params[:new_email]))
-        flash[:alert] = shape_error
-      elsif User.find_by_email(params[:new_email]).present?
-        flash[:alert] = 'This email is already used by a MakerRepo Account.'
-      else
-        MsrMailer.email_confirmation_email(
-          params[:new_email],
-          @user,
-          @user.generate_email_change_token(params[:new_email])
-        ).deliver_later
-        flash[:notice] = 'A confirmation email has been sent to the new email'
-      end
-    else
-      flash[
-        :alert
-      ] = 'There was a problem with the email, please try sending the email again.'
-    end
+    answer_email_change
     redirect_to settings_admin_path
   end
 
@@ -292,8 +265,8 @@ class UsersController < SessionsController
       redirect_to root_path
     elsif (problems = user.plaintext_password_problems(params[:password])).any?
       # the strength rules see the plain password
-      # A problem may already end its sentence with a full stop (the blank message does).
-      flash[:alert] = "#{t('errors.users.password_not_changed')} #{problems.to_sentence.delete_suffix('.')}."
+      reasons = ErrorSentences.sentence(ErrorSentences.join(problems))
+      flash[:alert] = "#{t('errors.users.password_not_changed')} #{reasons}"
       redirect_to reset_password_form_users_path(token: params[:token])
     else
       store_reset_password(user)
@@ -340,7 +313,7 @@ class UsersController < SessionsController
     @pagy_makes, @makes = pagy(profile_repositories.where.not(make_id: nil), page_key: 'page_makes', limit: 18)
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
-    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
+    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules]).order(:id)
     @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 
@@ -353,12 +326,11 @@ class UsersController < SessionsController
   def likes
     sort_arr = sort_order
     repo_ids = Like.where(user_id: @user.id).pluck(:repository_id)
-    like_scope = Repository.viewable_by(@user, authorized_repo_ids).with_card_data.where(id: repo_ids).order([sort_arr].to_h)
+    like_scope = Repository.viewable_by(@user, repository_unlocks.ids).with_card_data.where(id: repo_ids).order([sort_arr].to_h)
 
-    like_scope = in_requested_categories(like_scope) if params[:category].present?
-    @category_slug = params[:category] if SLUG_TO_CATEGORY_MODEL.key?(params[:category])
+    @category_slug = params[:category] if Category::FILTERS.include?(params[:category])
 
-    @pagy, @repositories = pagy(like_scope, limit: 12)
+    @pagy, @repositories = pagy(in_requested_categories(like_scope), limit: 12)
   end
 
   private
@@ -368,7 +340,7 @@ class UsersController < SessionsController
   def joined_projects_of(user)
     return user.project_joins unless params[:show] == 'projects_assigned'
 
-    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
+    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }]).order(:id)
   end
 
   # A deleted account's profile is shown to admins only (like its badges).
@@ -408,15 +380,6 @@ class UsersController < SessionsController
     @locker_rentals = @repo_user.locker_rentals.active.includes(:locker).order(:id) if @repo_user.lockers_visible_to?(@user)
   end
 
-  # Keeps the repositories filed under the requested category slugs (one slug or a list). Slugs that are
-  # not text or not known are ignored; when none is known the result is empty.
-  def in_requested_categories(scope)
-    names = Array.wrap(params[:category]).grep(String).filter_map { |slug| SLUG_TO_CATEGORY_MODEL[slug] }
-    return scope.none if names.empty?
-
-    scope.includes(:categories).where(categories: { name: names })
-  end
-
   # The normalised email, or '' when none was given or it is longer than an address can be.
   def resend_confirmation_email
     fields = params[:user]
@@ -451,9 +414,8 @@ class UsersController < SessionsController
     return answer_taken_email_sign_up if saved.nil?
     return accept_new_account if saved
 
-    # Whether an address already has an account is never told to the visitor. An address
-    # taken since the first check leaves nothing else to report.
-    @new_user.errors.delete(:email, :taken)
+    # An address taken since the first check leaves nothing else to report.
+    hide_taken_email
     return answer_taken_email_sign_up if @new_user.errors.empty?
 
     respond_to do |format|
@@ -462,9 +424,13 @@ class UsersController < SessionsController
     end
   end
 
+  # Whether an address already has an account is never told to the visitor.
+  def hide_taken_email
+    @new_user.errors.delete(:email, :taken)
+  end
+
   def accept_new_account
-    hash = @new_user.generate_token_for(:email_confirmation)
-    MsrMailer.confirmation_email(@new_user, hash).deliver_later
+    MsrMailer.confirmation_email(@new_user, MailedLink.request(@new_user, :email_confirmation)).deliver_later
     sign_up_accepted_response
   end
 
@@ -492,7 +458,7 @@ class UsersController < SessionsController
   end
 
   def resend_confirmation_response
-    flash[:notice] = RESEND_CONFIRMATION_NOTICE
+    flash[:notice] = t('email_links.resend_form.sent')
     redirect_back(fallback_location: root_path)
   end
 
@@ -596,11 +562,56 @@ class UsersController < SessionsController
     end
   end
 
+  def answer_email_change
+    new_email, confirmation = params.values_at(:new_email, :confirm_new_email)
+                                    .map { |typed| User.normalize_value_for(:email, typed.to_s) }
+    if new_email.blank? || confirmation.blank?
+      flash[:alert] = 'There was a problem with the email, please try sending the email again.'
+    elsif new_email != confirmation
+      flash[:alert] = "This confirmation email isn't matching the new email"
+    else
+      request_email_change(new_email)
+    end
+  end
+
+  def request_email_change(address)
+    if (shape_error = User.email_shape_error(address))
+      flash[:alert] = shape_error
+    elsif @user.own_email?(address)
+      flash[:alert] = t('users.change_email.own_address')
+    else
+      mail_email_change(address)
+      flash[:notice] = t('users.change_email.confirmation_sent')
+    end
+  end
+
+  # One mail either way: the confirmation link, or word to the owner of an address another account has. Both are
+  # limited alike, to MAIL_PER_ADDRESS_LIMIT an hour for one address; the answer is the same over the limit.
+  def mail_email_change(address)
+    return unless mail_budget_left?('email-change', address)
+
+    if User.holding_email(address).exists?
+      MsrMailer.email_change_attempt_email(address).deliver_later
+    else
+      link = MailedLink.request(@user, :email_change, new_email: address)
+      MsrMailer.email_confirmation_email(address, @user, link).deliver_later
+    end
+  end
+
+  # For the links that confirm an email address. A confirmed account's link says the same as a made-up one.
+  def email_link_expired_alert
+    t('users.email_link_expired')
+  end
+
+  def email_updated_notice
+    flash[:notice] = "The email has been updated to #{@user.email} !"
+  end
+
   # A live email-change token whose user is the signed-in user; sets the alert
   # otherwise.
   def email_change_token_for_current_user?(user)
     alert = if user.nil?
-              LINK_EXPIRED_ALERT
+              email_link_expired_alert
             elsif user != @user
               EMAIL_CHANGE_OTHER_ACCOUNT_ALERT
             end
@@ -611,18 +622,9 @@ class UsersController < SessionsController
   # The validation error when the address itself was refused, otherwise the
   # address was taken by another account in the meantime.
   def email_update_failure_alert(user)
-    reason = user.errors.full_messages_for(:email).to_sentence.presence ||
+    reason = ErrorSentences.join(user.errors.full_messages_for(:email)).presence ||
              'the address may already be used by another account'
-    "The email could not be updated: #{reason}. Please request a new change."
-  end
-
-  # Applies the address; false (nothing changed) when it is rejected, e.g. taken
-  # by another account in the meantime. Remembers the previous address.
-  def change_email_to(user, new_email)
-    @old_email = user.email
-    user.update(email: new_email)
-  rescue ActiveRecord::RecordNotUnique
-    false
+    "The email could not be updated: #{ErrorSentences.sentence(reason)} Please request a new change."
   end
 
   def json_request?
@@ -663,17 +665,4 @@ class UsersController < SessionsController
       :read_and_accepted_waiver_form
     )
   end
-
-  SLUG_TO_CATEGORY_MODEL = {
-    'internet-of-things' => 'Internet of Things',
-    'course-related-projects' => 'Course-related Projects',
-    'gng2101/gng2501' => 'GNG2101/GNG2501',
-    'gng1103/gng1503' => 'GNG1103/GNG1503',
-    'health-sciences' => 'Health Sciences',
-    'wearable' => 'Wearable',
-    'mobile-development' => 'Mobile Development',
-    'virtual-reality' => 'Virtual Reality',
-    'other-projects' => 'Other Projects',
-    'uottawa-team-projects' => 'uOttawa Team Projects'
-  }.freeze
 end

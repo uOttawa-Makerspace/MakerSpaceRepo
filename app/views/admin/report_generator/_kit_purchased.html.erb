@@ -42,7 +42,7 @@
         <% @project_kits.each do |pk| %>
           <tr>
             <td><%= link_to pk.proficient_project.title, proficient_project_path(pk.proficient_project_id) %></td>
-            <td><%= link_to pk.user.name, user_path(pk.user.username) %></td>
+            <td><%= staff_user_link(pk.display_user) %></td>
             <td><%= pk.created_at.strftime('%Y-%m-%d') %></td>
             <td><%= pk.delivered ? 'Delivered' : 'Not Yet Delivered' %></td>
           </tr>

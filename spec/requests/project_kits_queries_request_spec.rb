@@ -49,6 +49,17 @@ RSpec.describe "Project kits: queries", type: :request, mutant_expression: "Proj
       .to match_array(kits.map { |kit| [kit.user.name, *own_row(kit)] })
   end
 
+  it "shows an admin the holder whose account is deleted, marked and without a link to the profile" do
+    content_sign_in_as(:admin)
+    kit = kits!(2).first
+    holder = kit.user.tap(&:soft_delete!)
+
+    get project_kits_path
+
+    expect(rows(-1).map(&:first)).to include("#{holder.name} (deleted account)")
+    expect(response.body).not_to include(%(href="#{user_path(holder.username)}"))
+  end
+
   it "runs the same number of queries for a member's two kits as for five" do
     member = create(:user, :regular_user)
     content_login!(member)

@@ -1,0 +1,9 @@
+<li>
+  <% if key.keycode_visible_to?(@user) %>
+    <%= link_to key.get_keycode, admin_key_path(key.id), target: '_blank', rel: 'noopener' %>
+  <% elsif key.key_type_regular? %>
+    <%= t('users.keys_tab.number_in_space', number: key.number, space: key.space.name) %>
+  <% else %>
+    <%= t('users.keys_tab.number_of_kind', kind: t(key.key_type, scope: 'admin_pages.keys.key_types'), number: key.number) %>
+  <% end %>
+</li>

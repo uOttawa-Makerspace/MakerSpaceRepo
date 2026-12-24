@@ -396,7 +396,7 @@ describe("loading the calendar", () => {
 });
 
 describe("the rows drawn", () => {
-  it("draws every event, reading each rule the way rrule.js writes it, and keeping one it cannot read", async () => {
+  it("draws every event, reading each rule the way rrule.js writes it, and one it cannot read once", async () => {
     const calendar = await boot();
 
     expect(titles(calendar.drawn.events)).toEqual([
@@ -410,7 +410,7 @@ describe("the rows drawn", () => {
     expect(training.rrule).toBe(
       "DTSTART:20270301T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
     );
-    expect(broken.rrule).toBe("not a rule");
+    expect(broken).not.toHaveProperty("rrule");
     expect(console.error).toHaveBeenCalled();
   });
 
@@ -563,6 +563,16 @@ describe("filters", () => {
 
     expect(window.location.search).toBe("?view=x&hidden_events=shift");
   });
+
+  it("replaces the address, so a filter click adds no step to the history", async () => {
+    await boot();
+    const steps = window.history.length;
+
+    await click("checkbox-shift");
+
+    expect(window.history.length).toBe(steps);
+    expect(window.history.state.turbo).toBeDefined();
+  });
 });
 
 describe("calendar options", () => {
@@ -618,7 +628,12 @@ describe("calendar options", () => {
       "Activer le chevauchement des événements",
     );
 
-    const view = (type) => ({ type, currentStart: new Date() });
+    const view = (type) => ({
+      type,
+      currentStart: new Date(),
+      currentEnd: new Date(Date.now() + 1),
+      calendar: { getDate: () => new Date() },
+    });
     calendar.options.datesSet({ view: view("timeGridWeek") });
     expect($("publish").innerText).toBe(
       "Publier les brouillons de cette semaine",
@@ -632,13 +647,14 @@ describe("calendar options", () => {
     expect(document.querySelector("[data-user-id]").textContent).toBe("0 h");
   });
 
-  it("starts with overlap on and the remembered date", async () => {
+  it("starts with overlap on and the date in the address", async () => {
     localStorage.fullCalendarEventOverlap = "true";
-    localStorage.fullCalendarDefaultDateAdmin = "2027-03-16T12:00:00.000Z";
-    const calendar = await boot();
+    const calendar = await boot({
+      url: "http://localhost/admin/calendar?date=2027-03-16",
+    });
 
     expect(calendar.options.slotEventOverlap).toBe(true);
-    expect(calendar.options.initialDate).toBe("2027-03-16T12:00:00.000Z");
+    expect(calendar.options.initialDate).toEqual(new Date("2027-03-16"));
   });
 
   it("decorates a mounted event, its title and description as text", async () => {
@@ -677,20 +693,23 @@ describe("calendar options", () => {
     expect(tooltips[0].options.title).toBe("Plain");
   });
 
-  it("remembers the date, fills the range fields and names the draft buttons for the view", async () => {
+  it("keeps the date in the address, fills the range fields and names the draft buttons for the view", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const calendar = await boot();
     calendar.options.datesSet({
       startStr: "2027-03-14T00:00:00",
       endStr: "2027-03-21T00:00:00",
       view: {
         type: "timeGridWeek",
-        currentStart: new Date("2027-03-14T04:00:00Z"),
+        currentStart: new Date("2027-03-14T00:00:00Z"),
+        currentEnd: new Date("2027-03-21T00:00:00Z"),
+        calendar: { getDate: () => new Date("2027-03-16T00:00:00Z") },
       },
     });
 
-    expect(localStorage.fullCalendarDefaultDateAdmin).toBe(
-      "2027-03-14T04:00:00.000Z",
-    );
+    expect(window.location.search).toBe("?date=2027-03-16");
     expect(document.querySelector(".view_start_date").value).toBe(
       "2027-03-14T00:00:00",
     );
@@ -702,9 +721,41 @@ describe("calendar options", () => {
     calendar.options.datesSet({
       startStr: "a",
       endStr: "b",
-      view: { type: "dayGridMonth", currentStart: new Date() },
+      view: {
+        type: "dayGridMonth",
+        currentStart: new Date(),
+        currentEnd: new Date(Date.now() + 1),
+        calendar: { getDate: () => new Date() },
+      },
     });
     expect($("delete").innerText).toBe("Delete This Month's Drafts");
+  });
+
+  it("fills the range fields of the week drawn though the browser refuses the address change", async () => {
+    const calendar = await boot();
+    vi.spyOn(window.history, "replaceState").mockImplementation(() => {
+      throw new DOMException("Too many calls", "SecurityError");
+    });
+
+    expect(() =>
+      calendar.options.datesSet({
+        startStr: "2025-03-16T00:00:00",
+        endStr: "2025-03-23T00:00:00",
+        view: {
+          type: "timeGridWeek",
+          currentStart: new Date("2025-03-16T00:00:00Z"),
+          currentEnd: new Date("2025-03-23T00:00:00Z"),
+          calendar: { getDate: () => new Date("2025-03-18T00:00:00Z") },
+        },
+      }),
+    ).toThrow("Too many calls");
+
+    expect(document.querySelector(".view_start_date").value).toBe(
+      "2025-03-16T00:00:00",
+    );
+    expect(document.querySelector(".view_end_date").value).toBe(
+      "2025-03-23T00:00:00",
+    );
   });
 
   it("shows each staff member's hours in the events shown within the view", async () => {

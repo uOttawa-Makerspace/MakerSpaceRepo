@@ -153,4 +153,24 @@ RSpec.describe HelpFilingJob, type: :job do
       expect(deliveries.size).to eq(3)
     end
   end
+
+  describe "run twice" do
+    let(:service) { instance_double(GithubIssuesService) }
+    let(:issues) { [] }
+    let!(:help) { help_request(user: user, name: user.name, email: user.email) }
+
+    before do
+      allow(GithubIssuesService).to receive(:new).and_return(service)
+      allow(service).to receive(:create_issue) do |**fields|
+        issues << ["create_issue", fields]
+        { number: 42 }
+      end
+    end
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { perform_enqueued_jobs { described_class.perform_now(help.id) } } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Help) } }
+      let(:outside_writes) { -> { issues } }
+    end
+  end
 end

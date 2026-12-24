@@ -14,11 +14,13 @@ RSpec.describe StaffUnavailability, type: :model do
   it { should validate_presence_of(:start_time) }
   it { should validate_presence_of(:end_time) }
 
-  it "requires start before end (equal is invalid too)" do
+  it "requires start before end (equal is invalid too)",
+     mutant_expression: "StaffUnavailability#start_time_must_be_before_end_time" do
     record = build_one(end_time: start_time)
     expect(record).not_to be_valid
     expect(record.errors[:start_time]).to eq(["must be before the end time"])
     expect(build_one(end_time: start_time - 1.minute)).not_to be_valid
+    expect(build_one(end_time: start_time + 1.minute)).to be_valid
   end
 
   it "requires BYDAY for a weekly rule" do
@@ -72,6 +74,25 @@ RSpec.describe StaffUnavailability, "#feed_rows", type: :model do
     }])
   end
 
+  it "marks an entry an admin created by its title, and reads one without a title" do
+    hours = { start_time: zone.local(2027, 3, 15, 9), end_time: zone.local(2027, 3, 15, 11) }
+    titled = create(:staff_unavailability, title: "Meeting (Admin)", **hours)
+    untitled = create(:staff_unavailability, title: nil, **hours)
+
+    expect(titled.feed_rows(week, row).sole[:extendedProps]).to include(isAdminCreated: true)
+    expect(untitled.feed_rows(week, row).sole[:extendedProps]).to include(isAdminCreated: nil)
+  end
+
+  it "reads an empty repeat rule as a single entry" do
+    hours = { start_time: zone.local(2027, 3, 15, 9), end_time: zone.local(2027, 3, 15, 11) }
+    unavailability = create(:staff_unavailability, recurrence_rule: "", **hours)
+
+    listed = unavailability.feed_rows(week, row).sole
+
+    expect(listed[:id]).to eq(unavailability.id)
+    expect(listed[:extendedProps][:series]).to be_nil
+  end
+
   it "is each occurrence of a series in the window, with what the dialogs show of its repeat" do
     unavailability = create(:staff_unavailability, start_time: zone.local(2027, 1, 4, 9), end_time: zone.local(2027, 1, 4, 10),
                                                    recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO,WE")
@@ -122,6 +143,19 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
     expect(described_class.last).to have_attributes(title: "Once", recurrence_rule: nil, user_id: series.user_id)
   end
 
+  it "says it saved when no opened occurrence is named" do
+    expect(split_out(series)).to be(true)
+  end
+
+  it "keeps what was excluded from the series since it was loaded" do
+    series
+    described_class.find(series.id).update!(recurrence_rule: "#{rule}\nEXDATE:20270315T140000Z")
+
+    split_out(series)
+
+    expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270315T140000Z\nEXDATE:20270308T140000Z")
+  end
+
   it "changes nothing when the one-off entry is refused" do
     series
     expect { split_out(series, from: Time.utc(2027, 3, 8, 19), to: Time.utc(2027, 3, 8, 18)) }
@@ -132,9 +166,80 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
   end
 
   it "changes nothing when the series itself is refused" do
-    series.recurrence_rule = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY"
+    series.update_column(:recurrence_rule, "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY")
     expect { split_out(series) }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record).to eq(series) }
 
     expect(described_class.count).to eq(1)
+  end
+
+  describe "for the occurrence a dialog was opened on" do
+    let(:opened) { Time.utc(2027, 3, 8, 15) }
+    let(:one_off) do
+      { title: "Once", description: "", start_time: Time.utc(2027, 3, 9, 14), end_time: Time.utc(2027, 3, 9, 15) }
+    end
+
+    it "says it saved when the occurrence is still in the series" do
+      expect(series.split_out_occurrence!(opened, opened: opened, **one_off)).to be(true)
+      expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270308T150000Z")
+    end
+
+    it "saves nothing when it was taken out since the series was loaded" do
+      series
+      described_class.find(series.id).update!(recurrence_rule: "#{rule}\nEXDATE:20270308T150000Z")
+
+      expect(series.split_out_occurrence!(opened, opened: opened, **one_off)).to be(false)
+      expect(described_class.count).to eq(1)
+      expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270308T150000Z")
+    end
+  end
+end
+
+RSpec.describe StaffUnavailability, ".clashes", type: :model do
+  let(:zone) { RecurrenceRule::ZONE }
+  let(:ann) { create(:user, :staff) }
+  let(:bob) { create(:user, :staff) }
+
+  def busy(user, from, to)
+    create(:staff_unavailability, user: user,
+                                  start_time: zone.local(2027, 3, 15, from), end_time: zone.local(2027, 3, 15, to))
+  end
+
+  def occurrence(from, to, day: 15)
+    starts_at, ends_at = [from, to].map { |hour| zone.local(2027, 3, day, hour) }
+    RecurringSeries::Occurrence.new(starts_at: starts_at, ends_at: ends_at, all_day: false, entry: nil)
+  end
+
+  it "is, by user, the planned occurrences that overlap one of their unavailabilities" do
+    busy(ann, 9, 10)
+    busy(ann, 13, 14)
+    busy(bob, 17, 18)
+    planned = [occurrence(9, 11), occurrence(12, 13), occurrence(13, 14), occurrence(9, 10, day: 16)]
+
+    expect(described_class.clashes([ann.id, bob.id], planned)).to eq(ann.id => [planned[0], planned[2]], bob.id => [])
+  end
+
+  it "looks as far as the last planned occurrence, and does not count one that only touches" do
+    busy(bob, 15, 16)
+    planned = [occurrence(9, 10), occurrence(15, 17)]
+
+    expect(described_class.clashes([bob], planned)).to eq(bob.id => [planned[1]])
+    expect(described_class.clashes([bob], [occurrence(14, 15), occurrence(16, 17)])).to eq(bob.id => [])
+  end
+
+  it "is empty without planned occurrences or without anyone busy" do
+    busy(ann, 9, 10)
+
+    expect(described_class.clashes([ann.id], [])).to eq({})
+    expect(described_class.clashes([bob.id], [occurrence(9, 10)])).to eq({})
+  end
+end
+
+RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type: :model do
+  it "says nothing about the order when either time is missing, which is reported as missing instead" do
+    [[nil, Time.utc(2027, 3, 1, 15)], [Time.utc(2027, 3, 1, 15), nil], [nil, nil]].each do |start_time, end_time|
+      record = build(:staff_unavailability, start_time: start_time, end_time: end_time)
+      record.valid?
+      expect(record.errors.details[:start_time]).not_to include(error: :before_end_time), [start_time, end_time].inspect
+    end
   end
 end

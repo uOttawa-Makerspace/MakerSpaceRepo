@@ -45,6 +45,44 @@ RSpec.describe VolunteerTaskRequest, type: :model do
     end
   end
 
+  describe "#hours" do
+    let(:task) { create(:volunteer_task, hours: 3) }
+    let(:request) { create(:volunteer_task_request, :approved, volunteer_task: task) }
+
+    def store_hours(total_time, **attributes)
+      create(:volunteer_hour, user: request.user, volunteer_task: task, date_of_task: request.created_at,
+        total_time: total_time, approval: true, **attributes)
+    end
+
+    it "is what is stored for the member since the request was paid, 0 included" do
+      stored = store_hours(2)
+      expect(request.reload.hours).to eq(2)
+      stored.update!(total_time: 0)
+      expect(request.reload.hours).to eq(0)
+      expect(described_class.includes(:award).find(request.id).hours).to eq(0)
+    end
+
+    it "is found for the row the approval itself writes" do
+      request.pay_award
+      task.update!(hours: 5)
+      expect(request.reload.award).to eq(VolunteerHour.sole)
+      expect(request.hours).to eq(3)
+    end
+
+    it "is 0 for a request nothing was paid for" do
+      store_hours(1, user: create(:user, :volunteer))
+      store_hours(1, volunteer_task: create(:volunteer_task))
+      store_hours(1, date_of_task: request.created_at - 1.day)
+      store_hours(1, approval: false)
+      expect(request.reload.hours).to eq(0)
+    end
+
+    it "is 0 for a request whose task is gone" do
+      request.update_columns(volunteer_task_id: nil)
+      expect(request.reload.hours).to eq(0)
+    end
+  end
+
   describe "model methods" do
     context "#status" do
       it "should be approved" do
@@ -75,6 +113,39 @@ RSpec.describe VolunteerTaskRequest, type: :model do
         expect(task_request.reload.volunteer_task_join.user_id).to eq(task_request.user_id)
         expect(task_request.volunteer_task_join.volunteer_task_id).to eq(task_request.volunteer_task_id)
       end
+    end
+  end
+
+  describe ".file_for" do
+    let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
+    let(:task) { create(:volunteer_task) }
+
+    def filed = VolunteerTaskRequest.where(user_id: volunteer.id, volunteer_task_id: task.id)
+
+    it "stores a new open request and returns it" do
+      request = VolunteerTaskRequest.file_for(volunteer, task)
+      expect(request).to be_persisted
+      expect(filed.pluck(:id, :approval)).to eq([[request.id, nil]])
+    end
+
+    { "an open" => nil, "an approved" => true }.each do |kind, approval|
+      it "returns nothing and stores nothing when there is #{kind} request" do
+        create(:volunteer_task_request, user: volunteer, volunteer_task: task, approval: approval)
+        expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_nil
+        expect(filed.count).to eq(1)
+      end
+    end
+
+    it "takes a new request after a rejected one" do
+      create(:volunteer_task_request, :rejected, user: volunteer, volunteer_task: task)
+      expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_persisted
+      expect(filed.count).to eq(2)
+    end
+
+    it "is not stopped by a request of another member or for another task" do
+      create(:volunteer_task_request, :not_processed, user: create(:user), volunteer_task: task)
+      create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: create(:volunteer_task))
+      expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_persisted
     end
   end
 end

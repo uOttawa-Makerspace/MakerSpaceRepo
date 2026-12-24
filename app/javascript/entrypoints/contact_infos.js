@@ -1,55 +1,22 @@
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 
-// A fieldset is disabled while any of the checkboxes it names is checked.
-const bindToggledFieldset = oncePerElement((fields) => {
-  // Fieldset gives checkboxes to listen to
-  fields.dataset.toggledBy.split(" ").forEach((checkid) => {
-    // Get the checkbox
-    let check = document.querySelector(checkid);
-    if (check) {
-      check.addEventListener("change", () => {
-        // Update the field
-        fields.disabled = check.checked;
-      });
-      check.dispatchEvent(new Event("change"));
-    }
-  });
-});
-
-function attachToggleEvents(inputs) {
-  inputs.forEach(bindToggledFieldset);
-}
+// The index of the next added block. The server's blocks count up from 0, so a
+// time stamp never meets one of theirs.
+let nextIndex = Date.now();
 
 // The add button of the opening hours: each click adds an empty opening hour
-// form, copied from the hidden template.
+// form, made from the page's template.
 const bindAddOpeningHour = oncePerElement((addNewOpeningHourButton) =>
   addNewOpeningHourButton.addEventListener("click", () => {
-    let template = document
-      .querySelector("#newOpeningHourSubForm")
-      .cloneNode(true); // Deep clone
-    template.id = "";
-    let next_index =
-      document.querySelector("#openingHours").childElementCount - 1;
-    next_index = next_index < 0 ? 0 : next_index; // make sure it's not negative
+    const block = document.createElement("div");
     // Replace the array index
-    template.innerHTML = template.innerHTML.replaceAll(
-      "CHILDINDEX",
-      next_index,
-    );
-    // Clear cloned form
-    template.querySelectorAll("input").forEach((i) => {
-      i.value = "";
-    });
-    // Show clone
-    template.hidden = false;
-    document.querySelector("#openingHours").appendChild(template);
-    // Attach events to the new form
-    attachToggleEvents(template.querySelectorAll("fieldset[data-toggled-by]"));
+    block.innerHTML = document
+      .querySelector("#newOpeningHourSubForm")
+      .innerHTML.replaceAll("CHILDINDEX", String(nextIndex++));
+    document.querySelector("#openingHours").appendChild(block);
   }),
 );
 
 onEveryPageLoad(() => {
-  // Attach events to what's already on the page
-  attachToggleEvents(document.querySelectorAll("fieldset[data-toggled-by]"));
   bindAddOpeningHour(document.querySelector("#addNewOpeningHour"));
 });

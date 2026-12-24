@@ -4,8 +4,8 @@
   <%= render UottawaProofNoticeComponent.new(user: current_user) %>
   
   <% if @active_memberships.any? %>
-    <div class="alert alert-success">
-      <h4><%= t('memberships.purchase.active.heading') %></h4>
+    <%= render AlertComponent.new(kind: :success) do %>
+      <h4><%= t('memberships.purchase.active.heading', count: @active_memberships.length) %></h4>
       <% @active_memberships.each_with_index do |membership, i| %>
         <% if i != 0 %><hr /><% end %>
         <p>
@@ -16,25 +16,25 @@
           <strong><%= t('memberships.purchase.active.expires') %></strong> <%= l(membership.end_date, format: :long) %>
         </p>
       <% end %>
-    </div>
+    <% end %>
   <% else %>
-    <div class="alert alert-warning">
+    <%= render AlertComponent.new(kind: :warning) do %>
       <%= t('memberships.purchase.no_active') %>
-    </div>
+    <% end %>
   <% end %>
   
   <div class="row mt-5">
     <div class="col-lg-8">
       <h2 class="mb-3"><%= t('memberships.purchase.purchase.heading') %></h2>
       <% if @is_user_cutoff %>
-        <div class="alert alert-warning">
+        <%= render AlertComponent.new(kind: :warning) do %>
           <%= t('memberships.purchase.purchase.cutoff_tooltip') %>
-        </div>
+        <% end %>
       <% end %>
       <% if @covered_until %>
-        <div class="alert alert-info">
+        <%= render AlertComponent.new(kind: :info) do %>
           <%= t('memberships.purchase.purchase.queued', date: l(@covered_until, format: :long)) %>
-        </div>
+        <% end %>
       <% end %>
       <div class="row">
         <% MembershipTier.visible.order(duration: :asc).each do |tier| %>

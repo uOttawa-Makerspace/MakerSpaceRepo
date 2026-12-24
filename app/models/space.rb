@@ -2,8 +2,14 @@
 
 class Space < ApplicationRecord
   has_many :pi_readers
-  has_many :keys, dependent: :nullify
-  has_many :key_requests, dependent: :nullify
+  has_many :keys, dependent: :restrict_with_error
+  has_many :key_requests, dependent: :restrict_with_error
+  has_many :contact_infos, dependent: :restrict_with_error
+  has_many :events, dependent: :restrict_with_error
+  has_many :kiosk_sign_events, dependent: :restrict_with_error
+  has_many :tap_box_logs, dependent: :restrict_with_error
+  # Trainings that name this space in trainings.space_id; :trainings below is the list of those it offers.
+  has_many :linked_trainings, class_name: "Training", inverse_of: false, dependent: :restrict_with_error
   has_many :walk_in_safety_sheets
   has_many :lab_sessions
   has_many :visitors, -> { distinct }, through: :lab_sessions, source: :user
@@ -12,10 +18,10 @@ class Space < ApplicationRecord
   has_many :certifications, through: :training_sessions
   has_many :volunteer_tasks
   has_many :popular_hours, dependent: :destroy
-  has_many :shadowing_hours
+  has_many :shadowing_hours, dependent: :restrict_with_error
   has_many :users_with_current_space, -> { including_deleted }, class_name: "User"
   has_many :staff_spaces, dependent: :destroy
-  has_many :shifts, dependent: :destroy
+  has_many :shifts, dependent: :restrict_with_error
   has_many :sub_spaces, dependent: :destroy
   has_many :sub_space_bookings, through: :sub_spaces
   has_many :staff_needed_calendars, dependent: :destroy
@@ -26,10 +32,13 @@ class Space < ApplicationRecord
   # A space with user history cannot be deleted: walk-in safety sheets, lab sessions, training sessions (with
   # their certifications and exams), volunteer tasks (with their hours) and sub space bookings feed reports and
   # course records. Nor can a space that is still the current space of a user (users.space_id): that column is
-  # left as it is. The delete is refused with an explanation instead. The check runs before anything is
-  # destroyed (prepend), so the sub spaces are not taken along with their bookings.
+  # left as it is. Contact entries, events, staff shifts, shadowing hours, kiosk sign-ins, card reader logs and
+  # trainings that point at the space keep it too, as do keys and key requests: a regular key reads its space's
+  # keycode. The delete is refused with an explanation instead. The check runs before anything is destroyed
+  # (prepend), so the sub spaces are not taken along with their bookings.
   BLOCKING_ASSOCIATIONS = %i[
     walk_in_safety_sheets lab_sessions training_sessions volunteer_tasks sub_space_bookings users_with_current_space
+    contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings keys key_requests shifts
   ].freeze
   REFUSAL_KEY = :"restrict_dependent_destroy.has_many"
   before_destroy :refuse_deletion_while_history_exists, prepend: true
@@ -74,26 +83,22 @@ class Space < ApplicationRecord
     with_visit_history(signed_in_users)
   end
 
+  # Those who left the space and are not in it now, the most recent first, loaded with what their
+  # rows read: each user's visits (all of them: the dashboard rows name the previous visit, in any
+  # space) and membership.
   def recently_signed_out_users
     users =
       visible_lab_sessions
         .merge(LabSession.ended)
         .where.not(user_id: lab_sessions.active.where.not(user_id: nil).select(:user_id))
-        .order(sign_out_time: :asc)
+        .order(sign_out_time: :asc, id: :asc)
         .last(20)
         .map(&:user)
         .uniq
+    with_visit_history(users)
+    preload_row_memberships(users)
 
-    users
-        .sort_by do |user|
-          user.latest_lab_session_in(self).sign_out_time
-        end
-        .reverse
-  end
-
-  # For tables that show each user's previous visit.
-  def recently_signed_out_users_with_history
-    with_visit_history(recently_signed_out_users)
+    users.sort_by { |user| user.latest_lab_session_in(self).values_at(:sign_out_time, :id) }.reverse
   end
 
   def visible_lab_sessions
@@ -106,19 +111,38 @@ class Space < ApplicationRecord
   # space, the spaces that training is given in (which decide whether a certification is listed),
   # the trainer of each listed certification, and, in a space that asks for a walk-in safety
   # sheet, their sheets. A certification earned through a proficient project reaches its training
-  # through that project. Returns the list.
+  # through that project. Also their memberships (see preload_row_memberships) and, in the
+  # Makerspace, their printers in use. Returns the list, the latest to sign in here first.
   def with_signed_in_row_data(users)
     users = users.to_a
     associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
     associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
+    associations << :printer_sessions_in_use if makerspace?
     preload_row_data(users, associations)
+    preload_row_memberships(users)
     project_certifications = users.flat_map(&:certifications).select { |certification| certification.training_session.nil? }
     preload_row_data(project_certifications, proficient_project_session: { proficient_project: row_training_associations })
     listed = users.flat_map { |user| user.certifications_in(self) }.partition { |certification| certification.training_session }
     preload_row_data(listed.first, training_session: :user)
     preload_row_data(listed.last, proficient_project_session: :user)
-    users
+    newest_sign_in_first(users)
   end
+
+  # By the sign-in time of each one's newest visit here, of those loaded.
+  def newest_sign_in_first(users)
+    users.sort_by do |user|
+      visit = user.latest_lab_session_in(self)
+      [visit.sign_in_time.to_i, visit.id]
+    end.reverse
+  end
+  private :newest_sign_in_first
+
+  # What a row's membership label reads: each user's memberships and the tier of the active one.
+  def preload_row_memberships(users)
+    preload_row_data(users, [:memberships])
+    preload_row_data(users.filter_map(&:active_membership), :membership_tier)
+  end
+  private :preload_row_memberships
 
   def row_training_associations
     ceed? ? :training : { training: :spaces }
@@ -139,7 +163,7 @@ class Space < ApplicationRecord
     Rfid.recent_unset_with_space(first_space: self)
   end
 
-  # Loads what the signed-out dashboard rows read: each user's visits.
+  # Loads each listed user's visits.
   def with_visit_history(users)
     preload_row_data(users, [:lab_sessions])
     users
@@ -225,7 +249,9 @@ class Space < ApplicationRecord
     self.class.human_attribute_name(association).downcase
   end
 
+  # Locks the space first, so a record another request is saving for it is waited for and seen.
   def refuse_deletion_while_history_exists
+    Space.lock.where(id: id).pick(:id)
     history = blocking_records
     return if history.empty?
 

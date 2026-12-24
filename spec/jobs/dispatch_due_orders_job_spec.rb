@@ -4,7 +4,15 @@ require "rails_helper"
 
 # ProcessedOrder is the scheduler; DispatchDueOrdersJob (every minute) hands out what is due and reports what
 # nothing has dispatched for hours.
-RSpec.describe DispatchDueOrdersJob, type: :job do
+RSpec.describe DispatchDueOrdersJob, type: :job,
+  mutant_expression: [
+    "DispatchDueOrdersJob*",
+    "ProcessedOrder.dispatch_due",
+    "ProcessedOrder.fail_exhausted",
+    "ProcessedOrder.report_stranded",
+    "ProcessedOrder.report_dispatch_failure",
+    "ProcessedOrder.backoff",
+  ] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -335,6 +343,16 @@ RSpec.describe DispatchDueOrdersJob, type: :job do
       waits = (1..9).map { |n| ProcessedOrder.backoff(n) }
       expect(waits.map(&:to_i)).to eq([61, 92, 303, 1084, 3185, 7836, 16_867, 32_828, 59_109])
       expect(waits.sum).to be_between(33.hours, 35.hours)
+    end
+  end
+
+  describe "run twice" do
+    # With the same `now`, the first run hands out the due order under a lease; the second finds it leased.
+    it_behaves_like "a job that is safe to run twice" do
+      before { stored(1) }
+
+      let(:run_job) { -> { described_class.perform_now(now: now) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(ProcessedOrder) } }
     end
   end
 end

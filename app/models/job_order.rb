@@ -1,10 +1,12 @@
 class JobOrder < ApplicationRecord
+  include DisplayUser
   include Ownable
   include PrefixedFileNames
   include SniffedUploadValidation
   include ShopifyConcern
 
   belongs_to :user, optional: true
+  display_user_for :user
   belongs_to :job_type, optional: true
   belongs_to :job_service_group, optional: true
   # Oldest first, by id: THE order of a job order's statuses (see #latest_status; the history views read it too).
@@ -16,8 +18,10 @@ class JobOrder < ApplicationRecord
   has_many :chat_messages, dependent: :destroy
   belongs_to :assigned_staff, class_name: "User", optional: true
 
-  has_many :job_tasks, dependent: :destroy
-  has_many :job_quote_line_items, dependent: :destroy
+  # Both in the order they were added: the order's pages, invoice and quote mail list them as loaded, and an edited row
+  # must not move in them.
+  has_many :job_tasks, -> { order(:id) }, dependent: :destroy, inverse_of: :job_order
+  has_many :job_quote_line_items, -> { order(:id) }, dependent: :destroy, inverse_of: :job_order
 
   validate :assigned_staff_must_be_staff, if: :will_save_change_to_assigned_staff_id?
 
@@ -27,6 +31,12 @@ class JobOrder < ApplicationRecord
   # Draft. An order without a status is NULL <> id: excluded. JobStatus.draft raises JobStatus::Missing when Draft
   # is not seeded.
   scope :without_drafts, -> { not_deleted.where("#{LATEST_STATUS_ID_SQL} <> ?", JobStatus.draft.id) }
+
+  # Submitted orders still under way: past Draft, and neither Picked-Up nor Declined yet.
+  scope :unfinished, -> {
+    without_drafts.where("#{LATEST_STATUS_ID_SQL} NOT IN (?)", [JobStatus.picked_up.id, JobStatus.declined.id])
+  }
+  scope :newest_first, -> { order(id: :desc) }
 
   # emailed approve / pay links. Purpose-scoped (generates_token_for),
   # bound to the order and its owner, valid for 14 days. The approval link is

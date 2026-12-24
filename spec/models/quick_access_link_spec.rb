@@ -20,13 +20,13 @@ RSpec.describe QuickAccessLink, type: :model do
   it "rejects a path that does not route" do
     link = QuickAccessLink.new(user: user, name: "Bad", path: "/no/such/route/at/all/xyz")
     expect(link).not_to be_valid
-    expect(link.errors[:path]).to include("must be a valid path")
+    expect(link.errors[:path]).to include("This address is not valid for a quick access link")
   end
 
   it "rejects a path pointing at a user profile" do
     link = QuickAccessLink.new(user: user, name: "Me", path: "/#{user.username}")
     expect(link).not_to be_valid
-    expect(link.errors[:path]).to include("cannot point to a user")
+    expect(link.errors[:path]).to include("A quick access link cannot point to a user")
   end
 
   it "is unique per user and path, but two users may share a path" do

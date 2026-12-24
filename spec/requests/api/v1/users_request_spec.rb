@@ -200,6 +200,28 @@ RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::Use
       expect(response).to have_http_status(:not_found)
       expect(error["code"]).to eq("not_found")
     end
+
+    it "refuses with the message 'Not allowed'" do
+      api_get "/api/v1/users/#{target.username}", as: regular
+      expect(error.slice("code", "message")).to eq("code" => "forbidden", "message" => "Not allowed")
+    end
+
+    # Bullet off: with every project certification's training session empty, it reports that preload as unused.
+    it "lists a training once when it was earned both in a session and through a proficient project", bullet: false do
+      session = create(:training_session, :"3d_printing", level: "Advanced")
+      session_cert = create(:certification, user: target, training_session: session, level: "Advanced")
+      pp = create(:proficient_project, training: session_cert.training)
+      pp_cert = create(:certification, user: target, training_session: nil, level: "Beginner")
+      create(
+        :proficient_project_session,
+        certification: pp_cert,
+        user: target,
+        proficient_project: pp,
+        level: "Beginner"
+      )
+      api_get "/api/v1/users/#{target.username}", as: staff
+      expect(body["certifications"].map { |c| c["id"] }).to eq([session_cert.id])
+    end
   end
 
   describe "GET /api/v1/users?query=", mutant_expression: "Api::V1::UsersController#index" do
@@ -268,6 +290,35 @@ RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::Use
       expect(error["fields"]["query"].first).to include("too long")
       api_get "/api/v1/users", as: staff, params: { query: "a" * 100 }
       expect(response).to have_http_status(:ok)
+    end
+
+    it "keeps the newest activity first whatever the ids, and the newest account among equals" do
+      stub_const("Api::V1::UsersController::SEARCH_LIMIT", 3)
+      users = Array.new(4) { |i| create(:user, name: "Tied Match #{i}") }
+      at = Time.utc(2026, 11, 2, 12)
+      users.each { |u| u.update_column(:updated_at, at) }
+      users.first.update_column(:updated_at, at + 1.hour)
+      api_get "/api/v1/users", as: staff, params: { query: "Tied Match" }
+      expect(body["users"].map { |u| u["id"] }).to eq([users[0].id, users[3].id, users[2].id])
+    end
+
+    it "says which limit the query broke, word for word" do
+      reasons = {
+        "a" => "is too short (minimum is 2 characters)",
+        "a" * 101 => "is too long (maximum is 100 characters)"
+      }
+      reasons.each do |query, reason|
+        api_get "/api/v1/users", as: staff, params: { query: query }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error.slice("code", "message", "fields"))
+          .to eq("code" => "validation_failed", "message" => "Validation failed", "fields" => { "query" => [reason] })
+      end
+    end
+
+    it "answers a query sent as a list without an error, matching nobody" do
+      api_get "/api/v1/users", as: staff, params: { query: %w[ab] }
+      expect(response).to have_http_status(:ok)
+      expect(body["users"]).to eq([])
     end
 
     describe "rate limit" do
@@ -366,6 +417,27 @@ RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::Use
       expect(target.reload.role).to eq("regular_user")
     end
 
+    it "names the roles it takes when it refuses one" do
+      api_send :patch, "/api/v1/users/#{target.id}/role", { role: "superuser" }, as: admin
+      expect(error.slice("code", "message", "fields")).to eq(
+        "code" => "validation_failed", "message" => "Validation failed",
+        "fields" => { "role" => ["must be one of: admin, staff, regular_user, volunteer"] }
+      )
+    end
+
+    it "says why the last admin stays" do
+      api_send :patch, "/api/v1/users/#{admin.id}/role", { role: "staff" }, as: admin
+      reason = "You cannot remove the last admin."
+      expect(error.slice("code", "message", "fields"))
+        .to eq("code" => "last_admin", "message" => reason, "fields" => { "role" => [reason] })
+    end
+
+    it "records the admin who made the change" do
+      expect { api_send :patch, "/api/v1/users/#{target.id}/role", { role: "staff" }, as: admin }
+        .to change { target.admin_changes.count }.by(1)
+      expect(target.admin_changes.order(:id).last).to have_attributes(action: "role_changed", actor: admin)
+    end
+
     it "404s an unknown or soft-deleted user" do
       api_send :patch, "/api/v1/users/0/role", { role: "staff" }, as: admin
       expect(response).to have_http_status(:not_found)
@@ -433,6 +505,31 @@ RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::Use
       expect(error["code"]).to eq("validation_failed")
       expect(error["fields"]).to have_key("programs")
       expect(target.programs.pluck(:program_type)).to eq([Program::DEV_PROGRAM])
+    end
+
+    def refusal = error.slice("code", "message", "fields")
+
+    it "says each flag that is not true or false" do
+      api_send :put, "/api/v1/users/#{target.id}/programs", { development: "true", volunteer: 0 }, as: staff
+      expect(refusal).to eq(
+        "code" => "validation_failed", "message" => "Validation failed",
+        "fields" => { "development" => ["must be true or false"], "volunteer" => ["must be true or false"] }
+      )
+    end
+
+    it "passes on why a membership could not be removed: the record's own messages, else the failure" do
+      membership = target.programs.create!(program_type: Program::DEV_PROGRAM)
+      reasons = []
+      allow_any_instance_of(Program).to receive(:destroy) do |program|
+        reasons.each { |reason| program.errors.add(:base, reason) }
+        false
+      end
+      [["Failed to destroy Program with id=#{membership.id}"], ["Program is locked"]].each do |expected|
+        reasons.replace(expected.grep(/locked/))
+        api_send :put, "/api/v1/users/#{target.id}/programs", { development: false, volunteer: false }, as: staff
+        expect(refusal).to eq("code" => "validation_failed", "message" => "Validation failed",
+                              "fields" => { "programs" => expected })
+      end
     end
 
     it "404s an unknown or soft-deleted user" do

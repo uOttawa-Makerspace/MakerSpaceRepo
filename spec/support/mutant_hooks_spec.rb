@@ -44,6 +44,20 @@ RSpec.describe "config/mutant_hooks.rb" do
     expect(log).not_to exist
   end
 
+  it "compiles a view component again once a mutant of its call method is in" do
+    stub_const("GreetingComponent", Class.new(ViewComponent::Base) { def call = "before".html_safe })
+    render = -> { ApplicationController.render(GreetingComponent.new, layout: false) }
+    expect(render.call).to eq("before")
+
+    subject = Struct.new(:expression).new(Struct.new(:syntax).new("GreetingComponent#call"))
+    mutated = Struct.new(:identification, :subject).new("evil:GreetingComponent#call:2:def", subject)
+    registry.blocks.fetch(:mutation_insert_pre).each { |hook| hook.call(mutation: mutated) }
+    GreetingComponent.define_method(:call) { "after".html_safe }
+    registry.blocks[:mutation_insert_post].each { |hook| hook.call(mutation: mutated) }
+
+    expect(render.call).to eq("after")
+  end
+
   it "refuses a database whose name is not a test database" do
     pool = ActiveRecord::Base.connection_pool
     allow(pool.db_config).to receive(:database).and_return("makerspacerepo_production")

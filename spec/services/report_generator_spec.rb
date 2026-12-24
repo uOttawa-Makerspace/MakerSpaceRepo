@@ -24,6 +24,11 @@ RSpec.describe ReportGenerator do
       expect(described_class.get_new_users(from, to)).to contain_exactly(inside)
     end
 
+    it "includes users created at the first and the last instant of the range" do
+      edges = [from, to].map { |at| create(:user, created_at: at) }
+      expect(described_class.get_new_users(from, to)).to match_array(edges)
+    end
+
     it "includes users whose account was soft-deleted" do
       deleted = create(:user, created_at: march_10)
       deleted.soft_delete!
@@ -31,7 +36,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_new_users_report" do
+  describe ".generate_new_users_report", mutant_expression: ReportMutantExpressions::NEW_USERS do
     it "returns an Axlsx package with a Demographics sheet: total, year of study, level, gender" do
       create(:user, :student, created_at: march_10, year_of_study: 3, gender: "Female")
       create(:user, :student, created_at: march_10, year_of_study: 3, gender: "Male")
@@ -54,7 +59,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_kit_purchased_report" do
+  describe ".generate_kit_purchased_report", mutant_expression: ReportMutantExpressions::KITS do
     it "lists kit name, buyer, date and delivery status and honors the range" do
       buyer = create(:user, name: "Kit Buyer")
       kit = create(:project_kit, user: buyer, created_at: march_10)
@@ -69,7 +74,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_visitors_report" do
+  describe ".generate_visitors_report", mutant_expression: ReportMutantExpressions::VISITORS do
     it "makes an Overview sheet, a per-space sheet and a Programs sheet" do
       space = create(:space, name: "Unit Space")
       user = create(:user, :student, created_at: march_10)
@@ -97,17 +102,20 @@ RSpec.describe ReportGenerator do
                              space: space, created_at: march_10)
     end
 
-    it "trainings: a workbook that names the training" do
+    it "trainings: a workbook that names the training",
+       mutant_expression: ReportMutantExpressions::TRAININGS do
       all_cells = sheets_of(described_class.generate_trainings_report(from, to)).values.flatten
       expect(all_cells).to include("Unit Training")
     end
 
-    it "certifications: a workbook that names the training and the space" do
+    it "certifications: a workbook that names the training and the space",
+       mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
       all_cells = sheets_of(described_class.generate_certifications_report(from, to)).values.flatten
       expect(all_cells).to include("Unit Training")
     end
 
-    it "training_attendees: one 'Report - <space>' sheet per space with a header and an attendee row" do
+    it "training_attendees: one 'Report - <space>' sheet per space with a header and an attendee row",
+       mutant_expression: ReportMutantExpressions::ATTENDEES do
       sheets = sheets_of(described_class.generate_training_attendees_report(from, to))
       expect(sheets.keys).to eq(["Report - Unit Space"])
       rows = sheets["Report - Unit Space"]
@@ -115,12 +123,14 @@ RSpec.describe ReportGenerator do
       expect(rows.flatten).to include("Lena Learner", "lena@uottawa.ca")
     end
 
-    it "training_attendees: an empty range returns a package with no worksheets at all" do
+    it "training_attendees: an empty range returns a package with no worksheets at all",
+       mutant_expression: ReportMutantExpressions::ATTENDEES do
       package = described_class.generate_training_attendees_report(DateTime.new(2019, 1, 1), DateTime.new(2019, 1, 2))
       expect(package.workbook.worksheets).to be_empty
     end
 
-    it "new_projects: returns a package for an empty and for a populated range" do
+    it "new_projects: returns a package for an empty and for a populated range",
+       mutant_expression: ReportMutantExpressions::NEW_PROJECTS do
       expect(described_class.generate_new_projects_report(from, to)).to be_a(Axlsx::Package)
       create(:repository, created_at: march_10)
       expect(described_class.generate_new_projects_report(from, to)).to be_a(Axlsx::Package)
@@ -139,7 +149,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_training_session_report" do
+  describe ".generate_training_session_report", mutant_expression: ReportMutantExpressions::SESSION do
     it "lists type, location, date, instructor, course and the trainees (name, email)" do
       instructor = create(:user, :staff, name: "Ina Instructor")
       session = create(:training_session, user: instructor, course: "Intro", created_at: march_10)
@@ -192,6 +202,16 @@ RSpec.describe ReportGenerator do
   end
 
   describe "program helpers" do
+    it "files every engineering discipline and degree name the reports know" do
+      departments = ["BASc in Computer Engineering", "BASc in Electrical Engineering", "Chemical Engineering",
+                     "Biomedical Sciences"].map { |program| described_class.get_program_department(program) }
+      expect(departments).to eq(["EECS", "EECS", "Chemical & Biological", "Chemical & Biological"])
+      levels = ["BSc in Physics", "Bachelor of Arts", "Doctorate in Chemistry"].map do |program|
+        described_class.get_study_level(program)
+      end
+      expect(levels).to eq(%w[Bachelors Bachelors Doctorate])
+    end
+
     it "get_program_department buckets programs by regex, defaulting to Other Departments" do
       expect(described_class.get_program_department("BASc in Mechanical Engineering")).to eq("Mechanical")
       expect(described_class.get_program_department("BASc in Software Engineering")).to eq("EECS")

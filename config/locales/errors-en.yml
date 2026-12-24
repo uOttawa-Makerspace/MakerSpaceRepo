@@ -19,6 +19,7 @@ en:
       copy_failed: "The text could not be copied. Select it and copy it by hand."
       network: "The server could not be reached. Check your connection and try again."
       no_access: "You don't have access to that page."
+      stale_form: "Your session changed; please try again."
     staff:
       space_not_assigned: "You are not assigned to that space."
       dashboard:
@@ -43,12 +44,6 @@ en:
         invalid_date: "The start or end date is not a valid date."
         range_too_long: "The date range can be at most 100 days."
     volunteer:
-      hours:
-        processed: "This volunteer hour was already processed, so it can no longer be changed or deleted."
-        not_deleted: "The volunteer hour was not deleted."
-        approval_not_saved: "The volunteer hour was not updated."
-        approval_invalid: "The approval must be true or false; nothing was changed."
-        own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
       tasks:
         photos_refused: "The volunteer task was not saved."
       task_requests:
@@ -70,6 +65,9 @@ en:
       not_found:
         title: "Page not found"
         text: "That page or record could not be found. It may have been removed, or the link may be wrong."
+      too_many_requests:
+        title: "Too many requests"
+        text: "Please wait a few minutes and try again."
       unprocessable:
         title: "Request could not be processed"
         text: "Your request could not be processed. Go back, reload the page and try again. If it keeps happening, contact the makerspace staff and quote the reference below."
@@ -120,6 +118,7 @@ en:
       certifications:
         not_updated: "The certification was not updated."
         not_deleted: "The certification was not deleted."
+        restore_without_training: "The certification was not restored: nothing says which training it was for."
         restore_duplicate: "The certification was not restored: the user already holds an active certification for this training and level."
       job_types:
         not_created: "The job type was not created."
@@ -158,8 +157,6 @@ en:
         cannot_promote: "The member was not promoted. Only regular team members can be promoted to team lead."
         cannot_demote: "The member was not demoted. Only team leads can be demoted to regular member."
       keys:
-        not_created: "The key was not created."
-        not_updated: "The key was not updated."
         not_deleted: "The key was not deleted."
         not_assigned: "The key was not assigned."
         not_revoked: "The key was not revoked."
@@ -250,10 +247,11 @@ en:
         staff_only: "Only staff members can access this area."
     lockers:
       range_invalid: "Enter a first and last locker number, the last not smaller than the first"
+      product_link_invalid: "That is not a Shopify product link. The locker product was not changed."
       not_accepted: "New locker rentals are not currently accepted."
       renter_not_found: "User not found"
       request_type_not_offered: "The request type is not one you can choose"
-      update_failed: "Failed to update locker rental"
+      update_failed: "Failed to update locker rental."
       cancel_active: "Please contact administration for cancelling a locker"
       cancel_pending_only: "You can only cancel a pending request"
       stale: "This locker rental changed while you had the page open (it is now %{state}). Reload it and review before acting."
@@ -264,9 +262,9 @@ en:
       locker_not_saved: "The locker could not be saved:"
       locker_not_deleted: "Locker %{specifier} was not deleted:"
       bulk_not_deleted: "Not deleted, they have rental history (mark them not available instead): %{lockers}"
-      range_not_created: "Some lockers were not created. %{refusals}."
+      range_not_created: "Some lockers were not created. %{refusals}"
       bulk_none_selected: "Select at least one locker."
-      bulk_not_updated: "Some lockers were not updated. %{refusals}."
+      bulk_not_updated: "Some lockers were not updated. %{refusals}"
       size_not_saved: "The locker size could not be saved:"
       size_not_deleted: "The locker size could not be deleted:"
     training:
@@ -331,6 +329,7 @@ en:
     project_kits:
       not_created: "The kit was not created."
       not_deleted: "The kit was not deleted."
+      not_delivered: "The kit was not marked as delivered."
     key_requests:
       not_created: "The key request was not started."
       step_not_saved: "This step of the key request was not saved."

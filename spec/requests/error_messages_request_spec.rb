@@ -209,7 +209,7 @@ RSpec.describe "Error messages", type: :request,
       end
       post create_revision_project_proposals_path, params: { old_project_proposal_id: mine.id }
       expect(flash[:alert]).to eq(
-        "The revision was not created. Project cost Coût prévu du projet invalide / Estimated cost can not be below 0"
+        "The revision was not created. Coût prévu du projet invalide / Estimated cost can not be below 0"
       )
       expect(ProjectProposal.where(linked_project_proposal_id: mine.id)).to be_empty
     end
@@ -315,7 +315,8 @@ RSpec.describe "Error messages", type: :request,
         expect(flash[:alert]).to eq("The printer issue was not deleted. Refused for the spec")
       end
 
-      it "keeps the new issue when the notification cannot be queued, says so and reports it" do
+      it "keeps the new issue when the notification cannot be queued, says so and reports it",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         Setting.maintenance_email = "maint@example.com"
         allow(MsrMailer).to receive(:new_printer_issue).and_raise(ActiveJob::EnqueueError, "queue down")
         expect(Rails.error).to receive(:report).with(an_instance_of(ActiveJob::EnqueueError), hash_including(handled: true))
@@ -409,7 +410,7 @@ RSpec.describe "Error messages", type: :request,
       staff = content_sign_in_as(:staff)
       post key_requests_path, params: { key_request: { phone_number: "abc" } }.merge(fr)
       expect(flash[:alert]).to start_with("La demande de clé n'a pas été commencée. ")
-      request = create(:key_request, :status_in_progress, user: staff, supervisor: create(:user, :staff), space: create(:space))
+      request = create(:key_request, :status_in_progress, user: staff, supervisor: create(:user, :admin), space: create(:space))
       allow_any_instance_of(KeyRequest).to receive(:submit).and_return(false)
       patch key_request_steps_path(key_request_id: request.id, step: 6), params: { locale: "en" }
       expect(flash[:alert]).to eq("This key request was already submitted, so it cannot be submitted again.")

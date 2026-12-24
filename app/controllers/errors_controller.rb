@@ -32,6 +32,17 @@ class ErrorsController < ActionController::Base
 
   private
 
+  # Rails puts the running controller in the error context, and reports the request's unhandled error only after
+  # this page is rendered. The failed request's controller is put back afterwards, so the error is recorded with
+  # its action, path and user (ErrorReporting::RecordedErrorSubscriber), not this page's. Nothing is put back when
+  # the request failed before any controller ran: then this controller is recorded as the middleware source.
+  def process_action(...)
+    failed = ActiveSupport::ExecutionContext.to_h[:controller]
+    super
+  ensure
+    ActiveSupport::ExecutionContext[:controller] = failed if failed
+  end
+
   # HTML or JSON, whichever the client lists first (q-values and order honoured), JSON
   # for ?format=json, HTML for a blank, "*/*" or unreadable Accept header, and :other
   # when the client accepts neither (an image or other asset request).

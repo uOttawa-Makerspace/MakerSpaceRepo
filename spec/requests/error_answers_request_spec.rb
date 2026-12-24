@@ -112,13 +112,28 @@ RSpec.describe "Error answers",
         expect(response.parsed_body["error"]).to include(response.parsed_body["reference"])
       end
 
-      it "does not touch the database to render" do
+      it "renders the error page without touching the database" do
+        allow(RecordedError).to receive(:record!)
         queries = nil
         with_production_error_pages do
           allow_any_instance_of(StaticPagesController).to receive(:home).and_raise(RuntimeError)
           queries = capture_queries(ignore: %w[SCHEMA], cached: true) { get root_path }
         end
+        expect(response).to have_http_status(:internal_server_error)
         expect(queries).to be_empty
+      end
+
+      # The admin error lookup (RecordedError) records the error after the page is rendered: its writes are the
+      # only statements of the request, with exactly one insert.
+      it "records the error with exactly one insert into recorded_errors and no other database work" do
+        queries = nil
+        with_production_error_pages do
+          allow_any_instance_of(StaticPagesController).to receive(:home).and_raise(RuntimeError)
+          queries = capture_queries(ignore: %w[SCHEMA], cached: true) { get root_path }
+        end
+        expect(queries.grep(/\AINSERT INTO "recorded_errors"/).size).to eq(1)
+        expect(queries.grep_v(/recorded_errors|SAVEPOINT|statement_timeout/)).to be_empty
+        expect(RecordedError.sole.reference).to eq(response.headers["X-Request-Id"].first(8))
       end
     end
 

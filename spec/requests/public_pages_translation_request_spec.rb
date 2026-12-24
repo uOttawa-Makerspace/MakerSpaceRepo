@@ -214,4 +214,64 @@ RSpec.describe "Public pages in English and French",
       expect(text).to include("Renvoyer le courriel de confirmation", "Envoyer un nouveau courriel de confirmation à who@example.test?", "Rien n'est envoyé tant que vous n'appuyez pas sur le bouton.", "Envoyer le courriel")
     end
   end
+
+  describe "the page that sends the confirmation email again",
+    mutant_expression: ["SessionsController#resend_email_confirmation", "UsersController#send_confirmation"] do
+    let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
+
+    # The layout has a sign-in form of its own, so fields are read from the page's section.
+    def form_page = Nokogiri::HTML(response.body)
+    def section = form_page.at_css("#resend-email-confirmation")
+
+    def ask_again(email, locale)
+      post resend_confirmation_users_path, params: { user: { email: email }, locale: locale }
+      follow_redirect!
+      form_page.at_css("#flash .alert").text.squish
+    end
+
+    it "keeps the English wording" do
+      text = visit(resend_email_confirmation_path, "en")
+      expect(section.at_css("h1").text).to eq("Resend the confirmation email")
+      expect(text).to include("You didn't receive an email confirmation after registering? Check your email below " \
+                              "and resend the confirmation email.", "Email", "Cancel")
+      expect(section.at_css("input[type=submit]")["value"]).to eq("Resend Confirmation")
+      expect(section.at_css("input[type=email]")["placeholder"]).to eq("example@gmail.com")
+      expect(response.body).to include("<title>Resend confirmation email | MakerRepo</title>")
+    end
+
+    it "is in French" do
+      text = visit(resend_email_confirmation_path, "fr")
+      expect(section.at_css("h1").text).to eq("Renvoyer le courriel de confirmation")
+      expect(text).to include("Vous n'avez pas reçu de courriel de confirmation après votre inscription? Vérifiez " \
+                              "votre adresse courriel ci-dessous et renvoyez le courriel de confirmation.",
+                              "Courriel", "Annuler")
+      expect(text).not_to include("You didn't receive", "Check your email", "Cancel")
+      expect(section.at_css("input[type=submit]")["value"]).to eq("Renvoyer la confirmation")
+      expect(section.at_css("input[type=email]")["placeholder"]).to eq("exemple@gmail.com")
+    end
+
+    it "has one main heading, and a label tied to the field that browsers fill with an email" do
+      visit(resend_email_confirmation_path, "en")
+
+      expect(form_page.css("main h1").size).to eq(1)
+      expect(form_page.at_css("label[for=user_email]").text).to eq("Email")
+      expect(form_page.at_css("input#user_email")["autocomplete"]).to eq("email")
+    end
+
+    {
+      "en" => "If that email belongs to an account that still needs confirming, a confirmation email has been sent.",
+      "fr" => "Si cette adresse courriel appartient à un compte qui doit encore être confirmé, un courriel de " \
+              "confirmation a été envoyé."
+    }.each do |locale, notice|
+      it "says the same after sending, known address or not (#{locale})" do
+        expect(ask_again(unconfirmed.email, locale)).to eq(notice)
+        expect(ask_again("nobody@example.test", locale)).to eq(notice)
+      end
+
+      it "says the same when the form was sent too often (#{locale})" do
+        allow(RateLimitCounter).to receive(:increment).and_return(31)
+        expect(ask_again(unconfirmed.email, locale)).to eq(notice)
+      end
+    end
+  end
 end

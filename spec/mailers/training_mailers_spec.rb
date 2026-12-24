@@ -58,10 +58,10 @@ RSpec.describe "Training emails", type: :mailer,
     end
   end
 
-  it "exam_results_staff goes to the session's trainer with the trainee's capitalised first name" do
+  it "exam_results_staff goes to the session's trainer with the trainee's first name as typed" do
     student.update!(name: "ada lovelace")
     perform_enqueued_jobs { MsrMailer.exam_results_staff(student, exam).deliver_later }
-    expect(delivered.map { |m| [m.to, m.subject] }).to eq([[[fixture[:trainer].email], "Ada finished an exam"]])
+    expect(delivered.map { |m| [m.to, m.subject] }).to eq([[[fixture[:trainer].email], "ada finished an exam"]])
   end
 
   it "send_training_report goes to the makerspace list with the recipients in bcc and an xlsx attachment" do

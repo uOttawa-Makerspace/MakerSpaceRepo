@@ -37,6 +37,46 @@ RSpec.describe RecurringSeries do
     end
   end
 
+  describe ".from_ics" do
+    def events(*components)
+      body = components.map { |lines| ["BEGIN:VEVENT", "UID:u1", "DTSTAMP:20270101T000000Z", *lines, "END:VEVENT"] }
+      Icalendar::Calendar.parse(["BEGIN:VCALENDAR", "VERSION:2.0", *body, "END:VCALENDAR"].join("\r\n")).first.events
+    end
+
+    def from_ics(starts_at, *components)
+      master, *overrides = events(*components)
+      described_class.from_ics(master, overrides, starts_at: starts_at, ends_at: starts_at + 1.hour)
+    end
+
+    it "keeps the file's rule and leaves out each exception date and each modified instance, once" do
+      series = from_ics(at(2027, 3, 1, 10),
+                        ["DTSTART:20270301T150000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=6",
+                         "EXDATE:20270308T150000Z,20270315T140000Z", "EXDATE:20270322T140000Z"],
+                        ["RECURRENCE-ID:20270329T140000Z", "DTSTART:20270330T140000Z"],
+                        ["RECURRENCE-ID:20270322T140000Z", "DTSTART:20270323T140000Z"])
+
+      stamps = %w[20270308T150000Z 20270315T140000Z 20270322T140000Z 20270329T140000Z]
+      left_out = stamps.map { |stamp| "EXDATE:#{stamp}" }
+      expect(series.rule).to eq(["RRULE:FREQ=WEEKLY;COUNT=6;BYDAY=MO", *left_out].join("\n"))
+      expect(times(starting(series, at(2027, 3, 1), at(2027, 5, 1))))
+        .to eq(%w[2027-03-01T10:00:00-05:00 2027-04-05T10:00:00-04:00])
+    end
+
+    it "reads a date exception as midnight in the series' zone" do
+      paris = ActiveSupport::TimeZone["Europe/Paris"]
+      lines = ["DTSTART;VALUE=DATE:20270301", "RRULE:FREQ=DAILY;COUNT=3", "EXDATE;VALUE=DATE:20270302"]
+      series = from_ics(paris.local(2027, 3, 1), lines)
+
+      expect(series.rule).to eq("RRULE:FREQ=DAILY;COUNT=3\nEXDATE:20270301T230000Z")
+    end
+
+    it "is the rule alone when nothing is left out" do
+      series = from_ics(at(2027, 3, 1, 10), ["DTSTART:20270301T150000Z", "RRULE:FREQ=DAILY;COUNT=2"])
+
+      expect(series.rule).to eq("RRULE:FREQ=DAILY;COUNT=2")
+    end
+  end
+
   describe "#occurrences_in (a calendar window)" do
     def window(from, to) = CalendarWindow.new(from, to)
 
@@ -56,6 +96,25 @@ RSpec.describe RecurringSeries do
       all_day = series("RRULE:FREQ=DAILY", at(2027, 3, 1), at(2027, 3, 2))
       found = all_day.occurrences_in(window(at(2027, 3, 14, 12), at(2027, 3, 14, 13)))
       expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-03-14T00:00:00-05:00])
+    end
+
+    it "keeps an all-day occurrence that the window reaches only in the 25th hour of the day the clocks go back" do
+      all_day = series("RRULE:FREQ=DAILY;COUNT=10", at(2027, 11, 1), at(2027, 11, 2))
+      found = all_day.occurrences_in(window(at(2027, 11, 7, 23, 30), at(2027, 11, 7, 23, 45)))
+      expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-11-07T00:00:00-04:00])
+    end
+
+    it "keeps an occurrence longer than a day that started well before the window" do
+      long = series("RRULE:FREQ=WEEKLY", at(2027, 5, 3, 9), at(2027, 5, 5, 9))
+      found = long.occurrences_in(window(at(2027, 5, 4, 15), at(2027, 5, 4, 16)))
+      expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-05-03T09:00:00-04:00])
+    end
+
+    it "gives each occurrence the entry it was asked with" do
+      entry = Object.new
+      daily = series("RRULE:FREQ=DAILY;COUNT=2", at(2027, 5, 3, 9), at(2027, 5, 3, 10))
+      found = daily.occurrences_in(window(at(2027, 5, 1), at(2027, 5, 8)), entry: entry)
+      expect(found.map(&:entry)).to eq([entry, entry])
     end
 
     it "is the one occurrence of a series with no rule, when it overlaps the window" do
@@ -272,6 +331,20 @@ RSpec.describe RecurringSeries do
     end
   end
 
+  describe "#check_readable" do
+    def check(rule) = series(rule, at(2027, 3, 1), at(2027, 3, 2)).check_readable
+
+    it "raises what an expansion raises, for the end and for a rule the library cannot read" do
+      expect { check("RRULE:FREQ=DAILY;UNTIL=garbage") }.to raise_error(described_class::UnsupportedRule)
+      expect { check("RRULE:FREQ=DAILY;COUNT=abc") }.to raise_error(RRule::InvalidRRule)
+    end
+
+    it "is nil for a rule that can be read, without walking it" do
+      expect_any_instance_of(RRule::Frequency).not_to receive(:advance)
+      expect(check("RRULE:FREQ=DAILY")).to be_nil
+    end
+  end
+
   describe "a series that starts at the second 01:30 of the fall-back night" do
     let(:second) { at(2027, 11, 7, 1, 30) + 1.hour }
 
@@ -284,6 +357,32 @@ RSpec.describe RecurringSeries do
     it "keeps the start when the window opens after it" do
       daily = series("RRULE:FREQ=DAILY;COUNT=3", second, second + 1.hour)
       expect(times(starting(daily, at(2027, 11, 8), at(2027, 12, 1)))).to eq(%w[2027-11-08T01:30:00-05:00 2027-11-09T01:30:00-05:00])
+    end
+  end
+
+  describe "the ends of a window and of a series" do
+    it "lists an occurrence that starts exactly at the window's end" do
+      daily = series("RRULE:FREQ=DAILY", at(2027, 5, 1, 6), at(2027, 5, 1, 7))
+      expect(times(starting(daily, at(2027, 5, 2, 6), at(2027, 5, 3, 6))))
+        .to eq(%w[2027-05-02T06:00:00-04:00 2027-05-03T06:00:00-04:00])
+    end
+
+    it "lists a second-01:30 start when the window opens exactly at it" do
+      second = at(2027, 11, 7, 1, 30) + 1.hour
+      daily = series("RRULE:FREQ=DAILY;COUNT=2", second, second + 1.hour)
+      expect(times(starting(daily, second, at(2027, 11, 7, 12)))).to eq(%w[2027-11-07T01:30:00-05:00])
+    end
+
+    it "is all-day whatever zone the end is given in" do
+      all_day = series("RRULE:FREQ=DAILY;COUNT=2", at(2027, 3, 13), at(2027, 3, 14).utc)
+      expect(starting(all_day, at(2027, 3, 1), at(2027, 4, 1)).occurrences.map(&:all_day)).to eq([true, true])
+    end
+
+    it "repeats a start given in the app's own zone" do
+      start = Time.zone.local(2027, 3, 8, 9)
+      weekly = series("RRULE:FREQ=WEEKLY;COUNT=2", start, start + 1.hour)
+      expect(times(starting(weekly, at(2027, 3, 1), at(2027, 4, 1))))
+        .to eq(%w[2027-03-08T09:00:00-05:00 2027-03-15T09:00:00-04:00])
     end
   end
 
@@ -321,7 +420,8 @@ RSpec.describe RecurringSeries do
       "every second year on 29 February" => ["FREQ=YEARLY;INTERVAL=2", [2028, 2, 29, 12]],
       "yearly on the second Sunday of March at 02:30" => ["FREQ=YEARLY;BYMONTH=3;BYDAY=SU;BYSETPOS=2", [2026, 3, 8, 2, 30]],
       "every second day at 01:30, in the repeated hour on 2028-11-05" => ["FREQ=DAILY;INTERVAL=2;UNTIL=20290101T050000Z", [2026, 11, 1, 1, 30]],
-      "weekly with no interval" => ["FREQ=WEEKLY;BYDAY=SU", [2026, 11, 1, 1, 30]]
+      "weekly with no interval" => ["FREQ=WEEKLY;BYDAY=SU", [2026, 11, 1, 1, 30]],
+      "monthly on the first, started on the 25th" => ["FREQ=MONTHLY;BYMONTHDAY=1", [2026, 10, 25, 10]]
     }.each do |name, (rule, start_parts)|
       it "gives the occurrences of a walk from the original start: #{name}" do
         start = at(*start_parts)
@@ -330,6 +430,17 @@ RSpec.describe RecurringSeries do
           expect(starting(series, from, to).occurrences.map { |o| o.starts_at.to_i }).to eq(walked(rule, start, from, to)), "#{from.to_date}"
         end
       end
+    end
+
+    it "keeps the phase of an interval of two digits over a window of several intervals" do
+      start = at(2026, 11, 2, 9)
+      from = at(2029, 1, 1)
+      to = at(2029, 12, 31)
+      found = starting(series("RRULE:FREQ=WEEKLY;INTERVAL=12;BYDAY=MO", start, start + 1.hour), from, to)
+
+      expect(found.occurrences.map { |o| o.starts_at.to_i })
+        .to eq(walked("FREQ=WEEKLY;INTERVAL=12;BYDAY=MO", start, from, to))
+      expect(found.occurrences.size).to be >= 4
     end
 
     it "costs a few steps for a window in the year 9000, with an interval and without" do
@@ -380,9 +491,39 @@ RSpec.describe RecurringSeries do
         .to eq(%w[2027-03-13T09:00:00-05:00 2027-03-14T09:00:00-04:00])
     end
 
+    it "repeats the Toronto time of day whatever zone the record was read in" do
+      Time.use_zone("Europe/Paris") do
+        event = build(:event, start_time: at(2027, 3, 8, 9), end_time: at(2027, 3, 8, 10),
+                              recurrence_rule: "FREQ=WEEKLY;COUNT=2")
+        found = starting(described_class.for_record(event), at(2027, 3, 1), at(2027, 4, 1)).occurrences
+        times_of_day = found.map { |o| o.starts_at.in_time_zone(zone).strftime("%m-%d %H:%M") }
+        expect(times_of_day).to eq(["03-08 09:00", "03-15 09:00"])
+      end
+    end
+
     it "reads a staff unavailability the same way" do
       unavailability = build(:staff_unavailability, start_time: at(2027, 3, 13, 9), end_time: at(2027, 3, 13, 10), recurrence_rule: "FREQ=DAILY;COUNT=2")
       expect(starting(described_class.for_record(unavailability), at(2027, 3, 1), at(2027, 4, 1)).occurrences.size).to eq(2)
+    end
+  end
+
+  describe "#ended_before?" do
+    def daily(body) = series("RRULE:#{body}", at(2027, 3, 1, 10), at(2027, 3, 1, 11))
+
+    it "is true from the moment after the last occurrence an UNTIL or a COUNT leaves" do
+      ["FREQ=DAILY;COUNT=3", "FREQ=DAILY;UNTIL=20270303", "FREQ=DAILY;UNTIL=20270303T100000"].each do |body|
+        expect(daily(body).ended_before?(at(2027, 3, 3, 10))).to be(false), body
+        expect(daily(body).ended_before?(at(2027, 3, 3, 10) + 1.second)).to be(true), body
+      end
+    end
+
+    it "is false for a series with no end, however far on" do
+      expect(daily("FREQ=DAILY").ended_before?(at(2090, 3, 3, 10))).to be(false)
+      expect(daily("FREQ=YEARLY;INTERVAL=60").ended_before?(at(2027, 3, 2))).to be(false)
+    end
+
+    it "counts an excluded occurrence, since the rule still reaches it" do
+      expect(daily("FREQ=DAILY;COUNT=3\nEXDATE:20270303T150000Z").ended_before?(at(2027, 3, 3, 10))).to be(false)
     end
   end
 

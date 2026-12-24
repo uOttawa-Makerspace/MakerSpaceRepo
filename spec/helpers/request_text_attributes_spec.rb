@@ -2,8 +2,9 @@
 
 require "rails_helper"
 
-# The texts the page's JavaScript shows when a request fails (src/request_error.js), and the texts of the page
-# widgets (src/page_locale.js), rendered on the <html> element.
+# The texts the page's JavaScript shows when a request fails (src/request_error.js), while a form uploads its
+# files (src/direct_uploads.js), and the texts of the page widgets (src/page_locale.js), rendered on the <html>
+# element.
 RSpec.describe ApplicationHelper, "#request_text_attributes" do
   it "renders the translated texts as data attributes in English" do
     html = I18n.with_locale(:en) { helper.tag.html(**helper.request_text_attributes) }
@@ -18,6 +19,21 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
 
     expect(attributes[:data][:request_failed]).to eq(I18n.t("errors.generic.request_failed", locale: :fr))
     expect(attributes[:data][:request_failed]).not_to eq(I18n.t("errors.generic.request_failed", locale: :en))
+  end
+
+  it "renders the upload texts, leaving the place of the file's name for the script" do
+    %i[en fr].each do |locale|
+      data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]
+
+      expect(data.values_at(:upload_uploading, :upload_saving, :upload_uploaded)).to eq(
+        %w[uploading saving uploaded].map { |key| I18n.t("uploads.#{key}", locale: locale) }
+      )
+      expect(data.values_at(:upload_failed, :upload_too_big)).to all(include("{file}"))
+      expect(data.values_at(:upload_images_only, :upload_image_too_big, :upload_no_images)).to eq(
+        %w[images_only image_too_big no_images].map { |key| I18n.t("uploads.#{key}", locale: locale) }
+      )
+    end
+    expect(I18n.t("uploads.uploading", locale: :fr)).not_to eq(I18n.t("uploads.uploading", locale: :en))
   end
 
   it "renders the widget texts as one JSON attribute, worded in the page's language" do

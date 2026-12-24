@@ -159,8 +159,8 @@ RSpec.describe Admin::SpacesController, type: :controller do
           delete :destroy, params: { id: target.id, space_id: target.id, admin_input: target.name.upcase }
 
           expect(flash[:alert]).to eq(
-            "Cannot delete record because dependent lab sessions exist and " \
-            "Cannot delete record because dependent training sessions exist"
+            "Cannot delete record because dependent lab sessions exist. " \
+            "Cannot delete record because dependent training sessions exist."
           )
           expect(target.reload.destroy_admin_id).to be_nil
           expect(Space.exists?(target.id)).to be(true)

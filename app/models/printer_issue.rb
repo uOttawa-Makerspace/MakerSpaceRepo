@@ -1,6 +1,9 @@
 class PrinterIssue < ApplicationRecord
+  include DisplayUser
+
   belongs_to :printer
   belongs_to :reporter, class_name: "User"
+  display_user_for :reporter
   # Ensure uniqueness, at least block duplicate active summaries
   # Might cause problems when reopening a closed issue with the same summary
   # as a currently active issue. AKA when someone sends 'nozzle clogged', closes it,

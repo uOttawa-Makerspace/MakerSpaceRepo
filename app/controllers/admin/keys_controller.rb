@@ -31,28 +31,18 @@ class Admin::KeysController < AdminAreaController
       flash[:notice] = I18n.t("admin_pages.keys.flash.created")
       redirect_to admin_keys_path
     else
-      flash[:alert] = validation_message(@key, "errors.admin.keys.not_created")
-      redirect_to new_admin_key_path
+      load_space_select
+      render :new, status: :unprocessable_content
     end
   end
 
   def new
     @key = Key.new
-    @space_select = []
-    Space
-      .order(name: :asc)
-      .each do |space|
-        @space_select << [space.name + " (" + space.keycode + ")", space.id]
-      end
+    load_space_select
   end
 
   def edit
-    @space_select = []
-    Space
-      .order(name: :asc)
-      .each do |space|
-        @space_select << [space.name + " (" + space.keycode + ")", space.id]
-      end
+    load_space_select
   end
 
   def update
@@ -60,8 +50,9 @@ class Admin::KeysController < AdminAreaController
     redirect_to admin_keys_path, notice: I18n.t("admin_pages.keys.flash.updated")
   rescue Key::StateError => e
     redirect_to admin_keys_path, alert: e.message
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to edit_admin_key_path, alert: validation_message(e.record, "errors.admin.keys.not_updated")
+  rescue ActiveRecord::RecordInvalid
+    load_space_select
+    render :edit, status: :unprocessable_content
   end
 
   def destroy
@@ -113,7 +104,7 @@ class Admin::KeysController < AdminAreaController
 
   def approve_key_request
     answer_key_request("request_not_approved", I18n.t("admin_pages.keys.flash.request_approved")) do
-      @key_request.update(status: :approved)
+      @key_request.approve
     end
   end
 
@@ -142,6 +133,10 @@ class Admin::KeysController < AdminAreaController
     )
   end
 
+  def load_space_select
+    @space_select = Space.order(name: :asc).map { |space| ["#{space.name} (#{space.keycode})", space.id] }
+  end
+
   # The posted deposit return date, or nil when none was given. An unreadable date is refused before
   # anything is changed.
   def deposit_return_date_param
@@ -164,10 +159,13 @@ class Admin::KeysController < AdminAreaController
     user.key_request&.status_approved? || false
   end
 
-  # Only a request that is still waiting can be approved or denied.
-  def answer_key_request(failure_key, notice, &change)
-    if @key_request.status_waiting_for_approval?
-      write_flash(@key_request, "errors.admin.keys.#{failure_key}", notice, &change)
+  # Only a request that is still waiting can be approved or denied. The model decides that under its lock
+  # and refuses without an error; a change it could not save has one.
+  def answer_key_request(failure_key, notice)
+    if yield
+      flash[:notice] = notice
+    elsif @key_request.errors.any?
+      flash[:alert] = validation_message(@key_request, "errors.admin.keys.#{failure_key}")
     else
       flash[:alert] = I18n.t("errors.admin.keys.request_not_waiting")
     end

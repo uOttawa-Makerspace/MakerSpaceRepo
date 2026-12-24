@@ -35,7 +35,7 @@ RSpec.describe "Admin events gaps",
 
   def event_attrs(overrides = {})
     { event_type: "meeting", title: "Titled", description: "Desc", space_id: space.id,
-      utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00" }.merge(overrides)
+      utc_start_time: "2027-04-01T10:00:00Z", utc_end_time: "2027-04-01T11:00:00Z" }.merge(overrides)
   end
 
   # ---------------------------------------------------------------- role matrix
@@ -94,7 +94,15 @@ RSpec.describe "Admin events gaps",
 
   # ---------------------------------------------------------------- create
 
-  describe "POST create", mutant_expression: "Admin::EventsController#create" do
+  describe "POST create",
+    mutant_expression: %w[
+      Admin::EventsController#parse_event_times
+      Admin::EventsController#create
+      Admin::EventsController#dialog_fields
+      Admin::EventsController#event_params
+      Admin::EventsController#staff_ids
+      Admin::EventsController#refusing_invalid
+    ] do
     before { log_in!(admin) }
 
     it "keeps an explicit title" do
@@ -111,12 +119,12 @@ RSpec.describe "Admin events gaps",
     end
 
     it "opens the create failure message in French for a French request" do
-      post admin_events_path(locale: "fr"), params: { event: event_attrs(utc_end_time: "2027-04-01 10:00") }
+      post admin_events_path(locale: "fr"), params: { event: event_attrs(utc_end_time: "2027-04-01T10:00:00Z") }
       expect(flash[:alert]).to start_with("Impossible de créer l'événement :")
     end
 
     it "flashes the validation failure when the end is not after the start" do
-      post admin_events_path, params: { event: event_attrs(utc_end_time: "2027-04-01 10:00") }
+      post admin_events_path, params: { event: event_attrs(utc_end_time: "2027-04-01T10:00:00Z") }
       expect(flash[:alert]).to eq("Failed to create event: Start time must be before the end time")
     end
 
@@ -166,7 +174,19 @@ RSpec.describe "Admin events gaps",
 
   # ---------------------------------------------------------------- update
 
-  describe "PATCH update", mutant_expression: "Admin::EventsController#update" do
+  describe "PATCH update",
+    mutant_expression: %w[
+      Admin::EventsController#parse_event_times
+      Admin::EventsController#save_edit
+      Admin::EventsController#update
+      Admin::EventsController#dialog_fields
+      Admin::EventsController#event_params
+      Admin::EventsController#keep_dialog_times?
+      Admin::EventsController#series_rule
+      Admin::EventsController#update_this_occurrence
+      Admin::EventsController#refusing_invalid
+      Admin::EventsController#staff_ids
+    ] do
     before { log_in!(admin) }
 
     it "edits a non-repeating event as a whole when the scope 'this' is posted" do
@@ -196,14 +216,14 @@ RSpec.describe "Admin events gaps",
 
     it "opens the update failure message in French for a French request" do
       event = create(:event, space: space, title: "Keep")
-      patch admin_event_path(event, locale: "fr"), params: { event: event_attrs(utc_end_time: "2027-04-01 09:00") }
+      patch admin_event_path(event, locale: "fr"), params: { event: event_attrs(utc_end_time: "2027-04-01T09:00:00Z") }
       expect(flash[:alert]).to start_with("Impossible de modifier l'événement :")
     end
 
     it "flashes the validation failure of a non-recurring update and keeps the record" do
       event = create(:event, space: space, title: "Keep")
       patch admin_event_path(event),
-            params: { event: event_attrs(utc_end_time: "2027-04-01 09:00") }
+            params: { event: event_attrs(utc_end_time: "2027-04-01T09:00:00Z") }
       expect(flash[:alert]).to eq("Failed to update event: Start time must be before the end time")
       expect(event.reload.title).to eq("Keep")
     end
@@ -245,8 +265,8 @@ RSpec.describe "Admin events gaps",
         # the scope also leaves created_by_id and space_id alone.
         patch admin_event_path(series),
               params: { update_scope: "all",
-                        event: event_attrs(utc_start_time: "2027-04-01 16:30",
-                                           utc_end_time: "2027-04-01 17:45",
+                        event: event_attrs(utc_start_time: "2027-04-01T16:30:00Z",
+                                           utc_end_time: "2027-04-01T17:45:00Z",
                                            recurrence_rule: "DTSTART:20270401T163000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5",
                                            title: "Series v2") }
 
@@ -259,6 +279,31 @@ RSpec.describe "Admin events gaps",
         expect(series.created_by.role).to eq("staff")
         expect(series.updated_by_id).to eq(admin.id)
         expect(series.space_id).to eq(space.id)
+      end
+
+      it "keeps a deleted day deleted when the series moves to another time" do
+        delete delete_with_scope_admin_event_path(series),
+               params: { scope: "single", start_date: "2025-05-12T15:00:00Z" }
+        later = event_attrs(utc_start_time: "2025-05-05T16:00:00Z", utc_end_time: "2025-05-05T17:00:00Z",
+                            recurrence_rule: "DTSTART:20250505T160000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5")
+        patch admin_event_path(series), params: { update_scope: "all", event: later }
+
+        window = Time.utc(2025, 5, 1)..Time.utc(2025, 7, 1)
+        occurrences = RecurringSeries.for_record(series.reload).occurrences_starting_in(window, limit: 10).occurrences
+        starts = occurrences.map(&:starts_at)
+        expect(starts.map { |time| time.strftime("%-m/%-d %H:%M") })
+          .to eq(["5/5 12:00", "5/19 12:00", "5/26 12:00", "6/2 12:00"])
+      end
+
+      it "keeps the excluded day of a series cut the old way" do
+        start = "DTSTART;TZID=America/Toronto:20250505T110000"
+        old_cut = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20250525T150000Z"
+        series.update!(recurrence_rule: "#{start}\n#{old_cut}\nEXDATE:20250512T150000Z")
+        posted = "#{start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20250526T035959Z"
+        kept = { update_scope: "all", keep_series_times: "1", event: event_attrs(recurrence_rule: posted) }
+        patch admin_event_path(series), params: kept
+
+        expect(series.reload.recurrence_rule).to eq("#{posted}\nEXDATE:20250512T150000Z")
       end
 
       it "stores the submitted rule verbatim when the frequency changed" do
@@ -276,8 +321,8 @@ RSpec.describe "Admin events gaps",
         expect do
           patch admin_event_path(series),
                 params: { update_scope: "this",
-                          event: event_attrs(utc_start_time: "2025-05-12 17:00",
-                                             utc_end_time: "2025-05-12 18:00",
+                          event: event_attrs(utc_start_time: "2025-05-12T17:00:00Z",
+                                             utc_end_time: "2025-05-12T18:00:00Z",
                                              title: "Moved occurrence") }
         end.to change(Event, :count).by(1)
 
@@ -298,8 +343,8 @@ RSpec.describe "Admin events gaps",
         staff = create(:user, :staff)
         patch admin_event_path(series),
               params: { update_scope: "this", staff_select: [staff.id],
-                        event: event_attrs(utc_start_time: "2025-05-12 17:00",
-                                           utc_end_time: "2025-05-12 18:00") }
+                        event: event_attrs(utc_start_time: "2025-05-12T17:00:00Z",
+                                           utc_end_time: "2025-05-12T18:00:00Z") }
         expect(Event.order(:id).last.event_assignments.pluck(:user_id)).to eq([staff.id])
         expect(series.reload.event_assignments).to be_empty
       end
@@ -307,8 +352,8 @@ RSpec.describe "Admin events gaps",
       it "answers 422 and leaves the series unchanged when the replacement is invalid" do
         patch admin_event_path(series),
               params: { update_scope: "this",
-                        event: event_attrs(utc_start_time: "2025-05-12 18:00",
-                                           utc_end_time: "2025-05-12 17:00") }
+                        event: event_attrs(utc_start_time: "2025-05-12T18:00:00Z",
+                                           utc_end_time: "2025-05-12T17:00:00Z") }
         expect(response).to have_http_status(:unprocessable_content)
         expect(series.reload.recurrence_rule).to eq(series_rule)
         expect(Event.count).to eq(1)
@@ -318,8 +363,8 @@ RSpec.describe "Admin events gaps",
         series
         patch admin_event_path(series),
               params: { update_scope: "this",
-                        event: event_attrs(utc_start_time: "2025-05-12 18:00",
-                                           utc_end_time: "2025-05-12 17:00") }
+                        event: event_attrs(utc_start_time: "2025-05-12T18:00:00Z",
+                                           utc_end_time: "2025-05-12T17:00:00Z") }
         expect(GoogleCalendar::EventPushJob).not_to have_been_enqueued
         expect(GoogleCalendar::EventDeleteJob).not_to have_been_enqueued
       end
@@ -335,12 +380,16 @@ RSpec.describe "Admin events gaps",
   # ---------------------------------------------------------------- delete scopes
 
   describe "DELETE delete_with_scope on a recurring event",
-    mutant_expression: "Admin::EventsController#delete_with_scope" do
+    mutant_expression: %w[
+      Admin::EventsController#shorten_event_series
+      Admin::EventsController#delete_with_scope
+      Admin::EventsController#remove_event
+    ] do
     before { log_in!(admin) }
 
     it "single: appends an EXDATE for the chosen occurrence and keeps the series" do
       delete delete_with_scope_admin_event_path(series),
-             params: { scope: "single", start_date: "2025-05-12 15:00" }
+             params: { scope: "single", start_date: "2025-05-12T15:00:00Z" }
       expect(flash[:notice]).to eq("This occurrence deleted.")
       expect(Event.exists?(series.id)).to be(true)
       expect(series.reload.updated_by_id).to eq(admin.id)
@@ -349,14 +398,27 @@ RSpec.describe "Admin events gaps",
       )
     end
 
-    it "following: ends the series the day before the chosen occurrence" do
+    it "following: ends the series with the day before the chosen occurrence, and takes the place of its count" do
       delete delete_with_scope_admin_event_path(series),
-             params: { scope: "following", start_date: "2025-05-19 15:00" }
+             params: { scope: "following", start_date: "2025-05-19T15:00:00Z" }
       expect(flash[:notice]).to eq("This and following deleted.")
       expect(series.reload.updated_by_id).to eq(admin.id)
       expect(series.reload.recurrence_rule).to eq(
-        "DTSTART;TZID=America/Toronto:20250505T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5;UNTIL=20250518T150000Z"
+        "DTSTART;TZID=America/Toronto:20250505T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20250519T035959Z"
       )
+    end
+
+    it "following: a page still showing the series before an earlier cut does not bring occurrences back" do
+      following = lambda do |start|
+        delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: start }
+      end
+      following.call("2025-05-19T15:00:00Z")
+      cut = series.reload.recurrence_rule
+
+      following.call("2025-06-02T15:00:00Z")
+
+      expect(flash[:notice]).to eq("This and following deleted.")
+      expect(series.reload.recurrence_rule).to eq(cut)
     end
 
     it "single: an unparsable start_date is answered like a missing one and keeps the series" do
@@ -441,7 +503,11 @@ RSpec.describe "Admin events gaps",
   describe "publish and delete_drafts failure paths",
     mutant_expression: [
       "Admin::EventsController#publish",
+      "Admin::EventsController#publish_one",
       "Admin::EventsController#delete_drafts",
+      "Admin::EventsController#parse_view_range",
+      "Admin::EventsController#parse_view_time",
+      "Admin::EventsController#view_range_action?",
     ] do
     before { log_in!(admin) }
 
@@ -502,7 +568,14 @@ RSpec.describe "Admin events gaps",
 
   # ---------------------------------------------------------------- copy
 
-  describe "POST copy", mutant_expression: "Admin::EventsController#copy" do
+  describe "POST copy",
+    mutant_expression: %w[
+      Admin::EventsController#copy
+      Admin::EventsController#copy_dates
+      Admin::EventsController#parse_copy_date
+      Admin::EventsController#copy_published_events
+      Admin::EventsController#copy_event_as_draft
+    ] do
     before { log_in!(admin) }
 
     it "copies published non-recurring events (and their assignments) as drafts, skipping drafts and recurring ones" do

@@ -64,9 +64,10 @@ RSpec.describe Admin::KeysController, type: :controller do
                  key_type: :regular
                }
              }
-        expect(flash[:alert]).to eq(
-          "The key was not created. Space A space is required"
-        )
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(
+          @controller.instance_variable_get(:@key).errors.full_messages
+        ).to eq(["A space is required"])
       end
     end
   end

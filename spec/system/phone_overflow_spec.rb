@@ -8,29 +8,13 @@ require "rails_helper"
 # purpose (carousel, responsive table) is skipped; a part that is merely
 # clipped (the footer) is not.
 RSpec.describe "Public pages on a phone", type: :system, skip_bullet: true do
-  phone_width = 390
+  phone_width = PhoneCheck::WIDTH
   pages = %w[
     / /about /contact /calendar /hours /get_involved /resources /labs /explore /faq /help
     /terms_of_service /changelog /login /new /forgot_password /development_programs
     /licenses/common_creative_attribution /getting-started/setting-up-account /job_orders/landing
     /badges /learning_area /videos
   ]
-
-  crossing_elements = <<~JS
-    (function () {
-      var width = document.documentElement.clientWidth;
-      var scrolls = /(auto|scroll)/;
-      return Array.from(document.body.querySelectorAll("*")).filter(function (el) {
-        var r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0 || (r.right <= width + 1 && r.left >= -1)) return false;
-        for (var a = el; a && a !== document.body; a = a.parentElement) {
-          var s = getComputedStyle(a);
-          if (s.position === "fixed" || s.visibility === "hidden" || (a !== el && scrolls.test(s.overflowX))) return false;
-        }
-        return true;
-      }).map(function (el) { return el.tagName.toLowerCase() + "#" + el.id + "." + el.className; });
-    })()
-  JS
 
   before do
     stub_request(:post, %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/}).to_return(
@@ -47,7 +31,7 @@ RSpec.describe "Public pages on a phone", type: :system, skip_bullet: true do
       visit path
       expect(page).to have_css("footer")
       expect(page.evaluate_script("document.documentElement.clientWidth")).to be <= phone_width
-      expect(page.evaluate_script(crossing_elements)).to eq([])
+      expect(crossing_elements).to eq([])
     end
   end
 

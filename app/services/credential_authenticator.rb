@@ -7,8 +7,8 @@
 # password gets the same bad-credentials answer as an unknown login; a lapsed timed
 # lockout is cleared), then the password is checked with the failed-attempt bookkeeping
 # (User.authenticate; a correct password stored at a lower bcrypt cost than the current one is
-# stored again at the current cost), then a deactivated account and an unconfirmed one
-# are refused. No session or token work happens here; callers do their own.
+# stored again at the current cost), then the account answers for itself (User#sign_in_refusal:
+# a deactivated account and an unconfirmed one are refused). No session or token work happens here; callers do their own.
 #
 # Result#user is the authenticated User or nil; Result#refusal is nil (bad
 # credentials, or success), :locked, :inactive (deactivated: the name is a contract kept for the API
@@ -54,10 +54,11 @@ class CredentialAuthenticator
   end
   private_class_method :locked_answer
 
-  # The correct password was given: a deactivated account is refused first, then an unconfirmed one.
+  # The correct password was given: the account's own answer (User#sign_in_refusal) decides, so a deactivated
+  # account is refused first, then an unconfirmed one.
   def self.result_for(user)
-    return Result.new(refusal: :inactive, candidate: user) if user.deactivated_at
-    return Result.new(refusal: :unconfirmed, candidate: user) unless user.confirmed?
+    refusal = user.sign_in_refusal
+    return Result.new(refusal: refusal, candidate: user) if refusal
 
     Result.new(user: user, candidate: user)
   end
@@ -82,11 +83,24 @@ class CredentialAuthenticator
   end
   private_class_method :compare_dummy
 
-  # " or wait 5 minutes" for a timed (brute-force) lockout; nothing for an admin
-  # lock, which has no meaningful wait (99 years, or no end).
-  def self.lock_wait_suffix(user, verb = "wait")
-    return "" unless user&.timed_lockout?
+  # How long a timed (brute-force) lockout still lasts, in the current language; nil for an
+  # admin lock, which has no meaningful wait (99 years, or no end).
+  def self.lock_wait(user)
+    return unless user&.timed_lockout?
 
-    " or #{verb} #{ActionController::Base.helpers.distance_of_time_in_words(user.locked_until, Time.current)}"
+    ActionController::Base.helpers.distance_of_time_in_words(user.locked_until, Time.current)
+  end
+
+  # " or wait 5 minutes", the end of the English refusal that programs read; "" without a wait.
+  def self.lock_wait_suffix(user)
+    wait = lock_wait(user)
+    wait ? " or wait #{wait}" : ""
+  end
+
+  # The refusal of a locked account that programs read, from the site's JSON sign-in and from /api/v1: English
+  # whatever the request asks for, apart from the length of the wait.
+  def self.locked_message(user, support_email:)
+    "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or " \
+      "contact an administrator at #{support_email} to unlock your account#{lock_wait_suffix(user)}."
   end
 end

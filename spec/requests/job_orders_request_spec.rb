@@ -653,7 +653,10 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
 
   # ------------------------------------------------------- PATCH quote
 
-  describe "PATCH /job_orders/:id/quote", mutant_expression: "JobOrdersController#quote" do
+  describe "PATCH /job_orders/:id/quote",
+           mutant_expression: ["JobOrdersController#quote",
+                               "JobOrdersController#queue_quote_mail",
+                               "JobOrdersController#decline_quote"] do
     let(:order) { order_with_task!(owner: owner, status_key: :staff_approval) }
 
     def quote_params(order, task)
@@ -952,7 +955,10 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
     end
   end
 
-  describe "PATCH /job_orders/:id/processed special predicates", mutant_expression: "JobOrdersController#processed" do
+  describe "PATCH /job_orders/:id/processed special predicates",
+           mutant_expression: ["JobOrdersController#processed",
+                               "JobOrdersController#send_completion_mail",
+                               "JobOrdersController#completion_mail"] do
     before { http_login!(staff) }
 
     it "auto-pays (Paid status + payment_succeeded mail) when total_price is 0" do
@@ -1003,7 +1009,9 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
   # ("réapprouvée/re-approved") wording by counting the order's USER_APPROVAL
   # history rows (>1) — the `reminder` argument it receives is ignored for
   # wording purposes.
-  describe "PATCH /job_orders/:id/resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
+  describe "PATCH /job_orders/:id/resend_quote_email",
+           mutant_expression: ["JobOrdersController#resend_quote_email",
+                               "JobOrdersController#send_reminder_email"] do
     before { http_login!(staff) }
 
     it "records Sent a Quote Reminder and re-delivers the quote mail" do

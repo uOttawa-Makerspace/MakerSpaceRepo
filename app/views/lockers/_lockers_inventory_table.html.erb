@@ -64,9 +64,9 @@
                               class: 'form-select form-select-sm locker-inline-edit', aria: { label: t('common.names.locker_audience_of', specifier: locker.specifier) }, disabled: true, data: { locker_id: locker.id } %>
                     </td>
                     <!-- Searchable by Name, Username, Student ID, and Email -->
-                    <td data-search="<%= tenant ? "#{tenant.name} #{tenant.username} #{tenant.email} #{tenant.student_id}" : 'free unoccupied unassigned' %>">
+                    <td data-search="<%= tenant ? locker_tenant_search_text(tenant) : 'free unoccupied unassigned' %>">
                         <% if tenant %>
-                            <%= link_to tenant.username, user_path(tenant.username), class: 'link-primary fw-semibold text-decoration-none' %>
+                            <%= staff_user_link(tenant, attribute: :username, class: class_names('fw-semibold text-decoration-none', 'link-primary': !tenant.deleted?)) %>
                             <% if tenant.name.present? %>
                                 <small class="text-body-secondary d-block"><%= tenant.name %></small>
                             <% end %>
@@ -99,14 +99,8 @@
                     </td>
                     <td data-search="">
                         <% if current_rental %>
-                            <%= form_with url: toggle_contacted_locker_rental_path(current_rental), method: :patch do %>
-                                <div class="form-check form-switch m-0">
-                                    <%= check_box_tag "contacted_#{current_rental.id}", '1', current_rental.contacted_for_clearance,
-                                          class: 'form-check-input',
-                                          aria: { label: t('common.names.contacted_locker', specifier: locker.specifier) },
-                                          onchange: 'this.form.requestSubmit()' %>
-                                </div>
-                            <% end %>
+                            <%= render LockerContactedSwitchComponent.new(
+                                  rental: current_rental, label: t('common.names.contacted_locker', specifier: locker.specifier)) %>
                         <% else %>
                             <span class="text-body-secondary">&mdash;</span>
                         <% end %>

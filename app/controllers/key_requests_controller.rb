@@ -77,16 +77,7 @@ class KeyRequestsController < SessionsController
   # request after the last one).
   def update_steps
     @step = wizard_step
-    if params[:key_request].present?
-      normalize_boolean_fields
-      unless @key_request.update(key_request_params)
-        return redirect_to(key_request_steps_path(
-                             key_request_id: @key_request.id,
-                             step: @step == 1 ? 1 : (params[:step].to_i - 1)
-                           ),
-                           alert: validation_message(@key_request, "errors.key_requests.step_not_saved"))
-      end
-    end
+    return if params[:key_request].present? && !save_posted_answers
 
     if WIZARD_VIEWS.key?(@step)
       render WIZARD_VIEWS[@step]
@@ -117,30 +108,43 @@ class KeyRequestsController < SessionsController
     end
   end
 
-  def submit_key_request
-    if @key_request.submit
-      redirect_to key_request_path(@key_request.id),
-                  notice:
-                    "You have successfully submitted the key request form, please wait a few days for an admin to review your form."
-    else
-      redirect_to_first_step submit_refusal
-    end
+  # Saves the posted fields. When they were not saved, answers the request and returns false.
+  def save_posted_answers
+    normalize_boolean_fields
+    return true if @key_request.save_answers(key_request_params)
+
+    @key_request.errors.any? ? redirect_to_unsaved_step : refuse_edit
+    false
   end
 
-  # A request that failed validation names what is missing; one that is no longer in progress says so.
-  def submit_refusal
-    return validation_message(@key_request, "errors.key_requests.not_submitted") if @key_request.errors.any?
+  def redirect_to_unsaved_step
+    redirect_to key_request_steps_path(key_request_id: @key_request.id, step: @step == 1 ? 1 : @step - 1),
+                alert: validation_message(@key_request, "errors.key_requests.step_not_saved")
+  end
 
-    I18n.t("errors.key_requests.already_submitted")
+  # A request that failed validation goes back to the form naming what is missing; one that is no
+  # longer in progress goes to its own page, which the form's pages would send it on to anyway.
+  def submit_key_request
+    if @key_request.submit
+      redirect_to @key_request,
+                  notice:
+                    "You have successfully submitted the key request form, please wait a few days for an admin to review your form."
+    elsif @key_request.errors.any?
+      redirect_to_first_step validation_message(@key_request, "errors.key_requests.not_submitted")
+    else
+      redirect_to @key_request, alert: t("errors.key_requests.already_submitted")
+    end
   end
 
   # Once submitted, a request is changed only after an admin denies it (a denied request is
   # editable again).
   def ensure_editable
-    return if @key_request.editable_by_owner?
+    refuse_edit unless @key_request.editable_by_owner?
+  end
 
+  def refuse_edit
     state = @key_request.status_approved? ? "approved" : "submitted and waiting for approval"
-    redirect_to key_request_path(@key_request.id),
+    redirect_to @key_request,
                 alert: "This key request is already #{state}, so it cannot be edited. An admin must send it back before you can change it."
   end
 

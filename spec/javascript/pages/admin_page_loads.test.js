@@ -43,10 +43,8 @@ afterEach(() => {
 
 describe("contact info form over two loads of the same page", () => {
   const page = `
-    <input type="checkbox" id="closed">
-    <fieldset id="hours" data-toggled-by="#closed"></fieldset>
     <div id="openingHours"></div>
-    <div id="newOpeningHourSubForm" hidden><input name="CHILDINDEX"></div>
+    <template id="newOpeningHourSubForm"><input name="CHILDINDEX"></template>
     <button id="addNewOpeningHour"></button>`;
 
   it("adds one opening hour form per click", async () => {
@@ -55,70 +53,41 @@ describe("contact info form over two loads of the same page", () => {
     $("addNewOpeningHour").click();
     expect($("openingHours").children).toHaveLength(1);
   });
-
-  it("listens to the checkbox once and disables its fieldset", async () => {
-    await importOver(page, "contact_infos");
-    turboLoad();
-    const changes = vi.fn();
-    $("closed").addEventListener("change", changes);
-    turboLoad();
-    expect(changes).not.toHaveBeenCalled();
-    $("closed").checked = true;
-    $("closed").dispatchEvent(new Event("change"));
-    expect($("hours").disabled).toBe(true);
-  });
 });
 
 describe("contact info opening hours", () => {
   const page = `
-    <input type="checkbox" id="closed" checked>
-    <fieldset id="hours" data-toggled-by="#closed #missing"></fieldset>
     <div id="openingHours">
       <div class="alert"></div>
-      <div id="newOpeningHourSubForm" hidden>
+      <template id="newOpeningHourSubForm">
         <input name="hours[CHILDINDEX][title]" value="x">
-        <input type="checkbox" id="day_closed">
-        <fieldset class="day" data-toggled-by="#day_closed"></fieldset>
-      </div>
+      </template>
     </div>
     <button id="addNewOpeningHour"></button>`;
 
-  it("disables a fieldset whose checkbox starts checked, skipping a checkbox not on the page", async () => {
+  it("numbers each new form apart from the blocks already on the page, and shows it", async () => {
     await importOver(page, "contact_infos");
-    expect($("hours").disabled).toBe(true);
+    // A block the server rendered: its index is the number the list's children would give.
+    $("openingHours").insertAdjacentHTML(
+      "afterbegin",
+      '<input name="hours[2][title]">',
+    );
+    $("addNewOpeningHour").click();
+    $("addNewOpeningHour").click();
+    const added = $("openingHours").lastElementChild;
+    expect(added.querySelector("input[name]")).not.toBeNull();
+    const names = [
+      ...document.querySelectorAll("#openingHours input[name]"),
+    ].map((input) => input.name);
+    expect(new Set(names).size).toBe(3);
+    expect(names).not.toContain("hours[CHILDINDEX][title]");
   });
 
-  it("numbers a new form by the children already in the list, clears its fields and shows it", async () => {
+  it("keeps the values the template was rendered with", async () => {
     await importOver(page, "contact_infos");
     $("addNewOpeningHour").click();
     const added = $("openingHours").lastElementChild;
-    expect(added.id).toBe("");
-    expect(added.hidden).toBe(false);
-    const input = added.querySelector("input[name]");
-    expect(input.name).toBe("hours[1][title]");
-    expect(input.value).toBe("");
-
-    $("addNewOpeningHour").click();
-    expect(
-      $("openingHours").lastElementChild.querySelector("input[name]").name,
-    ).toBe("hours[2][title]");
-  });
-
-  it("binds the fieldsets of a new form to the first checkbox with the named id, not its own copy", async () => {
-    await importOver(page, "contact_infos");
-    $("addNewOpeningHour").click();
-    const added = $("openingHours").lastElementChild;
-    const fieldset = added.querySelector("fieldset.day");
-    const own = added.querySelector('input[type="checkbox"]');
-    own.checked = true;
-    own.dispatchEvent(new Event("change"));
-    expect(fieldset.disabled).toBe(false);
-
-    const first = document.querySelector("#day_closed");
-    expect(first.closest("#newOpeningHourSubForm")).not.toBeNull();
-    first.checked = true;
-    first.dispatchEvent(new Event("change"));
-    expect(fieldset.disabled).toBe(true);
+    expect(added.querySelector("input[name]").value).toBe("x");
   });
 });
 

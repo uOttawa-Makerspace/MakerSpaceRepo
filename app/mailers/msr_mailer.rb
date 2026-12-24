@@ -8,32 +8,47 @@ class MsrMailer < ApplicationMailer
     "TrainingAttendees.xlsx" => :generate_training_attendees_report
   }.freeze
 
-  def confirmation_email(user, hash)
+  # The +link+ of the mails below is a MailedLink request: the token is made here, when the mail is built.
+  def confirmation_email(user, link)
     @user = user
-    @hash = hash
+    @hash = link_token(link)
+    return skip_dead_link("confirmation_email", "user #{user.id}") unless @hash
+
     mail(to: @user.email)
   end
 
   # Sent to an address that already has an account when someone tries to sign up with it.
   # French first, then English. Nothing is sent when no account has the address any more.
   def sign_up_attempt_email(email)
-    @user = User.where("lower(email) = ?", email.to_s.strip.downcase).first
+    @user = User.holding_email(email).first
     return if @user.nil?
 
     @subject = "MakerRepo - #{I18n.t('msr_mailer.sign_up_attempt.subject', locale: :fr)} // #{I18n.t('msr_mailer.sign_up_attempt.subject', locale: :en)}"
     mail(to: @user.email, subject: @subject)
   end
 
-  def email_confirmation_email(new_email, user, token)
+  # Sent to an address that already has an account when a member asks to change theirs to it. It names no one.
+  # Nothing is sent when no account has the address any more.
+  def email_change_attempt_email(email)
+    return unless User.holding_email(email).exists?
+
+    mail(to: email)
+  end
+
+  def email_confirmation_email(new_email, user, link)
     @new_email = new_email
     @user = user
-    @token = token
-    mail(to: new_email, locale: user.locale)
+    @token = link_token(link)
+    return skip_dead_link("email_confirmation_email", "user #{user.id}") unless @token
+
+    mail(to: new_email, locale: user.locale, for_account: false)
   end
 
   def email_changed_email(user, old_email)
+    return if user.deleted?
+
     @user = user
-    mail(to: old_email, locale: user.locale)
+    mail(to: old_email, locale: user.locale, for_account: false)
   end
 
   # Tells a member that an admin changed their username, with the old and the new one and a link to the profile.
@@ -62,10 +77,12 @@ class MsrMailer < ApplicationMailer
     )
   end
 
-  def send_cc_money_email(email, cc, hash)
+  def send_cc_money_email(email, cc, link)
     @cc = cc
-    @hash = hash
-    mail(to: email) # subject from msr_mailer.send_cc_money_email.subject, in the recipient's language
+    @hash = link_token(link)
+    return skip_dead_link("send_cc_money_email", "cc_money #{link[:record].id}") unless @hash
+
+    mail(to: email, for_account: false) # subject from msr_mailer.send_cc_money_email.subject, in the recipient's language
   end
 
   def send_kit_email(user, pp)
@@ -102,7 +119,7 @@ class MsrMailer < ApplicationMailer
     @pp = oi.proficient_project
     @oi = oi
     @user = user
-    mail(to: @user.email)
+    mail(to: @user&.email)
   end
 
   def repo_report(repository, user)
@@ -116,11 +133,11 @@ class MsrMailer < ApplicationMailer
   end
 
   # Mail can wait in the queue or be retried for hours, so the link is checked when the mail is built: one
-  # whose link has expired is not sent (the person asks again).
-  def forgot_password(email, token)
-    return skip_expired_link("forgot_password", User.find_by(email: email)&.id) unless User.password_reset_link_valid?(token)
+  # whose link no longer applies is not sent (the person asks again).
+  def forgot_password(email, link)
+    @token = link_token(link) { User.password_reset_link_valid?(link) }
+    return skip_dead_link("forgot_password", "user #{reset_user_id(email, link).inspect}") unless @token
 
-    @token = token
     mail(to: email)
   end
 
@@ -167,6 +184,7 @@ class MsrMailer < ApplicationMailer
 
     mail(
       to: to,
+      for_account: false,
       subject: "CDEL Reports from #{start_date.to_date} to #{end_date.to_date}",
       body: ""
     )
@@ -193,22 +211,25 @@ class MsrMailer < ApplicationMailer
   # contact_email: the address the reporter typed, shown to the team when they chose to share it
   # (the mail itself always goes to +email+). account: the signed-in user, always shown to the
   # team because the typed name and contact details are not verified.
-  def issue_email(name, email, subject, comments, share_email, app_version = nil, contact_email: nil, account: nil)
-    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
+  def issue_email(name, email, subject, comments, share_email, app_version = nil, contact_email: nil, account: nil,
+                  type_of_request: nil)
+    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:, type_of_request:)
     mail(to: @email, subject: subject_for(@email, subject: @subject))
   end
 
   # The team's copy of a signed-in user's help request: the same mail as issue_email, in English.
   def issue_email_copy_to_team(name, email, subject, comments, share_email, app_version = nil, contact_email: nil,
-                               account: nil)
-    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
-    mail(to: "uottawa.makerepo@gmail.com", locale: :en, template_name: "issue_email",
+                               account: nil, type_of_request: nil)
+    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:, type_of_request:)
+    mail(to: "uottawa.makerepo@gmail.com", locale: :en, for_account: false, template_name: "issue_email",
          subject: I18n.t("msr_mailer.issue_email.subject", locale: :en, subject: @subject))
   end
 
   # Anonymous /api/v1 support requests: goes to the team only. The reporter's (unverified)
   # address is in Reply-To and the body, never To/Cc/Bcc, so this cannot relay mail to third parties.
-  def issue_email_to_team(name, email, subject, comments, app_version = nil, via: 'the MakerRepo app')
+  def issue_email_to_team(name, email, subject, comments, app_version = nil, via: 'the MakerRepo app',
+                          type_of_request: nil)
+    @type_of_request = type_of_request
     @name = name
     @email = email
     @via = via
@@ -237,14 +258,14 @@ class MsrMailer < ApplicationMailer
     @exam = exam
     @result = result
     @training_session = exam.training_session
-    email = @user.email
+    email = @user&.email
     mail(to: email)
   end
 
   # result: as for #finishing_exam. A fail with no retake says why (attempts used up, or no questions to
   # draw a retake from: add some) instead of saying nothing more is needed.
   def exam_results_staff(user, exam, result: exam.status.to_sym)
-    @user = user
+    @user = user || exam.display_user
     @exam = exam
     @result = result
     @training_session = exam.training_session
@@ -252,7 +273,8 @@ class MsrMailer < ApplicationMailer
     email = @staff.email
     mail(
       to: email,
-      subject: subject_for(email, name: @user.name.split.first.capitalize)
+      subject: subject_for(email, name: DisplayUser.marked(@user.name.split.first,
+                                                           deleted: @user.deleted?, locale: recipient_locale(email)))
     )
   end
 
@@ -266,10 +288,9 @@ class MsrMailer < ApplicationMailer
     volunteer_id,
     staff_id
   )
-    staff = (User.find(staff_id) if staff_id)
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    @volunteer = User.find(volunteer_id)
-    email_staff = (staff ? staff.email : "volunteer@makerepo.com")
+    @volunteer = User.unscoped.find(volunteer_id)
+    email_staff = staff_id ? User.unscoped.find(staff_id).email : "volunteer@makerepo.com"
     mail(
       to: email_staff,
       subject: subject_for(email_staff, task: @volunteer_task.localized_title(recipient_locale(email_staff)).capitalize)
@@ -281,14 +302,10 @@ class MsrMailer < ApplicationMailer
     volunteer_id,
     staff_id
   )
-    if staff_id
-      staff = User.find(staff_id)
-      @email_staff = staff.email
-    else
-      @email_staff = "volunteer@makerepo.com"
-    end
+    staff = User.find_by(id: staff_id) if staff_id
+    @email_staff = staff&.email || "volunteer@makerepo.com"
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    volunteer = User.find(volunteer_id)
+    volunteer = User.unscoped.find(volunteer_id)
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
@@ -299,7 +316,7 @@ class MsrMailer < ApplicationMailer
   def send_notification_for_task_request(volunteer_task_id, volunteer_id)
     @email_staff = "volunteer@makerepo.com"
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    volunteer = User.find(volunteer_id)
+    volunteer = User.unscoped.find(volunteer_id)
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
@@ -313,18 +330,18 @@ class MsrMailer < ApplicationMailer
     volunteer_task_request =
       VolunteerTaskRequest.find(volunteer_task_request_id)
     @volunteer_task = volunteer_task_request.volunteer_task
-    email_volunteer = volunteer_task_request.user.email
+    email_volunteer = volunteer_task_request.user&.email
     mail(
       to: email_volunteer,
       subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)
     )
   end
 
-  def unlock_account(user, user_hash)
-    return skip_expired_link("unlock_account", user.id) unless User.unlock_link_valid?(user_hash)
+  def unlock_account(user, link)
+    @user_hash = link_token(link) { User.unlock_link_valid?(link) }
+    return skip_dead_link("unlock_account", "user #{user.id}") unless @user_hash
 
     @user = user
-    @user_hash = user_hash
     mail(to: @user.email)
   end
 
@@ -343,7 +360,9 @@ class MsrMailer < ApplicationMailer
     end
   end
 
-  def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
+  def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:,
+                   type_of_request:)
+    @type_of_request = type_of_request
     @account = account
     @name = name
     @email = email
@@ -354,8 +373,22 @@ class MsrMailer < ApplicationMailer
     @app_version = app_version
   end
 
+  # The token for a MailedLink request, nil when the link no longer applies.
+  # A mail queued before mails were given requests holds a ready token, a String. The block says whether it still
+  # works; without one it is sent. Once no such mail is left in the queue, remove this branch, the blocks and
+  # reset_user_id's lookup by address.
+  def link_token(link)
+    return MailedLink.token(link) unless link.is_a?(String)
+
+    link if !block_given? || yield
+  end
+
+  def reset_user_id(email, link)
+    link.is_a?(String) ? User.find_by(email: email)&.id : link[:record].id
+  end
+
   # Building no mail makes Action Mailer deliver nothing. The token itself is never logged.
-  def skip_expired_link(mail_name, user_id)
-    Rails.logger.info("MsrMailer##{mail_name} not sent: its link expired before delivery (user #{user_id.inspect})")
+  def skip_dead_link(mail_name, record)
+    Rails.logger.info("MsrMailer##{mail_name} not sent: its link no longer applies (#{record})")
   end
 end

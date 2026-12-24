@@ -6,65 +6,40 @@
 
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteer_tasks_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteer_tasks') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page">
-            <%= truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30) %>
-          </li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-file-lines text-primary"></i>
-        <span><%= @volunteer_task.localized_title.to_s.capitalize %></span>
-      </h1>
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
+        current_crumb: truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30),
+        icon: "fa-file-lines",
+        title: @volunteer_task.localized_title.to_s.capitalize
+      ) do |header| %>
+    <% header.with_details do %>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <!-- Category Badge -->
-        <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle text-uppercase small">
-          <%= task_category_name(@volunteer_task.category, @volunteer_task.category.to_s.capitalize) %>
-        </span>
+        <%= render VolunteerCategoryBadgeComponent.new(category: @volunteer_task.category) %>
 
         <!-- Space Badge -->
-        <% if @volunteer_task.space&.name&.downcase&.include?("makerspace") %>
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
-            <i class="fa-solid fa-cube"></i>
-            <span><%= @volunteer_task.space.name.capitalize %></span>
-          </span>
-        <% else %>
-          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
-            <i class="fa-solid fa-industry"></i>
-            <span><%= @volunteer_task.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
-          </span>
-        <% end %>
+        <%= render VolunteerSpaceBadgeComponent.new(space: @volunteer_task.space) %>
 
         <!-- Task Status Badge -->
         <% if @volunteer_task.status == 'completed' %>
-          <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle px-2 py-1 small d-inline-flex align-items-center gap-1">
+          <%= render BadgeComponent.new(kind: :neutral, look: :soft, small: true, aligned: true, padding: :medium) do %>
             <i class="fa-solid fa-circle-check text-secondary"></i>
             <span><%= t('volunteer_area.shared.completed') %></span>
-          </span>
+          <% end %>
         <% elsif volunteer_joins.exists? %>
-          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 small d-inline-flex align-items-center gap-1">
+          <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
             <i class="fa-solid fa-hourglass-half text-warning"></i>
             <span><%= t('volunteer_area.tasks.show.in_progress_assigned', count: volunteer_joins.count) %></span>
-          </span>
+          <% end %>
         <% else %>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small d-inline-flex align-items-center gap-1">
+          <%= render BadgeComponent.new(kind: :success, look: :soft, small: true, aligned: true, padding: :medium) do %>
             <i class="fa-solid fa-lock-open text-success"></i>
             <span><%= t('volunteer_area.tasks.show.available_for_assignment') %></span>
-          </span>
+          <% end %>
         <% end %>
       </div>
-    </div>
-
-    <!-- Header Actions -->
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+    <% end %>
+    <% header.with_actions do %>
       <%= link_to volunteer_tasks_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-arrow-left"></i>
         <span><%= t('volunteer_area.shared.back_to_tasks') %></span>
@@ -76,16 +51,14 @@
           <span><%= t('volunteer_area.shared.edit_assign') %></span>
         <% end %>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Assignment Status / Action Banner -->
   <% if is_assigned_to_user %>
     <div class="alert alert-success border border-success-subtle bg-success-subtle text-success-emphasis rounded-3 shadow-sm mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 p-3 p-md-4">
       <div class="d-flex align-items-center gap-3">
-        <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-          <i class="fa-solid fa-user-check"></i>
-        </div>
+        <%= render IconCircleComponent.new("fa-user-check", kind: :success, look: :solid) %>
         <div>
           <h5 class="fw-bold mb-1"><%= t('volunteer_area.tasks.show.assigned_title') %></h5>
           <p class="small mb-0 opacity-75"><%= t('volunteer_area.tasks.show.assigned_body') %></p>
@@ -109,9 +82,7 @@
     </div>
   <% elsif @volunteer_task.status == "completed" %>
     <div class="alert alert-secondary border border-secondary-subtle bg-body-tertiary text-body-secondary rounded-3 shadow-sm mb-4 d-flex align-items-center gap-3 p-3 p-md-4">
-      <div class="rounded-circle bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-        <i class="fa-solid fa-flag-checkered"></i>
-      </div>
+      <%= render IconCircleComponent.new("fa-flag-checkered", kind: :neutral) %>
       <div>
         <h6 class="fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.tasks.show.completed_title') %></h6>
         <p class="small mb-0 text-body-secondary"><%= t('volunteer_area.tasks.show.completed_body') %></p>
@@ -120,9 +91,7 @@
   <% else %>
     <% unless current_user.staff? %>
       <div class="alert alert-info border border-info-subtle bg-info-subtle text-info-emphasis rounded-3 shadow-sm mb-4 d-flex align-items-center gap-3 p-3 p-md-4">
-        <div class="rounded-circle bg-info text-white d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-          <i class="fa-solid fa-circle-info"></i>
-        </div>
+        <%= render IconCircleComponent.new("fa-circle-info", kind: :info, look: :solid) %>
         <div>
           <h6 class="fw-bold mb-1"><%= t('volunteer_area.tasks.show.admin_assigned_title') %></h6>
           <p class="small mb-0 opacity-75"><%= t('volunteer_area.tasks.show.admin_assigned_body') %></p>
@@ -141,18 +110,18 @@
       
       <!-- Metrics Badges -->
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2 small d-inline-flex align-items-center gap-1">
+        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, aligned: true, padding: :large) do %>
           <i class="fa-solid fa-coins text-warning"></i>
           <span class="fw-bold"><%= t('volunteer_area.shared.cc_amount', cc: @volunteer_task.cc) %></span>
-        </span>
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 small d-inline-flex align-items-center gap-1">
+        <% end %>
+        <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :large) do %>
           <i class="fa-regular fa-clock text-primary"></i>
           <span class="fw-bold"><%= t('volunteer_area.shared.hours_long', hours: @volunteer_task.hours) %></span>
-        </span>
-        <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle rounded-pill px-3 py-2 small d-inline-flex align-items-center gap-1">
+        <% end %>
+        <%= render BadgeComponent.new(kind: :neutral, look: :muted, pill: true, small: true, aligned: true, padding: :large) do %>
           <i class="fa-solid fa-users text-secondary"></i>
           <span><%= t('volunteer_area.tasks.show.capacity', count: @volunteer_task.joins) %></span>
-        </span>
+        <% end %>
       </div>
     </div>
 
@@ -216,12 +185,13 @@
             <span class="small text-body-secondary fw-semibold text-uppercase d-block mb-2"><%= t('volunteer_area.tasks.show.responsible_staff') %></span>
             <div class="d-flex flex-wrap gap-2">
               <% if staff_joins.present? %>
-                <% staff_joins.each do |staff_join| %>
+                <% staff_joins.includes(:display_user).to_a.each do |staff_join| %>
+                  <% person = staff_join.display_user %>
                   <div class="d-inline-flex align-items-center gap-2 p-1 pe-3 border rounded-pill bg-body-secondary border-secondary-subtle">
                     <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
-                      <%= staff_join.user.name.first&.upcase || "S" %>
+                      <%= viewer_user_label(person) { person&.name }&.first&.upcase || "S" %>
                     </div>
-                    <%= link_to staff_join.user.name.titleize, user_path(staff_join.user.username), class: "fw-semibold text-body-emphasis text-decoration-none small" %>
+                    <%= viewer_user_label(person) { staff_user_link(person, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-primary text-white rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.staff') %></span>
                   </div>
                 <% end %>
@@ -238,12 +208,13 @@
             <span class="small text-body-secondary fw-semibold text-uppercase d-block mb-2"><%= t('volunteer_area.tasks.show.assigned_volunteers') %></span>
             <div class="d-flex flex-wrap gap-2">
               <% if volunteer_joins.present? %>
-                <% volunteer_joins.each do |volunteer_join| %>
+                <% volunteer_joins.includes(:display_user).to_a.each do |volunteer_join| %>
+                  <% person = volunteer_join.display_user %>
                   <div class="d-inline-flex align-items-center gap-2 p-1 pe-3 border rounded-pill bg-body-secondary border-secondary-subtle">
                     <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
-                      <%= volunteer_join.user.name.first&.upcase || "V" %>
+                      <%= viewer_user_label(person) { person&.name }&.first&.upcase || "V" %>
                     </div>
-                    <%= link_to volunteer_join.user.name.titleize, user_path(volunteer_join.user.username), class: "fw-semibold text-body-emphasis text-decoration-none small" %>
+                    <%= viewer_user_label(person) { staff_user_link(person, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.volunteer') %></span>
                   </div>
                 <% end %>

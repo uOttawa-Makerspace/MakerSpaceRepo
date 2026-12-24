@@ -6,7 +6,15 @@ require "rails_helper"
 # Money and lockers (locker specifics: locker_orders_paid_job_spec.rb). `hook` stores the payload the way the
 # webhook does (ProcessedOrder.receive!) and runs the job once. Every error is retried by the job: a run that
 # fails leaves the order received with its attempt counted and a retry queued.
-RSpec.describe ApplyProcessedOrderJob, type: :job do
+RSpec.describe ApplyProcessedOrderJob, type: :job,
+  mutant_expression: [
+    "ApplyProcessedOrderJob*",
+    "ProcessedOrder.start_run!",
+    "ProcessedOrder.record_failure!",
+    "ProcessedOrder.report_attempt",
+    "ProcessedOrder.report_unrecorded",
+    "ProcessedOrder.refusal_note",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
   include ActiveJob::TestHelper
 
@@ -156,7 +164,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
       hook(payload)
       expect_retry
 
-      stub_shopify_credentials! # the config is fixed: the fake credentials are back
+      restore_credentials! # the config is fixed: the fake credentials are back
       prime_shopify_context!
       stub_shopify_graphql("query NodeMetafields", { "node" => { "metafields" => { "edges" => [
         { "node" => { "namespace" => "makerepo", "key" => "membership_db_reference", "value" => pending.id.to_s } }
@@ -177,7 +185,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
   describe "membership path",
            mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier::MembershipHandler",
-                               "ShopOrderApplier::Handler"] do
+                               "ShopOrderApplier::Handler", "ProcessedOrder.refusal_note"] do
     let!(:pending) { create(:membership, user: user, membership_tier: tier, status: "pending", start_date: nil, end_date: nil) }
     let(:reports) { [] }
 
@@ -470,9 +478,18 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
   # An order is applied as a whole or not at all, and every error is retried: nothing is lost because the payload
   # is stored. Decisions (the order names something that does not exist) apply what can be applied and are reported.
   describe "the inbox contract",
-           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier", "ShopOrderApplier::LockerHandler",
-                               "ShopOrderApplier::MembershipHandler", "ShopOrderApplier::CcMoneyHandler",
-                               "ShopOrderApplier::Handler"] do
+           mutant_expression: [
+             "ApplyProcessedOrderJob",
+             "ShopOrderApplier",
+             "ShopOrderApplier::LockerHandler",
+             "ShopOrderApplier::MembershipHandler",
+             "ShopOrderApplier::CcMoneyHandler",
+             "ShopOrderApplier::Handler",
+             "ProcessedOrder.start_run!",
+             "ProcessedOrder.record_failure!",
+             "ProcessedOrder.report_attempt",
+             "ProcessedOrder.report_unrecorded",
+           ] do
     let(:reports) { [] }
 
     before { allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] } }
@@ -921,6 +938,28 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
         allow_any_instance_of(Membership).to receive(:mark_paid_if_pending).and_call_original
         perform(order)
         expect([order.reload.status, pending.reload.status]).to eq(["applied", "paid"])
+      end
+    end
+  end
+
+  describe "run twice" do
+    let(:token) { (Time.current + ProcessedOrder::LEASE).floor(6) }
+    let!(:stored_order) do
+      payload = JSON.parse(cc_payload(email: user.email, quantity: 3).merge(id: 7500).to_json)
+      ProcessedOrder.receive!(provider: "shopify", order_id: "7500", topic: "orders/paid", payload: payload,
+                              name: nil).first
+    end
+
+    # Run twice with the same lease token, as a duplicate delivery of the job would.
+    it_behaves_like "a job that is safe to run twice" do
+      before { stored_order.update!(leased_until: token) }
+
+      let(:run_job) { -> { described_class.perform_now(stored_order.id, token) } }
+      let(:stored_state) do
+        lambda do
+          SafeToRunTwice.table(ProcessedOrder, CcMoney, Membership, LockerRental, LockerPayment, PaymentCheckout,
+                               PaymentLedgerEntry, AdminChange)
+        end
       end
     end
   end

@@ -82,6 +82,51 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
     end
   end
 
+  describe "requests of a deleted account" do
+    let(:gone) do
+      create(:user, :volunteer_with_volunteer_program, name: "Gone Helper", username: "gonehelper")
+    end
+    let!(:pending) { create(:volunteer_task_request, :not_processed, user: gone, volunteer_task: task) }
+    let!(:processed) { create(:volunteer_task_request, :approved, user: gone, volunteer_task: task) }
+
+    before do
+      gone.update_columns(deleted: true)
+      vol_login!(create(:user, :staff))
+    end
+
+    def rows(pane)
+      Nokogiri::HTML(response.body).css("#{pane} tbody tr")
+    end
+
+    it "lists them for staff, marked, without a profile link, and able to be answered" do
+      get volunteer_task_requests_path
+
+      %w[#pending-pane #processed-pane].each do |pane|
+        expect(rows(pane).size).to eq(1)
+        expect(rows(pane).text.squish).to include("Gone Helper (deleted account)", "@gonehelper")
+        expect(rows(pane).css("a[href$='/gonehelper']")).to be_empty
+      end
+      expect(rows("#pending-pane").css("form").size).to eq(2)
+      expect(response.body).to include(CGI.escapeHTML(
+        I18n.t("confirmations.volunteer_tasks.deny_request", name: "Gone Helper (deleted account)")))
+    end
+
+    it "keeps the name and the profile link of a live account" do
+      gone.update_columns(deleted: false)
+
+      get volunteer_task_requests_path
+
+      expect(rows("#pending-pane").css("a[href$='/gonehelper']").text.strip).to eq("Gone Helper")
+    end
+
+    it "finds them by name in both searches" do
+      get search_pending_volunteer_task_requests_path(search_pending: "gone help")
+      expect(response.body).to include("Gone Helper (deleted account)")
+      get search_processed_volunteer_task_requests_path(search_processed: "gonehelper")
+      expect(response.body).to include("Gone Helper (deleted account)")
+    end
+  end
+
   describe "GET search_pending / search_processed (partials)",
     mutant_expression: [
       "VolunteerTaskRequestsController#search_pending",
@@ -113,6 +158,71 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       expect(response).to redirect_to(root_path)
       get search_processed_volunteer_task_requests_path
       expect(response).to redirect_to(root_path)
+    end
+  end
+
+  # The search results are answered without the page around them and replace one list of the page, so their
+  # page links must lead back to the page.
+  describe "page links of a searched list",
+    mutant_expression: ["VolunteerTaskRequestsController#paginate_list", "VolunteerTaskRequestsController#index"] do
+    before { vol_login!(create(:user, :staff)) }
+
+    def requests!(count, title, approval)
+      Array.new(count) do |i|
+        create(:volunteer_task_request, user: volunteer, approval: approval,
+          volunteer_task: create(:volunteer_task, title: "#{title} #{i}"))
+      end
+    end
+
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    def rows(list)
+      page.css("#{list} tbody tr").size
+    end
+
+    def follow_page_two(key)
+      link = page.css("a[href*='#{key}=2']").first
+      expect(link).to be_present
+      expect(URI.parse(link["href"]).path).to eq(volunteer_task_requests_path)
+      get link["href"]
+    end
+
+    { "pending" => nil, "processed" => true }.each do |tab, approval|
+      it "shows page two of the searched #{tab} list on the page, on its tab, with the search applied and typed in" do
+        requests!(16, "Sweeping", approval)
+        requests!(1, "Painting", approval)
+        get public_send(:"search_#{tab}_volunteer_task_requests_path", "search_#{tab}": "sweeping")
+
+        follow_page_two("page_#{tab}")
+
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css("##{tab}-pane")["class"].split).to include("active")
+        expect(page.at_css("##{tab}-tab")["class"].split).to include("active")
+        expect(page.at_css("input#search_#{tab}")["value"]).to eq("sweeping")
+        expect(rows("##{tab}-pane")).to eq(1)
+        expect(page.at_css("##{tab}-pane tbody").text).to match(/sweeping/i)
+      end
+    end
+
+    it "stays on the pending tab from a page that had been on page two of the processed list" do
+      requests!(16, "Sweeping", nil)
+      requests!(16, "Painting", true)
+      get volunteer_task_requests_path(page_processed: 2)
+
+      follow_page_two("page_pending")
+
+      expect(page.at_css("#pending-pane")["class"].split).to include("active")
+      expect(rows("#pending-pane")).to eq(1)
+      expect(rows("#processed-pane")).to eq(1)
+    end
+
+    it "leaves both search fields empty without a search" do
+      get volunteer_task_requests_path
+
+      fields = page.css("input#search_pending, input#search_processed")
+      expect(fields.map { |field| field["value"].to_s }).to eq(["", ""])
     end
   end
 
@@ -489,6 +599,32 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       vol_login!(create(:user, :admin))
       expect { approve!("true") }.to change(CcMoney, :count).by(1).and change(VolunteerHour, :count).by(1)
       expect(req.reload.approval).to be(true)
+    end
+
+    it "approves a deleted account's request as any other: hours and CC money paid, nobody mailed" do
+      join = create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer)
+      volunteer.update_columns(deleted: true)
+      vol_login!(create(:user, :staff))
+
+      expect { approve!("true") }.to change(CcMoney, :count).by(1).and change(VolunteerHour, :count).by(1)
+
+      expect(response).to redirect_to(volunteer_task_requests_path)
+      expect(flash[:notice]).to eq("Task request updated")
+      expect(req.reload.approval).to be(true)
+      expect(join.reload).to have_attributes(active: false, state: "completed")
+      expect([CcMoney.last.user_id, CcMoney.last.cc]).to eq([volunteer.id, 12])
+      expect(VolunteerHour.last).to have_attributes(user_id: volunteer.id, total_time: 3.5, approval: true)
+      expect(vol_deliveries).to be_empty
+    end
+
+    it "rejects a deleted account's request: nothing paid, nobody mailed" do
+      volunteer.update_columns(deleted: true)
+      vol_login!(create(:user, :staff))
+
+      expect { approve!("false") }.not_to(change { [CcMoney.count, VolunteerHour.count] })
+
+      expect(req.reload.approval).to be(false)
+      expect(vol_deliveries).to be_empty
     end
 
     it "500s for an orphan request (no user)" do

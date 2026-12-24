@@ -17,7 +17,7 @@ RSpec.describe "Google Calendar service account" do
     end
   end
 
-  [ShadowingHour, SubSpaceBooking, GoogleCalendar::EventPublisher].each do |owner|
+  [ShadowingHour, GoogleCalendar::ServiceAccount, GoogleCalendar::EventPublisher].each do |owner|
     it "#{owner}.authorizer signs in with the credentials' key and fetches a token" do
       expect(owner.authorizer).to be(creds)
 
@@ -28,6 +28,20 @@ RSpec.describe "Google Calendar service account" do
       expect(key_sent["default_connection"]).to be_a(Faraday::Connection)
       expect(creds).to have_received(:sub=).with("volunteer@makerepo.com")
       expect(creds).to have_received(:fetch_access_token!)
+    end
+  end
+
+  describe "GoogleCalendar::ServiceAccount.configured?" do
+    let(:key) { GoogleCalendar::ServiceAccount::KEY_FIELDS.index_with { |field| "#{field} value" } }
+
+    it "is true only when every key field is set" do
+      expect(GoogleCalendar::ServiceAccount.configured?(key)).to be(true)
+      expect(GoogleCalendar::ServiceAccount.configured?(key.merge(private_key: ""))).to be(false)
+      expect(GoogleCalendar::ServiceAccount.configured?({})).to be(false)
+    end
+
+    it "reads this environment's credentials by default" do
+      expect(GoogleCalendar::ServiceAccount.configured?).to be(true)
     end
   end
 end

@@ -1,7 +1,7 @@
 class LearningModuleTrackController < DevelopmentProgramsController
   def index
-    @skills = Skill.includes(trainings: :learning_modules)
-    @certifications = current_user.certifications.includes(training_session: :training)
+    @skills = Skill.includes(trainings: :learning_modules).order(:id)
+    @certifications = current_user.certifications_with_training
     @remaining_trainings = current_user.remaining_trainings
   end
 

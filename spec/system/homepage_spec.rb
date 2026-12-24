@@ -56,7 +56,7 @@ RSpec.describe "Homepage", type: :system do
     expect(page).to have_css("#home-hours a.fc-button[href='#{hours_path}']")
     expect(page).to have_css("#exploreCarousel .card-title", text: "Featured Gizmo")
     expect(page).to have_css("#storeCarousel a[href='https://makerstore.ca/collections/filament']", text: "Filament")
-    expect(page).to have_css("#storeCarousel a[href='https://makerstore.ca']", text: "Makerstore")
+    expect(page).to have_css("#storeCarousel a[href='https://makerstore.ca']", text: "MakerStore")
     expect(page).to have_css(".workshop-card .workshop-title", text: "Intro to Soldering")
     expect(page).to have_css("#home-big-newsletter a.btn", text: /sign up|subscribe/i)
 

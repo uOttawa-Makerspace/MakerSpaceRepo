@@ -237,7 +237,7 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       it "rejects a blank name" do
         expect { post admin_teams_path, params: { team: { name: "" }, captain: member.id } }.not_to change(Team, :count)
         expect(response).to redirect_to(new_admin_team_path)
-        expect(flash[:alert]).to eq("The team was not created. Name A team name is required.")
+        expect(flash[:alert]).to eq("The team was not created. A team name is required.")
       end
     end
 
@@ -269,7 +269,7 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       it "redirects to edit with an alert for a blank name" do
         patch admin_team_path(team), params: { team: { name: "" }, captain: captain.id }
         expect(response).to redirect_to(edit_admin_team_path)
-        expect(flash[:alert]).to eq("The team was not updated. Name A team name is required.")
+        expect(flash[:alert]).to eq("The team was not updated. A team name is required.")
         expect(team.reload.name).to eq("Alpha")
       end
 

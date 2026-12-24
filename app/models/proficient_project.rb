@@ -1,9 +1,9 @@
 # frozen_string_literal: true
-require "uri"
 
 class ProficientProject < ApplicationRecord
   include Translatable
   include RemovableAttachments
+  include WikiLinks
   # Each session holds the certification it awarded, so a project with sessions cannot be deleted.
   has_many :proficient_project_sessions, dependent: :restrict_with_error
   belongs_to :training, optional: true
@@ -85,19 +85,6 @@ class ProficientProject < ApplicationRecord
         removed = video.video.attachments.where(id: ids).destroy_all
         video.destroy if removed.any? && !video.reload.video.attached?
       end
-    end
-  end
-
-  def extract_urls
-    URI.extract(description)
-  end
-
-  def extract_valid_urls
-    extract_urls.uniq.select do |url|
-      uri = URI.parse(url)
-      uri.host == "wiki.makerepo.com" || uri.host&.end_with?(".wiki.makerepo.com")
-    rescue URI::InvalidURIError
-      false
     end
   end
 end

@@ -7,14 +7,25 @@ require "rails_helper"
 RSpec.describe "Pages that show a deleted user", type: :request,
   mutant_expression: [
     "Admin::KeysController*",
+    "Admin::SpacesController#edit",
+    "Admin::TeamsController*",
     "CommentsController*",
+    "CouponCodesController*",
     "DisplayUser*",
     "JobOrdersController*",
+    "KeyCertificationsController#show",
     "KeyRequestsController*",
+    "OrderItemsController*",
     "OrdersController*",
+    "PrinterIssuesController*",
+    "PrintersController#staff_printers",
+    "PrintersController#staff_printers_updates",
+    "ProficientProjectsController*",
+    "Staff::ProficientProjectSessionsController*",
     "ProjectProposalsController*",
     "RepositoriesController*",
     "Staff::TapBoxConsoleController*",
+    "VolunteerTasksController*",
     "VolunteersController*",
   ] do
   let(:admin) { create(:user, :admin) }
@@ -79,16 +90,25 @@ RSpec.describe "Pages that show a deleted user", type: :request,
       delete_account!(gone)
     end
 
-    it "names the deleted volunteer and shows the email to staff" do
+    it "names the deleted volunteer to staff, without the email" do
       sign_in!(staff)
       get shadowing_shifts_volunteers_path
 
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Gone Person (deleted account)", "gone.person@uottawa.ca")
+      expect(page_text).to include("Gone Person (deleted account)")
+      expect(response.body).not_to include("gone.person@uottawa.ca")
       expect(response.body).to include(ERB::Util.html_escape(I18n.t("confirmations.shadowing_shifts.cancel_for", name: "Gone Person (deleted account)")))
       name = Nokogiri::HTML(response.body).at_css("span.fw-bold.text-body-emphasis.d-block.lh-sm.small")
       expect(name.text).to eq("Gone Person (deleted account)")
       expect(response.body).not_to include(user_path(username: "goneperson"))
+    end
+
+    it "shows staff the email of a live volunteer" do
+      gone.update_columns(deleted: false)
+      sign_in!(staff)
+      get shadowing_shifts_volunteers_path
+
+      expect(page_text).to include("gone.person@uottawa.ca")
     end
 
     it "does not show a volunteer the list of other volunteers' shifts" do
@@ -97,6 +117,37 @@ RSpec.describe "Pages that show a deleted user", type: :request,
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Gone Person", "gone.person@uottawa.ca", "goneperson")
+    end
+  end
+
+  describe "proficient project session (staff)", mutant_expression: "Staff::ProficientProjectSessionsController#show" do
+    let(:approver) { create(:user, :admin, name: "Ada Approver", email: "ada.approver@uottawa.ca") }
+    let(:record) do
+      create(:proficient_project_session, user: approver, certification: create(:certification, user: gone))
+    end
+
+    def open_record
+      sign_in!(staff)
+      get staff_proficient_project_session_path(record)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "leaves the email of a deleted earner empty and keeps the approver's" do
+      record
+      delete_account!(gone)
+      open_record
+
+      expect(page_text).to include("Gone Person (deleted account)", "ada.approver@uottawa.ca")
+      expect(response.body).not_to include("gone.person@uottawa.ca")
+    end
+
+    it "leaves the email of a deleted approver empty and keeps the earner's" do
+      record
+      delete_account!(approver)
+      open_record
+
+      expect(page_text).to include("Ada Approver (deleted account)", "gone.person@uottawa.ca")
+      expect(response.body).not_to include("ada.approver@uottawa.ca")
     end
   end
 
@@ -280,6 +331,361 @@ RSpec.describe "Pages that show a deleted user", type: :request,
       expect(response).to have_http_status(:found)
       expect(comment.reload.upvote).to eq(1)
       expect(Upvote.where(comment_id: comment.id, user_id: voter.id).count).to eq(1)
+    end
+  end
+
+  describe "space managers (admin)", mutant_expression: "Admin::SpacesController#edit" do
+    it "keeps a deleted manager, marked and with the button that removes them" do
+      join = SpaceManagerJoin.create!(user: gone_supervisor, space: space)
+      delete_account!(gone_supervisor)
+      sign_in!(admin)
+      get edit_admin_space_path(space)
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Gone Supervisor (deleted account)")
+      expect(response.body).not_to include(user_path(username: "gonesupervisor"))
+      expect(response.body).to include("space_manager_join_id=#{join.id}")
+    end
+  end
+
+  describe "team pages (admin)", mutant_expression: "Admin::TeamsController*" do
+    let(:team) { Team.create!(name: "Makers") }
+
+    before do
+      TeamMembership.create!(team: team, user: create(:user, name: "Here Person"), role: :captain)
+      TeamMembership.create!(team: team, user: gone, role: :regular_member)
+      delete_account!(gone)
+      sign_in!(admin)
+    end
+
+    it "opens the team and its captain choice with a deleted member" do
+      get admin_team_path(team)
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Here Person")
+
+      get edit_admin_team_path(team)
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Here Person")
+    end
+  end
+
+  describe "redeemed coupon codes (admin)", mutant_expression: "CouponCodesController*" do
+    it "names a deleted redeemer without a profile link" do
+      create(:coupon_code, user: gone)
+      delete_account!(gone)
+      sign_in!(admin)
+      get coupon_codes_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Gone Person (deleted account)")
+      expect(response.body).not_to include(user_path(username: "goneperson"))
+    end
+  end
+
+  describe "printer issues (staff)", mutant_expression: "PrinterIssuesController*" do
+    let!(:open_issue) { create(:printer_issue, reporter: gone) }
+
+    before do
+      create(:printer_issue, :inactive, reporter: gone)
+      delete_account!(gone)
+      sign_in!(staff)
+    end
+
+    it "names a deleted reporter on the open and the closed lists" do
+      get printer_issues_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text.scan("Gone Person (deleted account)").size).to eq(2)
+    end
+
+    it "names a deleted reporter with the username on the issue page" do
+      get printer_issue_path(open_issue)
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Reporter: goneperson (deleted account) - Gone Person (deleted account)")
+    end
+
+    it "gives no reporter name for a deleted account in the JSON list" do
+      get printer_issues_path(format: :json)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["issues"].pluck("reporter")).to eq([nil, nil])
+    end
+  end
+
+  describe "printer pages (staff)",
+    mutant_expression: ["PrintersController#staff_printers", "PrintersController#staff_printers_updates"] do
+    before do
+      PrinterSession.create!(user: gone, printer: create(:printer, :Random), in_use: true)
+      delete_account!(gone)
+      sign_in!(staff)
+    end
+
+    it "names the deleted user of the last session on the assignment page" do
+      get staff_printers_printers_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("User: goneperson (deleted account)")
+    end
+
+    it "names the deleted user of a running session and links no profile" do
+      get staff_printers_updates_printers_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("goneperson (deleted account)")
+      expect(response.body).not_to include(user_path(username: "goneperson"))
+    end
+
+    it "fills in no username for the failed-print mail, which goes to a live account only" do
+      get staff_printers_updates_printers_path
+
+      buttons = Nokogiri::HTML(response.body).css(".print-failed-button")
+      expect(buttons.map { |button| button["data-username"] }).to eq([""])
+    end
+  end
+
+  describe "proficient project submissions (admin)",
+    mutant_expression: ["ProficientProjectsController*", "OrderItemsController*"] do
+    let!(:item) do
+      create(:order_item, order: create(:order, :completed, user: gone), status: "Waiting for approval")
+    end
+
+    before do
+      delete_account!(gone)
+      sign_in!(admin)
+    end
+
+    it "keeps a deleted member's waiting submission, named and without a profile link" do
+      get requests_proficient_projects_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("goneperson (deleted account)")
+      expect(response.body).not_to include(user_path(username: "goneperson"))
+    end
+
+    it "names the member in the submission's dialog" do
+      get order_item_order_item_modal_path(item)
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("User: goneperson (deleted account)")
+    end
+
+    def decide(action)
+      ActionMailer::Base.deliveries.clear
+      perform_enqueued_jobs do
+        post "/proficient_projects/#{action}_project",
+             params: { oi_id: item.id, order_item: { admin_comments: "Seen" } }
+      end
+    end
+
+    def expect_stored(status, flash_key, message)
+      expect(response).to redirect_to(requests_proficient_projects_path)
+      expect(flash[flash_key]).to eq(I18n.t("proficient_projects.flash.#{message}"))
+      expect(item.reload).to have_attributes(status: status, admin_comments: "Seen")
+    end
+
+    it "stores an approval with its badge, and mails nobody" do
+      decide("approve")
+
+      expect_stored("Awarded", :notice, "approved")
+      expect(Certification.where(user_id: gone.id, active: true).count).to eq(1)
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "stores a revocation, and mails nobody" do
+      decide("revoke")
+
+      expect_stored("Revoked", :alert_yellow, "revoked")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    { "approve" => "passed", "revoke" => "failed" }.each do |action, outcome|
+      it "still mails a member whose account exists once on #{action}" do
+        gone.update_columns(deleted: false)
+        decide(action)
+
+        mail = ActionMailer::Base.deliveries.sole
+        expect(mail.to).to eq(["gone.person@uottawa.ca"])
+        expect(mail.html_part&.body&.decoded || mail.body.decoded).to include(outcome)
+      end
+    end
+  end
+
+  describe "key certification page (admin)", mutant_expression: "KeyCertificationsController#show" do
+    it "names a deleted owner" do
+      certification = create(:key_certification, user: gone)
+      delete_account!(gone)
+      sign_in!(admin)
+      get key_certification_path(certification)
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Gone Person (deleted account)")
+    end
+  end
+
+  describe "volunteer tasks", mutant_expression: "VolunteerTasksController*" do
+    let(:task) { create(:volunteer_task, space: space) }
+
+    before do
+      { gone_supervisor => "Staff", gone => "Volunteer" }.each do |user, type|
+        VolunteerTaskJoin.create!(volunteer_task: task, user: user, user_type: type, state: "joined", active: true)
+      end
+      delete_account!(gone, gone_supervisor)
+      sign_in!(admin)
+    end
+
+    it "names the deleted responsible staff member on the task cards" do
+      get volunteer_tasks_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Gone Supervisor (deleted account)")
+    end
+
+    it "names the deleted staff member and volunteer on the task page, without profile links" do
+      get volunteer_task_path(task)
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Gone Supervisor (deleted account)", "Gone Person (deleted account)")
+      expect(response.body).not_to include(user_path(username: "goneperson"), user_path(username: "gonesupervisor"))
+    end
+
+    it "shows a volunteer a neutral label on the task cards" do
+      sign_in!(create(:user, :volunteer_with_volunteer_program))
+      get volunteer_tasks_path
+
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Deleted user")
+      expect(response.body).not_to include("Gone Supervisor", "gonesupervisor")
+    end
+
+    it "shows a volunteer a neutral label for both on the task page" do
+      sign_in!(create(:user, :volunteer_with_volunteer_program))
+      get volunteer_task_path(task)
+
+      expect(response).to have_http_status(:ok)
+      # Once for each person: the circles beside the names hold the first letter only.
+      expect(page_text.scan("Deleted user").size).to eq(2)
+      expect(response.body).not_to include("Gone Person", "Gone Supervisor", "goneperson", "gonesupervisor")
+    end
+  end
+
+  describe "job order page of a deleted customer (staff)", mutant_expression: "JobOrdersController#show" do
+    before { seed_job_statuses! }
+
+    let(:service) { create(:job_service, internal_price: 10, external_price: 15) }
+    let(:order) { make_job_order!(owner: gone) }
+    let(:task) do
+      order.job_tasks.create!(title: "Print", job_type: service.job_service_group.job_type, job_service: service)
+    end
+
+    # The service price in the quote form of the order, once its customer's account is deleted.
+    def shown_service_price
+      delete_account!(gone)
+      sign_in!(staff)
+      get job_order_path(order)
+      Nokogiri::HTML(response.body).at_css("#task_#{task.id}_service_price")["value"].to_f
+    end
+
+    it "opens with the priced services of its tasks" do
+      task.create_job_task_quote!(price: 1, service_price: 4, service_quantity: 1)
+
+      expect(shown_service_price).to eq(4)
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Name: Gone Person (deleted account)")
+    end
+
+    it "suggests the internal price for an internal customer" do
+      gone.update_columns(identity: "undergrad")
+      task.create_job_task_quote!(price: 1, service_quantity: 1)
+
+      expect(shown_service_price).to eq(10)
+    end
+
+    it "suggests the external price for a customer from outside" do
+      task.create_job_task_quote!(price: 1, service_quantity: 1)
+
+      expect(shown_service_price).to eq(15)
+    end
+  end
+
+  describe "locker tables (staff and admin)" do
+    let(:gone) do
+      create(:user, name: "Gone Person", username: "goneperson", email: "gone.person@uottawa.ca", student_id: "7654321")
+    end
+    let!(:rental) { create(:locker_rental, :active, rented_by: gone) }
+
+    before do
+      allow(LockerOption).to receive(:locker_product_info).and_return({ variants: {} })
+      sign_in!(admin)
+    end
+
+    def inventory_renter_cell
+      get lockers_path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css("tr[data-locker-id='#{rental.locker_id}'] td")[4]
+    end
+
+    def rental_table_renter_cells
+      get admin_locker_rentals_path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css("table[data-datatable] tbody tr td:nth-child(3)")
+    end
+
+    it "marks a deleted renter in the inventory, unlinked, and searches only by what the row shows" do
+      delete_account!(gone)
+      cell = inventory_renter_cell
+
+      expect(cell.text.squish).to eq("goneperson (deleted account) Gone Person")
+      expect(cell.css("a, .link-primary")).to be_empty
+      expect(cell["data-search"].squish).to eq("Gone Person goneperson (deleted account)")
+    end
+
+    it "keeps a live renter linked and searchable by name, username, email and student number" do
+      cell = inventory_renter_cell
+
+      expect(cell.text.squish).to eq("goneperson Gone Person")
+      expect(cell.css("a.link-primary").map { |a| a["href"] }).to eq([user_path("goneperson")])
+      expect(cell["data-search"]).to eq("Gone Person goneperson gone.person@uottawa.ca 7654321")
+    end
+
+    it "marks a deleted renter in the rental tables, unlinked" do
+      delete_account!(gone)
+      cells = rental_table_renter_cells
+
+      expect(cells.map { |cell| cell.text.squish }).to eq(["goneperson (deleted account)"])
+      expect(cells.css("a")).to be_empty
+    end
+
+    it "keeps a live renter linked in the rental tables" do
+      cells = rental_table_renter_cells
+
+      expect(cells.map { |cell| cell.text.squish }).to eq(["goneperson"])
+      expect(cells.css("a").map { |a| a["href"] }).to eq([user_path("goneperson")])
+    end
+
+    def add_deleted_renters(number)
+      number.times do
+        renter = create(:locker_rental, :active).rented_by
+        delete_account!(renter)
+      end
+    end
+
+    it "loads deleted renters of the inventory without a query per row" do
+      delete_account!(gone)
+      problems = ListPageQueries.problems(
+        load_page: -> { get(lockers_path) }, add_rows: method(:add_deleted_renters),
+        rows_shown: -> { Nokogiri::HTML(response.body).css("tr[data-locker-id]").size }
+      )
+      expect(problems).to eq([])
+    end
+
+    it "loads deleted renters of the rental tables without a query per row" do
+      delete_account!(gone)
+      problems = ListPageQueries.problems(
+        load_page: -> { get(admin_locker_rentals_path) }, add_rows: method(:add_deleted_renters),
+        rows_shown: -> { Nokogiri::HTML(response.body).css("table[data-datatable] tbody tr").size }
+      )
+      expect(problems).to eq([])
     end
   end
 

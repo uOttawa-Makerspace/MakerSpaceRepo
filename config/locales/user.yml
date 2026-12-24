@@ -1,11 +1,21 @@
 en:
   users:
+    keys_tab:
+      owned: "List of Keys owned by %{name}:"
+      supervised: "List of Keys being supervised by %{name}:"
+      none: None
+      number_of_kind: "%{kind} #%{number}"
+      number_in_space: "Key #%{number}, %{space}"
     unlinked_card_menu:
       not_set: RFID card not set
       recent_cards: Recent non-registered cards
       tapped_at: "Tapped at %{space} %{time} ago"
       unknown_space: unknown
       none: No recent unlinked cards
+    change_email:
+      confirmation_sent: "A confirmation email has been sent to the new email"
+      own_address: "That is already your email address."
+      rate_limited: "Too many requests, please try again later."
     show:
       more_info: More information
       joined_on: Joined on
@@ -47,6 +57,12 @@ en:
         full_time: Full time
         current_semester: Enrolled this semester
         checked_at: "checked %{date}"
+      certifications:
+        training: "Training"
+        trainer: "Trainer"
+        created_on: "Created on"
+        action: "Action"
+        none: "No certifications yet."
       # The admin Account tab on a member's profile: password reset link, rename form and delete button
       rename:
         reset_intro: "Send a password reset email to the user associated with this account. This will auto-fill and auto-submit the password reset email."
@@ -54,7 +70,7 @@ en:
         rename_label: "Rename user to:"
         rename_submit: "Update username"
         deleted: "User is deleted."
-        delete_warning: "Deleting a user will erase all associated data including certifications, repositories, etc."
+        delete_warning: "Deleting an account hides it. Nothing the person did is deleted. Their repositories pass to another member, or are hidden if there is none. An admin can restore the account."
         delete_button: "Delete User"
 
     # User#identity_readable. The student phrases take the identity name and the year of study,
@@ -75,12 +91,22 @@ en:
 
 fr:
   users:
+    keys_tab:
+      owned: "Clés détenues par %{name} :"
+      supervised: "Clés supervisées par %{name} :"
+      none: Aucune
+      number_of_kind: "%{kind} n° %{number}"
+      number_in_space: "Clé n° %{number}, %{space}"
     unlinked_card_menu:
       not_set: Carte RFID non configurée
       recent_cards: Cartes récentes non enregistrées
       tapped_at: "Passée à %{space} il y a %{time}"
       unknown_space: lieu inconnu
       none: Aucune carte récente non associée
+    change_email:
+      confirmation_sent: "Un courriel de confirmation a été envoyé à la nouvelle adresse."
+      own_address: "C'est déjà votre adresse courriel."
+      rate_limited: "Trop de demandes. Veuillez réessayer plus tard."
     show:
       more_info: Plus d'information
       joined_on: Inscrit le
@@ -122,13 +148,19 @@ fr:
         full_time: Temps plein
         current_semester: Inscrit ce trimestre
         checked_at: "vérifié le %{date}"
+      certifications:
+        training: "Formation"
+        trainer: "Formateur"
+        created_on: "Créée le"
+        action: "Action"
+        none: "Aucune certification pour le moment."
       rename:
         reset_intro: "Envoyer un courriel de réinitialisation du mot de passe à l'utilisateur de ce compte. Le formulaire de réinitialisation sera rempli et envoyé automatiquement."
         reset_link: "Aller au formulaire de réinitialisation"
         rename_label: "Nouveau nom d'utilisateur :"
         rename_submit: "Renommer"
         deleted: "L'utilisateur est supprimé."
-        delete_warning: "Supprimer un utilisateur effacera toutes les données associées, y compris les certifications, les dépôts, etc."
+        delete_warning: "Supprimer un compte le masque. Rien de ce que la personne a fait n'est supprimé. Ses dépôts passent à un autre membre, ou sont masqués s'il n'y en a aucun. Un administrateur peut restaurer le compte."
         delete_button: "Supprimer l'utilisateur"
 
     identity_readable:

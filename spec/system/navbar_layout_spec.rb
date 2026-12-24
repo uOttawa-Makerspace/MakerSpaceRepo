@@ -169,7 +169,7 @@ RSpec.describe "Main navbar layout", type: :system, skip_bullet: true do
         var brand = document.querySelector("nav.navbar .navbar-brand").getBoundingClientRect();
         var toggler = document.querySelector("#navbar-toggle-button").getBoundingClientRect();
         return { oneLine: toggler.top < brand.bottom && brand.top < toggler.bottom,
-                 height: document.querySelector("#sticky-header").offsetHeight };
+                 height: document.querySelector("#site-header").offsetHeight };
       })()
     JS
   end

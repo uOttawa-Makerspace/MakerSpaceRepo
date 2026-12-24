@@ -18,21 +18,21 @@
       <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.questions')) %>
 
       <div class="table-responsive">
-        <table class="table sessions-table table-striped">
+        <table class="table sessions-table table-striped" data-controller="table-sort">
         <thead class="table-primary">
            <tr>
-             <th><%= t('questions.index.date_submitted') %> <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
-             <th><%= t('questions.index.category') %> <span onclick="sortTable('sessions-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-             <th><%= t('questions.index.level') %> <span onclick="sortTable('sessions-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-             <th><%= t('questions.index.description') %> <span onclick="sortTable('sessions-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-             <th><%= t('questions.index.created_by') %><span onclick="sortTable('sessions-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+             <%= render SortableHeaderComponent.new(t('questions.index.date_submitted')) %>
+             <%= render SortableHeaderComponent.new(t('questions.index.category')) %>
+             <%= render SortableHeaderComponent.new(t('questions.index.level')) %>
+             <%= render SortableHeaderComponent.new(t('questions.index.description')) %>
+             <%= render SortableHeaderComponent.new(t('questions.index.created_by')) %>
              <th class="action-header"><%= t('questions.index.action') %></th>
            </tr>
         </thead>
          <tbody>
           <% @questions.each do |q| %>
             <tr>
-              <td>
+              <td data-sort-as="<%= date_sort_key(q.created_at) %>">
                 <%= l(q.created_at, format: :question_created_on) %>
                 <br>
                 <%= l(q.created_at, format: :exam_time).downcase %>
@@ -51,7 +51,7 @@
 
               <td class="username">
                 <% if q.user %>
-                  <%= link_to q.user.name.titleize, user_path(q.user.username) %>
+                  <%= link_to q.user.name, user_path(q.user.username) %>
                 <% else %>
                   <%= t('users.deleted_user') %>
                 <% end %>

@@ -197,7 +197,8 @@ RSpec.describe Event, type: :model do
       expect(GoogleCalendar::EventDeleteJob).not_to have_been_enqueued
     end
 
-    describe "#push_to_google_later" do
+    describe "#push_to_google_later",
+             mutant_expression: ["Event#assign_google_event_id", "Event#push_to_google_later"] do
       it "stores a Google id on a new event and queues one push" do
         event = create(:event, space: space, created_by: creator, google_event_id: nil)
         event.push_to_google_later
@@ -229,6 +230,28 @@ RSpec.describe Event, type: :model do
         event.push_to_google_later
         expect(GoogleCalendar::EventPushJob).not_to have_been_enqueued
         expect(event.reload.google_event_id).to be_nil
+      end
+
+      it "gives an id to that event only, and leaves the record unchanged" do
+        event = create(:event, google_event_id: nil)
+        other = create(:event, google_event_id: nil)
+
+        event.push_to_google_later
+
+        expect(event.google_event_id).to eq(event.class.find(event.id).google_event_id)
+        expect(event.google_event_id).to match(/\A\h{32}\z/)
+        expect(event).not_to be_changed
+        expect(other.reload.google_event_id).to be_nil
+      end
+
+      it "takes the id already stored when the record was read before it got one" do
+        event = create(:event, google_event_id: nil)
+        described_class.where(id: event.id).update_all(google_event_id: "stored") # another process
+
+        event.push_to_google_later
+
+        expect(event.google_event_id).to eq("stored")
+        expect(event.reload.google_event_id).to eq("stored")
       end
     end
 
@@ -268,6 +291,25 @@ RSpec.describe Event, type: :model do
   describe "#feed_row" do
     let(:alex) { create(:user, :staff, name: "Alex One") }
     let(:blair) { create(:user, :staff, name: "Blair Two") }
+
+    it "shows the draft marker in the title, the training and language, and an assignment without a user" do
+      event = create(:event, :training, space: space, created_by: creator, title: "Board", draft: true,
+                                        language: "French")
+      create(:event_assignment, event: event, user: alex).update_column(:user_id, nil)
+
+      row = event.reload.feed_row({})
+
+      expect(row[:title]).to eq("✎ Board")
+      expect(row[:extendedProps]).to include(trainingId: event.training_id, language: "French", name: "Training",
+                                             course_name: event.course_name, assignedUsers: [{ id: nil, name: nil }])
+    end
+
+    it "is all day for whole days" do
+      event = build_event(start_time: Time.zone.local(2027, 3, 14), end_time: Time.zone.local(2027, 3, 15))
+      row = event.feed_row({})
+      expect(row[:allDay]).to be(true)
+      expect(row.values_at(:start, :end)).to eq(["2027-03-14T00:00:00-05:00", "2027-03-15T00:00:00-04:00"])
+    end
 
     it "draws a one-off event with no assignee as unassigned on grey" do
       event = create(:event, space: space, created_by: creator, event_type: "shift", title: "Desk", description: "Front",
@@ -315,6 +357,16 @@ RSpec.describe Event, type: :model do
   describe ".publish_drafts" do
     let(:editor) { create(:user, :admin) }
     let(:range) { Time.utc(2027, 4, 1)..Time.utc(2027, 4, 3) }
+
+    it "leaves an event that is already live alone" do
+      live = create(:event, space: space, created_by: creator,
+                            start_time: Time.utc(2027, 4, 2, 14), end_time: Time.utc(2027, 4, 2, 15))
+
+      published, failed = described_class.publish_drafts(space.id, range, by: editor)
+
+      expect([published, failed]).to eq([[], []])
+      expect(live.reload.updated_by).to be_nil
+    end
 
     def draft(**attrs)
       create(:event, :draft, space: space, created_by: creator, start_time: Time.utc(2027, 4, 2, 14),
@@ -472,5 +524,189 @@ RSpec.describe Event, "event_type values", type: :model do
       record.valid?
       expect(record.errors.full_messages_for(:event_type)).to eq(["Type d'événement doit être l'un des types proposés par le calendrier"])
     end
+  end
+end
+
+RSpec.describe Event, ".preload_title_trainings", type: :model do
+  it "loads the training and course only of the trainings whose title names the assignees" do
+    titled = create(:event, :training, title: "Training")
+    create(:event_assignment, event: titled)
+    renamed = create(:event, :training, title: "Laser morning")
+    create(:event_assignment, event: renamed)
+    unassigned = create(:event, :training, title: "Training")
+    meeting = create(:event, title: "Meeting")
+    create(:event_assignment, event: meeting)
+    events = described_class.where(id: [titled, renamed, unassigned, meeting]).order(:id).to_a
+
+    described_class.preload_title_trainings(events)
+
+    loaded = events.map { |event| [event.association(:training).loaded?, event.association(:course_name).loaded?] }
+    expect(loaded).to eq([[true, true], [false, false], [false, false], [false, false]])
+    names = [titled.training.name, titled.course_name.name]
+    expect(events.first.display_title).to start_with("#{names[0]} (#{names[1]} - English) for ")
+  end
+end
+
+RSpec.describe Event, "#titled_by_assignees?", type: :model do
+  it "is only for an event left at its type's name that has someone assigned" do
+    event = create(:event, title: "Meeting")
+    expect(event.titled_by_assignees?).to be(false)
+
+    create(:event_assignment, event: event)
+    expect(event.reload.titled_by_assignees?).to be(true)
+
+    event.title = "Board"
+    expect(event.titled_by_assignees?).to be(false)
+  end
+end
+
+RSpec.describe Event, ".feed_range_too_long?", type: :model do
+  let(:from) { RecurrenceRule::ZONE.local(2027, 3, 1) }
+
+  it "allows the longest span plus the hour a clock change can add, and no more" do
+    limit = from + (Event::MAX_FEED_RANGE + 1.hour).to_i # seconds, not calendar days
+
+    expect(described_class.feed_range_too_long?(from, from + 1.day)).to be(false)
+    expect(described_class.feed_range_too_long?(from, limit)).to be(false)
+    expect(described_class.feed_range_too_long?(from, limit + 1.second)).to be(true)
+  end
+end
+
+RSpec.describe Event, "#split_occurrence!", type: :model do
+  let(:staff) { create(:user, :staff) }
+  let(:editor) { create(:user, :admin) }
+  let(:series) do
+    create(:event, :recurring, start_time: Time.utc(2025, 5, 5, 15), end_time: Time.utc(2025, 5, 5, 16))
+  end
+  let(:excluded) { Time.utc(2025, 5, 12, 15) }
+  let!(:rule) { "#{series.recurrence_rule}\nEXDATE:20250512T150000Z" }
+  let(:replacement) { build(:event, space: series.space, title: "Moved") }
+
+  it "gives the series the rule, records the editor and saves the replacement with its staff" do
+    series.split_occurrence!(excluded, replacement, [staff.id], by: editor)
+
+    expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: editor)
+    expect(replacement.reload.users).to eq([staff])
+  end
+
+  it "says it saved, for the opened occurrence too" do
+    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(true)
+  end
+
+  it "says it saved when no opened occurrence is named" do
+    expect(series.split_occurrence!(excluded, replacement, [], by: editor)).to be(true)
+  end
+
+  it "keeps what was excluded from the series since it was loaded" do
+    series
+    Event.find(series.id).update!(recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20250519T150000Z")
+
+    series.split_occurrence!(excluded, replacement, [], by: editor)
+
+    expect(series.reload.recurrence_rule).to end_with("\nEXDATE:20250519T150000Z\nEXDATE:20250512T150000Z")
+  end
+
+  it "saves nothing when the opened occurrence was taken out since the series was loaded" do
+    series
+    Event.find(series.id).update!(recurrence_rule: rule)
+
+    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(false)
+    expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: nil)
+    expect(replacement).to be_new_record
+  end
+
+  it "keeps the series as it was, and no replacement, when a staff member is refused" do
+    original = series.recurrence_rule
+
+    expect { series.split_occurrence!(excluded, replacement, [0], by: editor) }.to raise_error(ActiveRecord::RecordInvalid)
+
+    expect(series.reload).to have_attributes(recurrence_rule: original, updated_by: nil)
+    expect(described_class.where(title: "Moved")).to be_empty
+  end
+end
+
+RSpec.describe Event, "#my_calendar_background", type: :model do
+  let(:event) { create(:event) }
+
+  it "is plain blue when nobody is assigned" do
+    expect(event.my_calendar_background({})).to eq("#3788d8")
+  end
+
+  it "is the stripes of the assignees' colours, blue for one without a colour" do
+    first, = create_list(:event_assignment, 2, event: event).map(&:user_id)
+
+    expect(event.reload.my_calendar_background(first => "#ff0000"))
+      .to eq("linear-gradient(to right, #ff0000 0.0%, #ff0000 50.0%, #3788d8 50.0%, #3788d8 100.0%);")
+  end
+end
+
+RSpec.describe Event, "#google_calendar", type: :model do
+  it "is the calendar of the space when the recorded one is empty, and the recorded one otherwise" do
+    space = create(:space, name: "Makerspace")
+
+    expect(build(:event, space: space, google_calendar_id: "").google_calendar)
+      .to eq("c_g1bk6ctpenjeko2dourrr0h6pc@group.calendar.google.com")
+    expect(build(:event, space: space, google_calendar_id: "recorded").google_calendar).to eq("recorded")
+  end
+end
+
+RSpec.describe Event, ".destroy_drafts!", type: :model do
+  let(:space) { create(:space) }
+  let(:range) { Time.utc(2027, 4, 1)..Time.utc(2027, 4, 2) }
+
+  def draft(**attributes)
+    create(:event, :draft, space: space,
+                           start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11), **attributes)
+  end
+
+  it "deletes only the space's one-off drafts that start in the range, oldest record first" do
+    blank = draft(recurrence_rule: "", google_event_id: "g1")
+    none = draft(google_event_id: "g2")
+    kept = [draft(recurrence_rule: "RRULE:FREQ=DAILY;COUNT=2"), draft(space: create(:space)),
+            draft(start_time: Time.utc(2027, 4, 5, 10), end_time: Time.utc(2027, 4, 5, 11)), draft(draft: false)]
+
+    copies = described_class.destroy_drafts!(space.id, range)
+
+    expect(copies.map(&:event_id)).to eq([blank.id, none.id])
+    expect(copies.map(&:google_event_id)).to eq(%w[g1 g2])
+    expect(described_class.all).to match_array(kept)
+  end
+end
+
+RSpec.describe Event, "#start_time_must_be_before_end_time", type: :model do
+  it "says nothing about the order when a time is missing, and refuses equal or reversed times" do
+    now = Time.utc(2027, 4, 1, 10)
+    [[nil, now], [now, nil], [nil, nil]].each do |start_time, end_time|
+      event = build(:event, start_time: start_time, end_time: end_time)
+      event.valid?
+      expect(event.errors.details[:start_time]).not_to include(error: :before_end_time), [start_time, end_time].inspect
+    end
+
+    [now, now - 1.minute].each do |end_time|
+      event = build(:event, start_time: now, end_time: end_time)
+      expect(event).not_to be_valid
+      expect(event.errors.details[:start_time]).to eq([{ error: :before_end_time }])
+    end
+
+    expect(build(:event, start_time: now, end_time: now + 1.minute)).to be_valid
+  end
+end
+
+RSpec.describe Event, "#check_recurrence_rule?", type: :model do
+  it "is for a changed rule and for publishing a draft, not for going back to draft or another change" do
+    event = create(:event, :draft)
+    expect(event.check_recurrence_rule?).to be_falsey
+
+    event.recurrence_rule = "RRULE:FREQ=DAILY"
+    expect(event.check_recurrence_rule?).to be(true)
+
+    event.reload.draft = false
+    expect(event.check_recurrence_rule?).to be(true)
+
+    live = create(:event)
+    live.draft = true
+    expect(live.check_recurrence_rule?).to be_falsey
+    live.reload.title = "Other"
+    expect(live.check_recurrence_rule?).to be_falsey
   end
 end

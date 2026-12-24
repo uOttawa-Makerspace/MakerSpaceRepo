@@ -29,7 +29,7 @@ RSpec.describe "Rich text editor names", type: :request, mutant_expression: "Tri
     editors_on(edit_admin_job_type_path(create(:job_type)), 2)
     editors_on(new_admin_key_path, 1)
     editors_on(edit_admin_key_path(create(:key, space: create(:space))), 1)
-    editors_on(new_admin_contact_info_path, 4)
+    editors_on(new_admin_contact_info_path, 2) # its footers; the headers are plain text
     editors_on(edit_admin_contact_info_path(create(:contact_info)), 4)
     editors_on(admin_settings_path, 2)
   end

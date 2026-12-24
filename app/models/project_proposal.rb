@@ -53,6 +53,8 @@ class ProjectProposal < ApplicationRecord
   # The client types the form offers. A proposal sent without one keeps none.
   CLIENT_TYPES = ["Organization / Organisation", "Individual / Individuel"].freeze
   validates :client_type, inclusion: { in: CLIENT_TYPES }, allow_nil: true
+  # The levels of client interest the form offers.
+  CLIENT_INTERESTS = ["Low / Faible", "Medium / Moyen", "High / Élevé"].freeze
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
@@ -70,61 +72,34 @@ class ProjectProposal < ApplicationRecord
           order(t[:year].desc.nulls_last, t[:season].asc.nulls_last, t[:title].asc, t[:id].asc)
         end
 
+  # A text search as this viewer may run it: what it looks in, and the order it ranks by, follow searched_columns.
   scope :search,
-        ->(query) do
+        ->(query, viewer:) do
           normalized = query&.strip&.downcase
           return all if normalized.blank?
 
-          n = ActiveRecord::Base.connection.quote(normalized)
+          columns = searched_columns(viewer)
 
-          similar = where(<<~SQL, normalized: normalized)
-            similarity(LOWER(title), :normalized) > 0.15
-            OR similarity(LOWER(client), :normalized) > 0.15
-            OR similarity(LOWER(description), :normalized) > 0.15
-            OR similarity(LOWER(username), :normalized) > 0.15
-          SQL
+          similar = where(columns.map { "similarity(LOWER(#{it}), :normalized) > 0.15" }.join(" OR "), normalized:)
+          found = matching_text(normalized, *columns).or(similar)
 
-          matching_text(normalized, :title, :client, :description, :username)
-            .or(similar)
-            .order(Arel.sql("#{text_contains_sql(:title, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:client, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:username, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:description, normalized)} DESC"))
-            .order(Arel.sql("similarity(LOWER(title),       #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(client),      #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(username),    #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(description), #{n}) DESC"))
+          containing = columns.map { Arel.sql(text_contains_sql(it, normalized)).desc }
+          term = Arel::Nodes.build_quoted(normalized)
+          alike = columns.map { Arel::Nodes::NamedFunction.new("similarity", [arel_table[it].lower, term]).desc }
+          found.order(*containing, *alike)
         end
 
-  validates :username,
-            presence: {
-              message: 'Veuillez entrer votre nom / Please enter your name.'
-            }
+  # A proposal's client information (the client's name and type among it) is for signed-in people.
+  def self.client_visible_to?(user) = user.persisted?
 
-  validates :title,
-            presence: {
-              message:
-                'Veuillez entrer le titre du projet / Please enter the project\'s title'
-            }
+  # The columns a viewer's text search reads, in the order it ranks by.
+  def self.searched_columns(viewer)
+    columns = %i[title client username description]
+    client_visible_to?(viewer) ? columns : columns - %i[client]
+  end
 
-  validates :email,
-            presence: {
-              message:
-                'Veuillez entrer votre addresse couriel / Please enter your email address'
-            }
-
-  validates :client,
-            presence: {
-              message:
-                'Veuillez entrer le nom du client / Please enter the client\'s name'
-            }
-
-  validates :project_cost,
-            numericality: {
-              greater_than_or_equal_to: 0,
-              message:
-                'Coût prévu du projet invalide / Estimated cost can not be below 0'
-            }
+  validates :username, :title, :email, :client, presence: true
+  validates :project_cost, numericality: { greater_than_or_equal_to: 0, message: :invalid_project_cost }
 
   validate :season_and_year_together, if: -> { season_changed? || year_changed? }
 
@@ -171,8 +146,13 @@ class ProjectProposal < ApplicationRecord
     [id, title_in_database.to_s.parameterize.presence].compact.join('-')
   end
 
+  # A season and a semester as the reader's language names them.
+  def self.season_label(season) = I18n.t(season, scope: "project_proposal.seasons")
+
+  def self.semester_label(season, year) = "#{season_label(season)} #{year}"
+
   def active_semester_label
-    "#{season.capitalize} #{year}" if season && year
+    self.class.semester_label(season, year) if season && year
   end
 
   # Saves this new proposal as a revision of +original+. It shares the original's photo and file blobs (nothing is
@@ -196,13 +176,7 @@ class ProjectProposal < ApplicationRecord
   end
 
   def approval_status
-    if approved?
-      'Yes'
-    elsif not_approved?
-      'No'
-    else
-      'Not validated'
-    end
+    I18n.t(approved || "pending", scope: "project_proposal.approval_status")
   end
 
   # The photos in upload order (by attachment id). Sorts the attachments already loaded when they

@@ -1,8 +1,16 @@
 #!/usr/bin/env ruby
 # Merge the per-worker SimpleCov results (coverage/<n>/.resultset.json written by
 # bin/parallel_rspec) into one report at coverage/index.html.
+#
+#   bin/coverage_collate           write the report
+#   bin/coverage_collate --floor   and exit 2 when less is covered than FLOOR. For the whole suite only, as in CI's
+#                                  coverage job: one shard or a few spec files cover less.
 require "bundler/setup"
 require "simplecov"
+
+# Percent of app/ and lib/. Raise it when coverage has risen, with the numbers in
+# spec/config/coverage_floor_spec.rb; lowering it is an edited check.
+FLOOR = { line: 99.6, branch: 97.9 }.freeze
 
 results = Dir[File.expand_path("../coverage/*/.resultset.json", __dir__)]
 abort "coverage_collate: no coverage/*/.resultset.json found (run with COVERAGE=1)" if results.empty?
@@ -11,6 +19,7 @@ SimpleCov.collate(results, "rails") do
   coverage_dir "coverage"
   enable_coverage :branch
   primary_coverage :line
+  minimum_coverage(FLOOR) if ARGV.include?("--floor")
   # count only app/ and lib/ (the rails profile already drops spec, config, db)
   add_filter { |src| !src.filename.start_with?("#{SimpleCov.root}/app/", "#{SimpleCov.root}/lib/") }
 end

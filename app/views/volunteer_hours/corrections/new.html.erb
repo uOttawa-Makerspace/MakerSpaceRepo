@@ -1,0 +1,43 @@
+<% provide(:title, t('volunteer_area.hours.correction.title')) %>
+<div class="py-3 py-md-4">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path],
+                 [t('volunteer_area.hours.per_user.title'), volunteer_hour_per_user_volunteer_hours_path(query: @member.username)]],
+        current_crumb: t('volunteer_area.hours.correction.title'),
+        icon: "fa-pen-to-square",
+        title: t('volunteer_area.hours.correction.title')
+      ) %>
+
+  <div class="col-12 col-md-8 col-lg-6">
+    <% if @volunteer_hour.errors.any? %>
+      <%= render AlertComponent.new(kind: :danger, role: "alert") do %>
+        <%= ErrorSentences.of(@volunteer_hour) %>
+      <% end %>
+    <% end %>
+
+    <dl class="row">
+      <dt class="col-sm-4"><%= t('volunteer_area.hours.correction.member') %></dt>
+      <dd class="col-sm-8"><%= @member.name %></dd>
+      <dt class="col-sm-4"><%= t('volunteer_area.hours.correction.task') %></dt>
+      <dd class="col-sm-8"><%= link_to @volunteer_hour.volunteer_task.localized_title, volunteer_task_path(@volunteer_hour.volunteer_task) %></dd>
+      <dt class="col-sm-4"><%= t('volunteer_area.shared.date') %></dt>
+      <dd class="col-sm-8"><%= l(@volunteer_hour.date_of_task, format: :volunteer_day) %></dd>
+      <dt class="col-sm-4"><%= t('volunteer_area.hours.correction.stored') %></dt>
+      <dd class="col-sm-8" data-stored-hours><%= @volunteer_hour.total_time %></dd>
+    </dl>
+
+    <% if @volunteer_hour.volunteer_task.cc.to_i.positive? %>
+      <p><%= t('volunteer_area.hours.correction.cc_unchanged') %></p>
+    <% end %>
+
+    <%= form_with url: volunteer_hour_correction_path(@volunteer_hour), method: :post do %>
+      <%= hidden_field_tag :seen, @volunteer_hour.total_time %>
+      <%= label_tag :hours, t('volunteer_area.hours.correction.hours'), class: 'form-label' %>
+      <%= number_field_tag :hours, @hours, min: 0, max: VolunteerHour::MAX_HOURS, step: '0.01', required: true,
+                           class: 'form-control mb-3' %>
+      <%= submit_tag t('common.save'), name: nil, class: 'btn btn-primary' %>
+      <%= link_to t('volunteer_area.shared.cancel'),
+                  volunteer_hour_per_user_volunteer_hours_path(query: @member.username), class: 'btn btn-link' %>
+    <% end %>
+  </div>
+</div>

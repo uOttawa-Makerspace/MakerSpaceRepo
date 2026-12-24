@@ -210,4 +210,13 @@ RSpec.describe CdelReportJob, type: :job do
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end
+
+  describe "run twice" do
+    around { |example| travel_to(zone.local(2026, 11, 5, 12, 0)) { example.run } }
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { described_class.perform_now(month: "2026-09") } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Setting) } }
+    end
+  end
 end
