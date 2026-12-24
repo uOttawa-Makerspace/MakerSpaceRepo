@@ -6,7 +6,7 @@
   <div class="dropdown-menu" aria-labelledby="<%= menu_id %>">
     <h5 class="dropdown-header text-center"><%= t('users.unlinked_card_menu.recent_cards') %></h5>
     <% cards.each do |card, space| %>
-      <%= button_to card_label(card, space), link_path(card), method: :put, class: 'dropdown-item' %>
+      <%= button_to card_label(card, space), link_path, params: { card_number: card.card_number }, method: :put, class: 'dropdown-item' %>
     <% end %>
     <% if cards.empty? %>
       <p class="dropdown-item-text text-body-secondary mb-0"><%= t('users.unlinked_card_menu.none') %></p>
