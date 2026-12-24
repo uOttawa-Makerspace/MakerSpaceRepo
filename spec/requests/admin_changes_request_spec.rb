@@ -100,6 +100,36 @@ RSpec.describe "Admin change history", type: :request, mutant_expression: "Admin
     end
   end
 
+  describe "flag changes" do
+    before do
+      record(:flag_added, at: start, flags: ["late"])
+      record(:flag_removed, at: start + 1.minute, flags: ["late"])
+      record(:flag_removed, at: start + 2.minutes, flags: %w[keys tools])
+      record(:flag_removed, at: start + 3.minutes, flags: [])
+      login!(admin)
+    end
+
+    def changes_in_words = listed_changes.map { |row| row[2] }
+    def kinds_offered = Nokogiri::HTML(response.body).css("select#kind option").map(&:text)
+
+    it "are listed in words and offered by the filter" do
+      get admin_admin_changes_path
+
+      expect(changes_in_words).to eq(["Flag removed (it had no text)", "2 flags removed: keys; tools",
+                                      "1 flag removed: late", "Flag added: late"])
+      expect(kinds_offered).to include("Flag added", "Flag removed")
+    end
+
+    it "are listed in French" do
+      get admin_admin_changes_path, params: { locale: "fr" }
+
+      expect(changes_in_words).to eq(["Signalement retiré (il n'avait pas de texte)",
+                                      "2 signalements retirés : keys; tools",
+                                      "1 signalement retiré : late", "Signalement ajouté : late"])
+      expect(kinds_offered).to include("Signalement ajouté", "Signalement retiré")
+    end
+  end
+
   describe "the admin user page" do
     it "shows the member's latest 20 changes and links to all of them" do
       21.times { |i| record(:account_locked, at: start + i.minutes) }
