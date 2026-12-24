@@ -20,7 +20,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
   around { |ex| travel_to(Time.zone.local(2027, 3, 16, 12)) { ex.run } }
 
   def open_page
-    log_in_as(staff, to: staff_unavailabilities_path, local_storage: { fullCalendarDefaultDateStaffUnavailabilities: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(staff, to: staff_unavailabilities_path(date: CalendarJsHelpers::WEEK_DAY))
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
     page.execute_script("window.sameDocument = true")
   end
@@ -67,7 +67,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       find(".fc-next-button").click
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
 
-      visit staff_unavailabilities_path
+      page.refresh
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
     end
 

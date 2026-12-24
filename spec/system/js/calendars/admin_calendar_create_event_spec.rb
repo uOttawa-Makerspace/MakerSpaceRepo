@@ -45,7 +45,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
   end
 
   def open_admin_calendar
-    log_in_as(admin, to: admin_calendar_index_path, local_storage: { fullCalendarDefaultDateAdmin: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(admin, to: admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY))
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
     wait_for_admin_calendar_scripts
   end
@@ -435,7 +435,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     # "+ Add Event" is clicked only once the calendar is drawn and the modal is
     # ready: a click aimed before that scroll lands below the button.
     def open_add_modal_on_week
-      show_week_of_march_14("fullCalendarDefaultDateAdmin", admin_calendar_index_path)
+      visit admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY)
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
       wait_for_admin_calendar_scripts
       open_add_modal

@@ -27,7 +27,7 @@ RSpec.describe "Staff calendar page: console errors", type: :system, skip_bullet
   end
 
   # The server clock is frozen; the browser keeps its real clock, so the visible
-  # week is chosen through the page's own remembered-date key, as in
+  # week is chosen by the date in the page's address, as in
   # spec/system/staff_calendar_spec.rb. Wed 2027-03-17 is the middle of the week
   # Sun 03-14 .. Sat 03-20, whatever the server and browser zones.
   it "shows the calendar and its events for a staff member with a space", js: true do
@@ -36,8 +36,7 @@ RSpec.describe "Staff calendar page: console errors", type: :system, skip_bullet
       create(:staff_space, user: staff, space: space)
       create(:event, space: space, title: "Team sync", event_type: "meeting",
                      start_time: Time.zone.local(2027, 3, 17, 10), end_time: Time.zone.local(2027, 3, 17, 11))
-      log_in_as(staff, to: staff_my_calendar_index_path,
-                       local_storage: { fullCalendarDefaultDateStaffCalendar: "2027-03-17T12:00:00.000Z" })
+      log_in_as(staff, to: staff_my_calendar_index_path(date: "2027-03-17"))
       expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
       expect(page).to have_css(".fc-timegrid-event", text: "Team sync", visible: :all)
     end
