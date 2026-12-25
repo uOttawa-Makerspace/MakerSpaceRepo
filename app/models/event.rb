@@ -249,7 +249,7 @@ class Event < ApplicationRecord
   def series_rows(window, row)
     occurrences = RecurringSeries.for_record(self).occurrences_in(window)
     row = with_props(row, series: dialog_repeat)
-    # an occurrence has its own length: the series' for a timed one, the day's own for a whole day
+    # an occurrence has its own length: it keeps the series' clock times, over a night the clocks change too
     occurrences.map do |occurrence|
       own = with_props(row, hours: hours_between(occurrence.starts_at, occurrence.ends_at))
       occurrence.feed_row(feed_id, own, id_per_start: false)

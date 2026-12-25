@@ -114,7 +114,7 @@ RSpec.describe "Calendar JSON across DST changes",
         expect(response).to have_http_status(:ok)
         expect(rows_for(ev).map { |r| [r["start"], r["end"]] }).to eq([
           %w[2026-10-25T01:30:00-04:00 2026-10-25T02:30:00-04:00],
-          %w[2026-11-01T01:30:00-04:00 2026-11-01T01:30:00-05:00],
+          %w[2026-11-01T01:30:00-04:00 2026-11-01T02:30:00-05:00],
           %w[2026-11-08T01:30:00-05:00 2026-11-08T02:30:00-05:00]
         ])
         expect(rows_for(ev).map { |r| r["id"] }.uniq.size).to eq(3)

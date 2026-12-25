@@ -42,7 +42,9 @@ RSpec.describe "Series sent by the calendar feeds across clock changes",
     "a series at 01:30 over the clocks going back" => {
       start: [2027, 10, 31, 1, 30],
       stored: "DTSTART:%<start>s\nRRULE:FREQ=WEEKLY;BYDAY=SU",
-      server: %w[2027-10-31T01:30:00-04:00 2027-11-07T01:30:00-04:00 2027-11-14T01:30:00-05:00 2027-11-21T01:30:00-05:00]
+      server: %w[2027-10-31T01:30:00-04:00 2027-11-07T01:30:00-04:00 2027-11-14T01:30:00-05:00 2027-11-21T01:30:00-05:00],
+      # entered as 1:30 to 2:30, which on the night the clocks go back is two hours
+      seconds: [3600, 7200, 3600, 3600]
     },
     "the same series without the occurrence at the first 01:30 of the change day" => {
       start: [2027, 10, 31, 1, 30],
@@ -72,7 +74,8 @@ RSpec.describe "Series sent by the calendar feeds across clock changes",
         get json_admin_events_path(id: space.id), params: four_weeks(start)
         rows = response.parsed_body.flat_map { |group| group["events"] }
         expect(rows.map { |row| row["start"] }).to eq(scenario[:server])
-        expect(rows.map { |row| Time.iso8601(row["end"]) - Time.iso8601(row["start"]) }).to all(eq(3600))
+        expect(rows.map { |row| Time.iso8601(row["end"]) - Time.iso8601(row["start"]) })
+          .to eq(scenario.fetch(:seconds) { [3600] * scenario[:server].size })
       end
 
       it "is sent by the admin unavailabilities feed for a range as the server's occurrences" do
@@ -165,34 +168,33 @@ RSpec.describe "Series sent by the calendar feeds across clock changes",
     end
   end
 
-  # A series that lasts across the change itself keeps its length in real time (RecurringSeries): two hours from
-  # 01:00 on 2027-03-14 end at 04:00 daylight time.
+  # A series that lasts across the change itself keeps its clock times (RecurringSeries): 01:00 to 03:00 on
+  # 2027-03-14 is one hour.
   context "for a series whose length spans the clock change" do
     let(:start) { zone.local(2027, 3, 7, 1, 0) }
     let(:stored) { "DTSTART:#{stamp(start)}\nRRULE:FREQ=WEEKLY;BYDAY=SU" }
 
-    it "is sent by the admin events feed ending two real hours later, at 04:00 daylight time" do
+    it "is sent by the admin events feed ending at 03:00 daylight time, one real hour later" do
       sign_in_as(:admin)
       create(:event, space: space, start_time: start, end_time: start + 2.hours, recurrence_rule: stored)
       change_day = { start: "2027-03-14T00:00:00-05:00", end: "2027-03-15T00:00:00-04:00" }
       get json_admin_events_path(id: space.id), params: change_day
       row = response.parsed_body.flat_map { |group| group["events"] }.sole
-      expect(row.values_at("start", "end")).to eq(%w[2027-03-14T01:00:00-05:00 2027-03-14T04:00:00-04:00])
+      expect(row.values_at("start", "end")).to eq(%w[2027-03-14T01:00:00-05:00 2027-03-14T03:00:00-04:00])
     end
 
-    it "is sent by the staff unavailabilities feed ending two real hours later, at 04:00 daylight time" do
+    it "is sent by the staff unavailabilities feed ending at 03:00 daylight time, one real hour later" do
       staff = sign_in_as(:staff)
       create(:staff_unavailability, user: staff, start_time: start, end_time: start + 2.hours, recurrence_rule: stored)
       get json_staff_unavailabilities_path, params: { start: "2027-03-14T00:00:00-05:00", end: "2027-03-15T00:00:00-04:00" }
-      expect(response.parsed_body.sole.values_at("start", "end")).to eq(%w[2027-03-14T01:00:00-05:00 2027-03-14T04:00:00-04:00])
+      expect(response.parsed_body.sole.values_at("start", "end")).to eq(%w[2027-03-14T01:00:00-05:00 2027-03-14T03:00:00-04:00])
     end
 
-    it "is expanded by the server with the clock-change occurrence at 01:00 standard time, ending at 04:00 in real time" do
+    it "is expanded by the server with the clock-change occurrence at 01:00 standard time" do
       occurrences = series_starts(stored, start, start, start + 27.days, 10)
       expect(occurrences.map(&:iso8601)).to eq(
         %w[2027-03-07T01:00:00-05:00 2027-03-14T01:00:00-05:00 2027-03-21T01:00:00-04:00 2027-03-28T01:00:00-04:00]
       )
-      expect((occurrences.second + 2.hours).iso8601).to eq("2027-03-14T04:00:00-04:00")
     end
   end
 

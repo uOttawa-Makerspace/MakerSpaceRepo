@@ -162,12 +162,12 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     expect([yara, gus, dana, admin].map { |user| hours_of(user) }).to eq(["3 hrs", "3 hrs", "73 hrs", "0 hrs"])
   end
 
-  it "counts one hour for an occurrence from 01:30 on the night the clocks go back", js: true, skip_bullet: true do
+  it "counts two hours for a series from 01:30 to 02:30 on the night the clocks go back", js: true, skip_bullet: true do
     start = eastern.local(2027, 10, 31, 1, 30)
     series("Night watch", start, start + 1.hour, "FREQ=WEEKLY;BYDAY=SU", who: [dana])
     open_admin_calendar(date: "2027-11-09", drawn: nil)
 
-    expect(page).to have_css(".user-hours[data-user-id='#{dana.id}']", exact_text: "1 hrs")
+    expect(page).to have_css(".user-hours[data-user-id='#{dana.id}']", exact_text: "2 hrs")
   end
 
   # Weekly series from before the change, over the hours it takes or adds.
@@ -184,12 +184,14 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
-  %w[2027-03-16 2027-11-09].each do |date|
-    it "counts a series' own length in the week of #{date}, when the clocks change", js: true, skip_bullet: true do
+  # The series are 1:30 to 2:30, 2:30 to 3:30 and midnight to 8:00: they keep those clock times, and the hours that
+  # pass between them count. 2:30 is skipped in March, where that series keeps its hour.
+  { "2027-03-16" => ["1 hrs", "1 hrs", "7 hrs"], "2027-11-09" => ["2 hrs", "1 hrs", "9 hrs"] }.each do |date, hours|
+    it "counts the hours of a series' clock times in the week of #{date}", js: true, skip_bullet: true do
       create_night_series
       open_admin_calendar(date: date, drawn: nil)
 
-      expect_hours(yara => "1 hrs", gus => "1 hrs", dana => "8 hrs")
+      expect_hours([yara, gus, dana].zip(hours).to_h)
     end
   end
 

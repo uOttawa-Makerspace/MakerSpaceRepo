@@ -3,13 +3,13 @@
 # night the clocks go back it is, or how long an occurrence there lasts.
 module Reschedulable
   # The start and end after an edit: its own when `keep`, else the posted ones; for "update all" on a `series`, its
-  # own start date at the posted clock time, for the posted length.
+  # own start date at the posted clock times.
   def times_after_update(posted_start, posted_end, keep:, series: false)
     return [start_time, end_time] if keep
     return [posted_start, posted_end] unless series
 
     start = on_date_at_clock_time(start_time, posted_start)
-    [start, start + (posted_end - posted_start).to_i]
+    [start, series_end(start, posted_start, posted_end)]
   end
 
   # For "update this" on a series: the instant to exclude, and the start and end of the one-off that replaces it,
@@ -27,6 +27,16 @@ module Reschedulable
   end
 
   private
+
+  # The end of a series that now starts at `start`: at the posted end's clock time. A start the series' first date
+  # skips (2:15 on 14 March) has moved on an hour, so the end then keeps the posted length.
+  def series_end(start, posted_start, posted_end)
+    return start + (posted_end - posted_start) unless clock_time(start) == clock_time(posted_start)
+
+    RecurringSeries.end_at_clock_time(start, posted_start, posted_end)
+  end
+
+  def clock_time(instant) = instant.in_time_zone(RecurrenceRule::ZONE).strftime("%T")
 
   def replacing(occurrence, posted_start, posted_end, keep:)
     times = keep ? [occurrence.starts_at, occurrence.ends_at] : [posted_start, posted_end]
@@ -52,7 +62,7 @@ module Reschedulable
     nearest = occurrence_near(instant)
     nearest if nearest && wall_clock(nearest.starts_at) == wall_clock(instant)
   rescue *RecurringSeries::UNREADABLE_RULE
-    ends_at = instant + (end_time - start_time)
+    ends_at = RecurringSeries.end_at_clock_time(instant.in_time_zone(RecurrenceRule::ZONE), start_time, end_time)
     RecurringSeries::Occurrence.new(starts_at: instant, ends_at: ends_at, all_day: nil, entry: nil)
   end
 

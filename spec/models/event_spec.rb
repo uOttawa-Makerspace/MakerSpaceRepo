@@ -370,7 +370,7 @@ RSpec.describe Event, type: :model do
                                                    ))])
     end
 
-    it "gives a timed series its own length on the nights the clocks change" do
+    it "keeps a timed series' clock times on the nights the clocks change, and counts the real hours" do
       start = Time.zone.local(2027, 2, 28)
       event = create(:event, space: space, created_by: creator, start_time: start, end_time: start + 8.hours,
                              recurrence_rule: "DTSTART:20270228T050000Z\nRRULE:FREQ=WEEKLY;BYDAY=SU")
@@ -378,8 +378,8 @@ RSpec.describe Event, type: :model do
 
       row = event.feed_rows(nights, {}).sole
 
-      expect(row[:end]).to eq("2027-03-14T09:00:00-04:00")
-      expect(row[:extendedProps][:hours]).to eq(8.0)
+      expect(row[:end]).to eq("2027-03-14T08:00:00-04:00")
+      expect(row[:extendedProps][:hours]).to eq(7.0)
     end
 
     it "gives each day of a whole-day series the length of that day" do

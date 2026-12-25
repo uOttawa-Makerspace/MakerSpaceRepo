@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# A repeating calendar entry, expanded into the occurrences that fall in a window. Timed series keep their exact
-# length across a clock change; all-day series advance by calendar days. Exclusions are instants. Only
+# A repeating calendar entry, expanded into the occurrences that fall in a window. A stored series keeps its clock
+# times on the nights the clocks change, so midnight to 8:00 is 7 or 9 real hours then; an imported one keeps its
+# exact length (Imported). All-day series advance by calendar days. Exclusions are instants. Only
 # #starts_between names the repeat library (the rrule gem), so the library can be swapped there.
 #
 # A series repeats a wall-clock time in the zone of its start (Toronto for stored records): a nonexistent time moves
@@ -20,6 +21,11 @@ class RecurringSeries
   # A walk never goes on longer than this past where it starts (and never past the window): it bounds a rule that
   # never matches (a 30th of February), whatever window was asked for.
   MAX_YEARS = 100
+  # How far back a walk must start to meet an occurrence that reaches into the window. An all-day one lasts at most
+  # the day the clocks go back. A timed one can be two hours longer than the series: the series' own real length may
+  # be an hour under its clock length (first entered on the March night), and an occurrence an hour over it (November).
+  LONGEST_DAY = 25.hours
+  CLOCK_SHIFT = 2.hours
   DAYS = ->(from, to) { (to.to_date - from.to_date).to_i }
   MONTHS = ->(from, to) { ((to.year - from.year) * 12) + to.month - from.month }
   # FREQ => the unit a period is counted in, how many units one period is, and how to count them between two times.
@@ -77,6 +83,27 @@ class RecurringSeries
   end
   Result = Data.define(:occurrences, :truncated)
 
+  # An imported series: with a DTEND, iCalendar gives every occurrence the exact length of the first (RFC 5545,
+  # 3.8.5.3), whatever the clocks do.
+  class Imported < self
+    private
+
+    def end_of(start) = start.advance(@span)
+  end
+
+  # The end of an occurrence that starts at `start`, for a series that runs from `from` to `to`: the clock time of
+  # `to`, as many days later. Where that is not after the start (2:30 to 3:30 on the night 2:30 is skipped, a start at
+  # the second 1:30), the real length.
+  def self.end_at_clock_time(start, from, to)
+    first, last = [from, to].map { |time| time.in_time_zone(start.time_zone) }
+    ends = at_clock_of(last, start.to_date + (last.to_date - first.to_date))
+    ends > start ? ends : start + (last - first)
+  end
+
+  # The clock time of `time` on `date`, in its zone.
+  def self.at_clock_of(time, date) = time.time_zone.local(date.year, date.month, date.day, time.hour, time.min, time.sec)
+  private_class_method :at_clock_of
+
   # `record` is an Event or StaffUnavailability.
   def self.for_record(record)
     new(rule: record.recurrence_rule, starts_at: record.start_time.in_time_zone(ZONE), ends_at: record.end_time)
@@ -92,7 +119,7 @@ class RecurringSeries
     values += overrides.map(&:recurrence_id)
     left_out = values.filter_map { |value| ImportedCalendar.time_of(value, zone) }.uniq
     lines = ["RRULE:#{master.rrule.first.value_ical}"] + left_out.map { |time| "EXDATE:#{time.utc.strftime(RecurrenceRule::STAMP)}" }
-    new(rule: lines.join("\n"), starts_at: starts_at, ends_at: ends_at)
+    Imported.new(rule: lines.join("\n"), starts_at: starts_at, ends_at: ends_at)
   end
 
   attr_reader :rule
@@ -118,18 +145,20 @@ class RecurringSeries
   end
 
   # Occurrences that overlap the window (a CalendarWindow), each carrying `entry`; a series with no rule is its one
-  # occurrence. The walk starts one occurrence length (at most 25 hours if all-day) before the window.
+  # occurrence. The walk starts one occurrence length before the window (LONGEST_DAY, CLOCK_SHIFT).
   def occurrences_in(window, entry: nil)
-    starts = @rule.blank? ? [@starts_at] : starts_between(window.from - @span.fetch(:seconds, 25.hours), window.to)
+    reach = @all_day ? LONGEST_DAY : @span.fetch(:seconds) + CLOCK_SHIFT
+    starts = @rule.blank? ? [@starts_at] : starts_between(window.from - reach, window.to)
     starts.map { |start| occurrence_at(start, entry) }.select { |occurrence| window.overlaps?(occurrence.starts_at, occurrence.ends_at) }.to_a
   end
 
   # The first occurrence the rule makes from the series start on, an excluded one included: where an iCalendar copy
   # of the series must start, since iCalendar counts its start as an occurrence even when the rule does not make it
-  # (a series moved to another weekday keeps its old start date). Nil when the rule makes none.
+  # (a series moved to another weekday keeps its old start date). Nil when the rule makes none. It has the series'
+  # exact length, which iCalendar then gives every occurrence of the copy.
   def first_occurrence
     start = starts_between(@starts_at, @starts_at.advance(years: MAX_YEARS), Set.new).first
-    start && occurrence_at(start, nil)
+    start && occurrence_at(start, nil).with(ends_at: start.advance(@span))
   end
 
   # Whether no occurrence, an excluded one included, starts at or after `time`: the rule's own end (UNTIL or COUNT)
@@ -147,6 +176,7 @@ class RecurringSeries
 
   # What a start needs to become an occurrence: all-day or not, and how far it reaches.
   def measure(ends_at)
+    @ends_at = ends_at
     @all_day = CalendarTime.all_day?(@starts_at, ends_at)
     @span = @all_day ? { days: 1 } : { seconds: ends_at - @starts_at }
   end
@@ -156,7 +186,13 @@ class RecurringSeries
     Result.new(occurrences: found.first(limit), truncated: found.size > limit)
   end
 
-  def occurrence_at(start, entry) = Occurrence.new(starts_at: start, ends_at: start.advance(@span), all_day: @all_day, entry: entry)
+  def occurrence_at(start, entry)
+    Occurrence.new(starts_at: start, ends_at: end_of(start), all_day: @all_day, entry: entry)
+  end
+
+  # A stored series keeps its clock times. Its own first occurrence has its own end, which the clock face could mistake
+  # for the other 1:30.
+  def end_of(start) = start == @starts_at ? @ends_at : self.class.end_at_clock_time(start, @starts_at, @ends_at)
 
   # The only method that reaches the repeat library. Lazy: the caller's
   # first(limit + 1) stops the walk. The gem takes COUNT from its start, so the
