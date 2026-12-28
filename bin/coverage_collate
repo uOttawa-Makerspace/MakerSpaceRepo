@@ -21,5 +21,6 @@ SimpleCov.collate(results, "rails") do
   primary_coverage :line
   minimum_coverage(FLOOR) if ARGV.include?("--floor")
   # count only app/ and lib/ (the rails profile already drops spec, config, db)
-  add_filter { |src| !src.filename.start_with?("#{SimpleCov.root}/app/", "#{SimpleCov.root}/lib/") }
+  skip { |src| !src.filename.start_with?("#{SimpleCov.root}/app/", "#{SimpleCov.root}/lib/") }
 end
+abort "coverage_collate: no result could be read" unless SimpleCov.result?

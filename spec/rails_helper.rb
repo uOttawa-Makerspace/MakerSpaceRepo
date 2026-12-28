@@ -15,14 +15,14 @@ unless ENV["COVERAGE"].to_s.empty?
     worker = ENV["TEST_ENV_NUMBER"].to_s.empty? ? "1" : ENV["TEST_ENV_NUMBER"]
     SimpleCov.command_name "rspec-#{worker}"
     SimpleCov.coverage_dir "coverage/#{worker}"
-    # the merged HTML report is produced once by bin/coverage_collate
-    SimpleCov.formatter Class.new { def format(_result) = nil }
+    # a worker only stores its result; bin/coverage_collate merges them and writes the report once
+    SimpleCov.finalize_merge false
   end
   SimpleCov.start "rails" do
     enable_coverage :branch
     primary_coverage :line
     # count only app/ and lib/ (the rails profile already drops spec, config, db)
-    add_filter { |src| !src.filename.start_with?("#{SimpleCov.root}/app/", "#{SimpleCov.root}/lib/") }
+    skip { |src| !src.filename.start_with?("#{SimpleCov.root}/app/", "#{SimpleCov.root}/lib/") }
   end
 end
 

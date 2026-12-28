@@ -70,7 +70,7 @@ group :development, :test do
   gem "rspec-json_expectations"
   gem "rspec-rails", "~> 8.0"
   gem "ruby_audit", require: false
-  gem "simplecov", "~> 0.22"
+  gem "simplecov", "~> 1.3.3"
   gem "debug"
 end
 
