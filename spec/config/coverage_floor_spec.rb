@@ -29,7 +29,7 @@ RSpec.describe "The coverage floor" do
   it "passes at the floor" do
     output, status = collate("--floor", lines: 996)
 
-    expect(output).to include("Line Coverage: 99.6% (996 / 1000)")
+    expect(output).to include("Line coverage: 996 / 1000 (99.60%)")
     expect(status.exitstatus).to eq(0)
   end
 
@@ -45,6 +45,14 @@ RSpec.describe "The coverage floor" do
 
     expect(output).to include("Branch coverage (50.00%) is below the expected minimum coverage (97.90%)")
     expect(status.exitstatus).to eq(2)
+  end
+
+  it "fails when no result can be read" do
+    File.write(File.join(root, "coverage/1/.resultset.json"), "{}")
+    output, status = Open3.capture2e(RbConfig.ruby, "bin/coverage_collate", "--floor", chdir: root)
+
+    expect(output).to include("no result could be read")
+    expect(status.exitstatus).to eq(1)
   end
 
   it "asks nothing of a part of the suite" do
