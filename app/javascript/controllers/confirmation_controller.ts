@@ -7,19 +7,20 @@ import { Controller } from "@hotwired/stimulus";
 // On a form that uploads files directly, Active Storage holds back the submit and
 // clicks the button again itself once the files are up: the answer already given
 // covers that one click, which a script makes and so is not a trusted event.
-export default class extends Controller {
+export default class extends Controller<HTMLElement> {
   static values = { message: String };
+  declare readonly messageValue: string;
+  declare uploadWillClick: boolean | undefined;
 
   connect() {
     if ("disabled" in this.element) {
-      /** @type {HTMLButtonElement} */ (this.element).disabled = false;
+      (this.element as HTMLButtonElement).disabled = false;
     }
   }
 
-  ask(event) {
+  ask(event: Event) {
     if (this.clickAfterUpload(event)) return;
-    // Stimulus defines messageValue at runtime; the cast tells the type checker.
-    if (window.confirm(/** @type {any} */ (this).messageValue)) {
+    if (window.confirm(this.messageValue)) {
       // Lets a script act only after an accepted prompt, whatever the order of click listeners.
       this.dispatch("confirmed");
       this.uploadWillClick = this.filesAwaitUpload();
@@ -30,18 +31,19 @@ export default class extends Controller {
     event.stopImmediatePropagation();
   }
 
-  clickAfterUpload(event) {
+  clickAfterUpload(event: Event) {
     const covered = this.uploadWillClick && !event.isTrusted;
     this.uploadWillClick = false;
     return covered;
   }
 
   filesAwaitUpload() {
-    const { form } = /** @type {HTMLButtonElement} */ (this.element);
+    // a link or a form has no form of its own
+    const { form } = this.element as HTMLButtonElement;
     const inputs =
-      form?.querySelectorAll("input[type=file][data-direct-upload-url]") ?? [];
-    return [...inputs].some(
-      (input) => /** @type {HTMLInputElement} */ (input).files?.length,
-    );
+      form?.querySelectorAll<HTMLInputElement>(
+        "input[type=file][data-direct-upload-url]",
+      ) ?? [];
+    return [...inputs].some((input) => input.files?.length);
   }
 }

@@ -11,10 +11,6 @@
 2	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'from' does not exist on type 'Event'.
 3	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'to' does not exist on type 'Event'.
 1	app/javascript/entrypoints/cdel_reports.js	TS2339	Property 'date_format' does not exist on type 'Element'.
-1	app/javascript/entrypoints/design_days.js	TS2339	Property 'href' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/design_days.js	TS2339	Property 'value' does not exist on type 'Element'.
-3	app/javascript/entrypoints/design_days.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/design_days.js	TS2554	Expected 0 arguments, but got 1.
 1	app/javascript/entrypoints/exams.js	TS2554	Expected 0 arguments, but got 1.
 1	app/javascript/entrypoints/faqs.js	TS2339	Property 'checked' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/generate_acquired_badge.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
@@ -61,11 +57,6 @@
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'style' does not exist on type 'Node'.
 1	app/javascript/entrypoints/report_generator.js	TS2304	Cannot find name 'Chartkick'.
-1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
-1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
-1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
-1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
-1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'style' does not exist on type 'Node'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.

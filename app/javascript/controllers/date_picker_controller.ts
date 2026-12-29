@@ -1,14 +1,19 @@
 import { Controller } from "@hotwired/stimulus";
 import flatpickr from "flatpickr";
+import type { Instance } from "flatpickr/dist/types/instance";
 import { flatpickrOptions } from "../src/page_locale.js";
 
 // A flatpickr calendar on the input target; the clear action empties it.
 export default class extends Controller {
   static targets = ["input"];
+  declare readonly inputTarget: HTMLInputElement;
+  declare picker: Instance;
+  declare label: Element | null | undefined;
+  // not a target: the id the label named before
+  declare labelTarget: string;
 
   connect() {
-    // Stimulus defines inputTarget at runtime; the cast tells the type checker.
-    const input = /** @type {any} */ (this).inputTarget;
+    const input = this.inputTarget;
     this.picker = flatpickr(
       input,
       flatpickrOptions(
@@ -35,13 +40,13 @@ export default class extends Controller {
 
   // flatpickr hides the original input and shows a copy without an id, which leaves the
   // label pointing at a hidden field. Point the label at the visible copy instead.
-  labelVisibleInput(input) {
+  labelVisibleInput(input: HTMLInputElement) {
     const label = this.element.querySelector(`label[for="${input.id}"]`);
     if (!label) return;
     this.label = label;
     this.labelTarget = input.id;
-    this.picker.altInput.id = `${input.id}_display`;
-    label.setAttribute("for", this.picker.altInput.id);
+    this.picker.altInput!.id = `${input.id}_display`;
+    label.setAttribute("for", this.picker.altInput!.id);
   }
 
   clear() {

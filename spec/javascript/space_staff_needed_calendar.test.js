@@ -26,4 +26,17 @@ describe("space staff needed calendar entrypoint", () => {
     expect(row.querySelector("input[type=color]").value).toBe("#123456");
     expect(row.querySelector("input[type=text]").value).toBe("");
   });
+
+  it("removes the row whose delete button was pressed, a copied row's too", () => {
+    document.body.innerHTML = page;
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    document.getElementById("new-snc").click();
+    const copy = document.querySelector("#link-container > div");
+
+    copy.querySelector("button").click();
+    expect(copy.isConnected).toBe(false);
+
+    document.querySelector("#new-link-input .snc-delete-button").click();
+    expect(document.getElementById("new-link-input")).toBeNull();
+  });
 });

@@ -5,7 +5,7 @@ import { reportFailure, requestJson } from "../src/request_error";
 // The "current space" select: choosing a space saves it as the user's current
 // space, tells the server which page it was chosen on, and reloads the page.
 // A refused or failed request shows the usual error toast and leaves the page.
-export default class extends Controller {
+export default class extends Controller<HTMLSelectElement> {
   async change() {
     const href = window.location.href;
     try {
@@ -17,7 +17,7 @@ export default class extends Controller {
           Accept: "application/json",
         }),
         body: JSON.stringify({
-          space_id: /** @type {HTMLSelectElement} */ (this.element).value,
+          space_id: this.element.value,
           training: href.includes("training_sessions"),
           questions: href.includes("questions"),
           shifts: href.includes("shifts"),

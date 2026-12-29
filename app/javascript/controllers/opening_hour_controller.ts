@@ -13,15 +13,20 @@ export default class extends Controller {
     "dayState",
     "dayTimes",
   ];
+  declare readonly removeTarget: HTMLInputElement;
+  declare readonly weekTarget: HTMLSelectElement;
+  declare readonly headingTargets: HTMLFieldSetElement[];
+  declare readonly daysTarget: HTMLFieldSetElement;
+  declare readonly dayStateTargets: HTMLSelectElement[];
+  declare readonly dayTimesTargets: HTMLFieldSetElement[];
 
   connect() {
     this.update();
   }
 
   update() {
-    const { removeTarget, weekTarget, daysTarget } = /** @type {any} */ (this);
-    const { headingTargets, dayStateTargets, dayTimesTargets } =
-      /** @type {any} */ (this);
+    const { removeTarget, weekTarget, daysTarget } = this;
+    const { headingTargets, dayStateTargets, dayTimesTargets } = this;
     headingTargets.forEach((part) => (part.disabled = removeTarget.checked));
     daysTarget.disabled = removeTarget.checked || weekTarget.value !== "open";
     dayStateTargets.forEach((state, day) => {
