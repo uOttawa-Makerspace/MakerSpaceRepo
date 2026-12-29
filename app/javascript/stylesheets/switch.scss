@@ -1,0 +1,19 @@
+// SwitchComponent of kind :setting.
+
+// Off is a filled grey track with the white knob, which reads in both themes (Bootstrap's faint knob does not in the
+// dark one).
+.switch-setting.form-switch .form-check-input[type="checkbox"]:not(:checked) {
+  --bs-form-switch-bg: #{escape-svg($form-switch-checked-bg-image)};
+
+  background-color: var(--bs-secondary);
+  border-color: var(--bs-secondary);
+}
+
+// Forced colours replace the fills and keep the knob's picture, so on and off would look the same: the browser's own
+// check box is drawn instead.
+@media (forced-colors: active) {
+  .switch-setting.form-switch .form-check-input[type="checkbox"] {
+    appearance: auto;
+    background-image: none;
+  }
+}

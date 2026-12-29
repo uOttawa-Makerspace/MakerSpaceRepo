@@ -16,6 +16,7 @@
         <% if current_user.admin? %>
           <%= link_to t('table_names.users'), admin_users_path, class: 'dropdown-item' %>
           <%= link_to t('admin_changes.title'), admin_admin_changes_path, class: 'dropdown-item' %>
+          <%= link_to t('new_features.title'), admin_new_features_path, class: 'dropdown-item' %>
         <% end %>
       </div>
     </li>

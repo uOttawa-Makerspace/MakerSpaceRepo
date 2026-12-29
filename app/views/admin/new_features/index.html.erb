@@ -1,0 +1,7 @@
+<% provide(:title, t("new_features.title")) %>
+<div class="my-4">
+  <h1><%= t("new_features.title") %></h1>
+  <p class="d-none d-sm-block text-body-secondary"><%= t("new_features.intro") %></p>
+</div>
+<%= render "look", look: @look, everyone: @everyone, roster: @roster, query: @query, show: @show,
+      found: @found, listed: @listed, asking: @asking %>

@@ -40,6 +40,45 @@ RSpec.describe SwitchComponent, type: :component do
     HTML
   end
 
+  it "is read as ticked or not for a mark, and as on or off for a setting, which its stylesheet knows" do
+    render_switch
+    expect(page).to have_css("input[type='checkbox']:not([role])")
+    expect(page).to have_no_css(".switch-setting")
+
+    render_switch(kind: :setting)
+    expect(page).to have_css(".form-switch.switch-setting input[type='checkbox'][role='switch']")
+    expect { render_switch(kind: :toggle) }.to raise_error(KeyError, /no kind :toggle.*:mark/)
+  end
+
+  it "has a larger size" do
+    render_switch(size: :large)
+    expect(page).to have_css(".form-check.form-switch.fs-5")
+    expect { render_switch(size: :huge) }.to raise_error(KeyError, /no size :huge.*:regular/)
+  end
+
+  it "cannot be moved when something says why it is locked" do
+    render_switch
+    expect(page).to have_css("input[type='checkbox']:not([disabled]):not([aria-describedby]):not([autofocus])")
+
+    render_switch(locked_by: "why")
+    expect(page).to have_css("input[type='checkbox'][disabled][aria-describedby='why']")
+  end
+
+  it "takes the focus when the page opens, only when asked to" do
+    render_switch(autofocus: true)
+
+    expect(page).to have_css("input[type='checkbox'][autofocus]")
+  end
+
+  it "has a button for a page whose scripts do not run, only when asked for" do
+    render_switch
+    expect(rendered_content).not_to include("<noscript>")
+
+    render_switch(without_script: "Save")
+    button = %r{<button[^>]*aria-label="Save: Contacted, locker 12"[^>]*>Save</button>}
+    expect(rendered_content.squish).to match(%r{<noscript> #{button} </noscript>})
+  end
+
   it "takes the attributes of a page on its form and refuses what is not one" do
     render_switch(data: { row: "7" }, class: "d-inline-block")
 

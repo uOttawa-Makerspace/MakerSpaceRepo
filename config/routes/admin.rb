@@ -214,6 +214,11 @@ namespace :admin do
   resources :memberships, only: [:index, :update]
 
   resource :integration_health, only: :show
+
+  # Redesigned pages people can try (NewLook): who has each, and what is decided for everyone.
+  resources :new_features, only: %i[index update] do
+    resources :people, only: :update, module: :new_features
+  end
   
 end
 # For singular routes
