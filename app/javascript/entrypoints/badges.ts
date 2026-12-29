@@ -6,7 +6,7 @@ const latest = latestOnly();
 
 // Draws the badges matching the text, all of them for an empty one. A refused
 // search leaves the list as it was.
-function showBadges(query) {
+function showBadges(query: string) {
   const path = query
     ? `/badges?search=${encodeURIComponent(query)}`
     : "/badges";
@@ -26,7 +26,7 @@ document
   .getElementById("search_bar")
   ?.addEventListener("keyup", function (event) {
     event.preventDefault();
-    const query = /** @type {HTMLInputElement} */ (this).value;
+    const query = (this as HTMLInputElement).value;
     if (query === "" || query.length > 2 || query === ".") showBadges(query);
   });
 
@@ -37,15 +37,15 @@ document
 function downloadSVGAsPNG() {
   const canvas = document.createElement("canvas");
   const svg = document.querySelector("svg");
-  const base64doc = btoa(unescape(encodeURIComponent(svg.outerHTML)));
+  const base64doc = btoa(unescape(encodeURIComponent(svg!.outerHTML)));
   const w = 250;
   const h = 250;
   const img_to_download = document.createElement("img");
   img_to_download.src = "data:image/svg+xml;base64," + base64doc;
   img_to_download.onload = function () {
-    canvas.setAttribute("width", w);
-    canvas.setAttribute("height", h);
-    canvas.getContext("2d").drawImage(img_to_download, 0, 0, w, h);
+    canvas.setAttribute("width", w as unknown as string);
+    canvas.setAttribute("height", h as unknown as string);
+    canvas.getContext("2d")!.drawImage(img_to_download, 0, 0, w, h);
     const a = document.createElement("a");
     a.download = "download.png";
     a.href = canvas.toDataURL("image/png");

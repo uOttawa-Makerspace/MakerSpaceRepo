@@ -1,12 +1,3 @@
-1	app/javascript/entrypoints/application.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-2	app/javascript/entrypoints/application.js	TS2339	Property 'files' does not exist on type 'Element'.
-2	app/javascript/entrypoints/badges.js	TS2345	Argument of type 'number' is not assignable to parameter of type 'string'.
-1	app/javascript/entrypoints/calendar.js	TS2339	Property 'dataset' does not exist on type 'EventTarget'.
-1	app/javascript/entrypoints/calendar.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'checked' does not exist on type 'Element'.
-1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-2	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 4	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'Element'.
 2	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'checked' does not exist on type 'Element'.

@@ -36,9 +36,9 @@ document.addEventListener("turbo:before-render", (event) => {
 // The load-time rule for server-rendered markup: everything without .useTurbo
 // is forced to data-turbo=false, even when the markup says data-turbo="true"
 // (the calendar links rely on full page loads).
-const turboOptedOut = (el) => !el.classList.contains("useTurbo");
-const disableTurboUnlessOptedIn = (root = document) => {
-  root.querySelectorAll("form, a").forEach((el) => {
+const turboOptedOut = (el: Element) => !el.classList.contains("useTurbo");
+const disableTurboUnlessOptedIn = (root: ParentNode = document) => {
+  root.querySelectorAll<HTMLElement>("form, a").forEach((el) => {
     if (turboOptedOut(el)) el.dataset.turbo = "false";
   });
 };
@@ -90,10 +90,12 @@ window.examResponse = async function (exam_id, answer_id) {
 
 window.dragndrop = function (event) {
   event.preventDefault();
-  const images = [...document.getElementsByClassName("image-upload")];
+  const images = [
+    ...document.getElementsByClassName("image-upload"),
+  ] as HTMLInputElement[];
   for (let i = 0; i < images.length; i++) {
-    if (images[i].files.length === 0) {
-      images[i].files = event.dataTransfer.files;
+    if (images[i].files!.length === 0) {
+      images[i].files = event.dataTransfer!.files;
       break;
     }
   }

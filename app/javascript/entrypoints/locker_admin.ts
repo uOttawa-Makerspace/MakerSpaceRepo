@@ -1,12 +1,12 @@
-// app/javascript/locker_admin.js
+// app/javascript/entrypoints/locker_admin.ts
 document.addEventListener("turbo:load", () => {
   // Indefinite checkbox logic
-  const indefiniteCheckboxes = document.querySelectorAll(
+  const indefiniteCheckboxes = document.querySelectorAll<HTMLInputElement>(
     "input[data-indefinite-target]",
   );
   indefiniteCheckboxes.forEach((check) => {
-    const targetId = check.dataset.indefiniteTarget;
-    const target = document.getElementById(targetId);
+    const targetId = check.dataset.indefiniteTarget!;
+    const target = document.getElementById(targetId) as HTMLInputElement | null;
 
     if (target) {
       // Set initial state

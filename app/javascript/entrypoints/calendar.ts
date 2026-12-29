@@ -8,7 +8,7 @@ import { requestResult, resultError, showFailure } from "../src/request_error";
 
 onPageLoad("#addEventButton", () => {
   document
-    .getElementById("addEventButton")
+    .getElementById("addEventButton")!
     .addEventListener("click", addEventClick);
 
   // Staff colors
@@ -16,19 +16,22 @@ onPageLoad("#addEventButton", () => {
     .querySelectorAll(".staff_color_select")
     .forEach((input) =>
       input.addEventListener("change", (e) =>
-        updateColor(e.target.dataset.user, e.target.value),
+        updateColor(
+          (e.target as HTMLInputElement).dataset.user,
+          (e.target as HTMLInputElement).value,
+        ),
       ),
     );
 
-  document.getElementById("refresh_calendar").addEventListener("click", () => {
+  document.getElementById("refresh_calendar")!.addEventListener("click", () => {
     Turbo.visit(window.location, { action: "replace" });
   });
 });
 
-function updateColor(userId, color) {
-  const notSaved = /** @type {HTMLElement} */ (
-    document.querySelector("[data-color-not-saved]")
-  ).dataset.colorNotSaved;
+function updateColor(userId: string | undefined, color: string) {
+  const notSaved = document.querySelector<HTMLElement>(
+    "[data-color-not-saved]",
+  )!.dataset.colorNotSaved!;
 
   requestResult(
     "/admin/calendar/update_color",

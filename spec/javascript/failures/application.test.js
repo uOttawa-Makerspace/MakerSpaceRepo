@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// What application.js tells the user when saving an exam answer fails.
+// What application.ts tells the user when saving an exam answer fails.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { answerWith, dropConnection, flush, reset, toasts } from "./support.js";
 
@@ -24,7 +24,7 @@ vi.mock("../../../app/javascript/src/toast", () => ({
   showToast: (message, options) => toasts.push({ message, ...options }),
 }));
 
-await import("../../../app/javascript/entrypoints/application.js");
+await import("../../../app/javascript/entrypoints/application.ts");
 
 beforeEach(() => {
   reset();
