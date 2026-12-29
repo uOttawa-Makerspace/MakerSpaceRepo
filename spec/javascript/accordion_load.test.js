@@ -74,6 +74,33 @@ describe("accordion state restore", () => {
     });
   });
 
+  it("remembers each panel's last change beside what was stored", () => {
+    localStorage.setItem(location.pathname, JSON.stringify({ gone: true }));
+    load();
+    const panel = document.getElementById("open-panel");
+    panel.dispatchEvent(new Event("show.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      gone: true,
+      "open-panel": true,
+    });
+    panel.dispatchEvent(new Event("hide.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      gone: true,
+      "open-panel": false,
+    });
+  });
+
+  it("starts afresh over an unparsable store when a panel is opened", () => {
+    localStorage.setItem(location.pathname, "{not json");
+    load();
+    document
+      .getElementById("open-panel")
+      .dispatchEvent(new Event("show.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      "open-panel": true,
+    });
+  });
+
   it("does not remember a panel marked to start as the page drew it", () => {
     load();
     document
