@@ -21,6 +21,16 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
     expect(attributes[:data][:request_failed]).not_to eq(I18n.t("errors.generic.request_failed", locale: :en))
   end
 
+  it "gives each kind of failed request its own text, in the page's language" do
+    %i[en fr].each do |locale|
+      data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]
+
+      expect(data.values_at(:request_failed, :request_network, :request_copy_failed, :request_redirected)).to eq(
+        %w[request_failed network copy_failed redirected].map { |key| I18n.t("errors.generic.#{key}", locale: locale) }
+      )
+    end
+  end
+
   it "renders the upload texts, leaving the place of the file's name for the script" do
     %i[en fr].each do |locale|
       data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]

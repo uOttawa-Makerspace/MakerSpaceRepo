@@ -359,7 +359,6 @@
 23	ApplicationHelper#license_url
 8	ApplicationHelper#locales_change
 25	ApplicationHelper#page_title
-2	ApplicationHelper#request_text_attributes
 2	ApplicationHelper#reset_auth_memo
 10	ApplicationHelper#role_flag
 14	ApplicationHelper#session_user
