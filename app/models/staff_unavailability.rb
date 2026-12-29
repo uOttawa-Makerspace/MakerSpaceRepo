@@ -1,5 +1,15 @@
 class StaffUnavailability < ApplicationRecord
   include Reschedulable
+
+  # What keeps a person away in a window: the occurrences, and how many of their linked calendars could not be read, so
+  # that what those hold is missing. Only a calendar that failed as a whole is counted: entries left out of a calendar
+  # that was read are only in the error reports.
+  Absences = Data.define(:occurrences, :unreadable_calendars) do
+    # Those of the `planned` occurrences that overlap one of these.
+    def clashing(planned) = planned.select { |plan| occurrences.any? { |away| away.overlaps?(plan) } }
+  end
+  NO_ABSENCES = Absences.new(occurrences: [], unreadable_calendars: 0)
+
   belongs_to :user
 
   validates :start_time, :end_time, presence: true
@@ -39,21 +49,25 @@ class StaffUnavailability < ApplicationRecord
   # Its occurrences that overlap the window (a CalendarWindow), expanded by RecurringSeries.
   def occurrences_in(window) = RecurringSeries.for_record(self).occurrences_in(window)
 
-  # The `occurrences` of a planned event that overlap an unavailability of each of `user_ids` (ids or users), by user id.
-  def self.clashes(user_ids, occurrences)
-    return {} if occurrences.empty?
+  # The Absences of each of `user_ids` (ids or users) over the time the `planned` occurrences span, by user id.
+  def self.absences_during(user_ids, planned)
+    return {} if planned.empty?
 
-    busy = occurrences_for(user_ids, CalendarWindow.new(occurrences.first.starts_at, occurrences.last.ends_at))
-    busy.transform_values do |slots|
-      occurrences.select { |occurrence| slots.any? { |slot| slot.overlaps?(occurrence) } }
-    end
+    absences_in(user_ids, CalendarWindow.new(planned.first.starts_at, planned.last.ends_at))
   end
 
-  # The occurrences in the window of each of `user_ids`' stored unavailabilities and external calendars, by user id.
-  def self.occurrences_for(user_ids, window)
-    sources = window.records(where(user_id: user_ids)).to_a + StaffExternalUnavailability.where(user_id: user_ids).to_a
-    sources.group_by(&:user_id).transform_values { |of_user| of_user.flat_map { |source| source.occurrences_in(window) } }
+  # The Absences in the window of each of `user_ids`, from their stored unavailabilities and linked calendars, by user id.
+  def self.absences_in(user_ids, window)
+    stored = window.records(where(user_id: user_ids)).to_a.group_by(&:user_id)
+    linked = StaffExternalUnavailability.where(user_id: user_ids).to_a.group_by(&:user_id)
+    (stored.keys | linked.keys).index_with { |id| absences(stored.fetch(id, []), linked.fetch(id, []).map(&:fetch_calendar), window) }
   end
+
+  def self.absences(stored, calendars, window)
+    Absences.new(occurrences: (stored + calendars).flat_map { |source| source.occurrences_in(window) },
+                 unreadable_calendars: calendars.count(&:failed?))
+  end
+  private_class_method :absences
 
   def weekly_frequency_must_contain_days
     if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")

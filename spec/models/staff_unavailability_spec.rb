@@ -104,7 +104,7 @@ RSpec.describe StaffUnavailability, "#feed_rows", type: :model do
   end
 end
 
-RSpec.describe StaffUnavailability, ".occurrences_for", type: :model do
+RSpec.describe StaffUnavailability, ".absences_in", type: :model do
   include SpacesSpecHelpers
 
   let(:zone) { RecurrenceRule::ZONE }
@@ -119,8 +119,18 @@ RSpec.describe StaffUnavailability, ".occurrences_for", type: :model do
     StaffExternalUnavailability.create!(user: bob, ics_url: url)
     stub_ics(url, body: ics_document(uid: "b1", summary: "Dentist", start: zone.local(2027, 3, 16, 9), end: zone.local(2027, 3, 16, 10)))
 
-    found = described_class.occurrences_for([ann.id, bob.id], week).transform_values { |list| list.map { |o| o.starts_at.in_time_zone(zone).iso8601 } }
+    found = described_class.absences_in([ann.id, bob.id], week).transform_values { |busy| busy.occurrences.map { |o| o.starts_at.in_time_zone(zone).iso8601 } }
     expect(found).to eq(ann.id => ["2027-03-15T09:00:00-04:00"], bob.id => ["2027-03-16T09:00:00-04:00"])
+  end
+
+  it "counts, by user id, the linked calendars that could not be read" do
+    ann = create(:user, :staff)
+    read, gone = %w[read gone].map { |name| "https://calendar.example/#{name}.ics" }
+    [read, gone].each { |link| StaffExternalUnavailability.create!(user: ann, ics_url: link) }
+    stub_ics(read, body: ics_document)
+    stub_ics(gone, status: 500)
+
+    expect(described_class.absences_in([ann.id], week).fetch(ann.id).unreadable_calendars).to eq(1)
   end
 end
 
@@ -194,7 +204,7 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
   end
 end
 
-RSpec.describe StaffUnavailability, ".clashes", type: :model do
+RSpec.describe StaffUnavailability, ".absences_during", type: :model do
   let(:zone) { RecurrenceRule::ZONE }
   let(:ann) { create(:user, :staff) }
   let(:bob) { create(:user, :staff) }
@@ -209,21 +219,26 @@ RSpec.describe StaffUnavailability, ".clashes", type: :model do
     RecurringSeries::Occurrence.new(starts_at: starts_at, ends_at: ends_at, all_day: false, entry: nil)
   end
 
+  # The planned occurrences each busy user is unavailable for.
+  def clashes(users, planned)
+    described_class.absences_during(users, planned).transform_values { |absences| absences.clashing(planned) }
+  end
+
   it "is, by user, the planned occurrences that overlap one of their unavailabilities" do
     busy(ann, 9, 10)
     busy(ann, 13, 14)
     busy(bob, 17, 18)
     planned = [occurrence(9, 11), occurrence(12, 13), occurrence(13, 14), occurrence(9, 10, day: 16)]
 
-    expect(described_class.clashes([ann.id, bob.id], planned)).to eq(ann.id => [planned[0], planned[2]], bob.id => [])
+    expect(clashes([ann.id, bob.id], planned)).to eq(ann.id => [planned[0], planned[2]], bob.id => [])
   end
 
   it "looks as far as the last planned occurrence, and does not count one that only touches" do
     busy(bob, 15, 16)
     planned = [occurrence(9, 10), occurrence(15, 17)]
 
-    expect(described_class.clashes([bob], planned)).to eq(bob.id => [planned[1]])
-    expect(described_class.clashes([bob], [occurrence(14, 15), occurrence(16, 17)])).to eq(bob.id => [])
+    expect(clashes([bob], planned)).to eq(bob.id => [planned[1]])
+    expect(clashes([bob], [occurrence(14, 15), occurrence(16, 17)])).to eq(bob.id => [])
   end
 
   it "reaches back to an occurrence two hours longer than the series, on the night the clocks go back" do
@@ -232,14 +247,14 @@ RSpec.describe StaffUnavailability, ".clashes", type: :model do
     starts_at, ends_at = [[7, 30], [9, 0]].map { |time| zone.local(2027, 11, 7, *time) }
     planned = RecurringSeries::Occurrence.new(starts_at: starts_at, ends_at: ends_at, all_day: false, entry: nil)
 
-    expect(described_class.clashes([ann.id], [planned])).to eq(ann.id => [planned])
+    expect(clashes([ann.id], [planned])).to eq(ann.id => [planned])
   end
 
   it "is empty without planned occurrences or without anyone busy" do
     busy(ann, 9, 10)
 
-    expect(described_class.clashes([ann.id], [])).to eq({})
-    expect(described_class.clashes([bob.id], [occurrence(9, 10)])).to eq({})
+    expect(described_class.absences_during([ann.id], [])).to eq({})
+    expect(described_class.absences_during([bob.id], [occurrence(9, 10)])).to eq({})
   end
 end
 

@@ -55,8 +55,10 @@ RSpec.describe "Admin calendar staff conflicts",
 
     it "lists available staff first, then the unavailable ones, each by name, with their colours" do
       expect(conflicts("2026-03-30T09:30", "2026-03-30T10:00")).to eq([
-        { "id" => bob.id, "name" => "Bob", "color" => "#00ff00", "unavailableStarts" => [] },
-        { "id" => ada.id, "name" => "Ada", "color" => "#ff0000", "unavailableStarts" => ["2026-03-30T13:30:00Z"] }
+        { "id" => bob.id, "name" => "Bob", "color" => "#00ff00", "unavailableStarts" => [],
+          "unreadableCalendars" => 0 },
+        { "id" => ada.id, "name" => "Ada", "color" => "#ff0000", "unavailableStarts" => ["2026-03-30T13:30:00Z"],
+          "unreadableCalendars" => 0 }
       ])
     end
 

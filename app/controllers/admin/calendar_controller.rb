@@ -16,22 +16,19 @@ class Admin::CalendarController < AdminAreaController
   end
 
   # Per staff member of the space: the occurrences of their unavailabilities in the window (CalendarWindow, required),
-  # stored ones and those of their external calendars.
+  # stored ones and those of their external calendars, and how many of those calendars could not be read.
   def unavailabilities_json
     window = CalendarWindow.bounded(params)
     colors = StaffSpace.colors_in(params[:id])
     staff = StaffSpace.calendar_staff(params[:id]).includes(:staff_external_unavailabilities).order(name: :desc)
     stored = window.records(StaffUnavailability.where(user_id: staff.map(&:id))).group_by(&:user_id)
-    render json: staff.map { |member|
-      rows = stored.fetch(member.id, []).flat_map { |unavailability| stored_rows(unavailability, member.name, window) }
-      { id: member.id, name: member.name, color: colors[member.id], unavailabilities: rows + external_rows(member, window) }
-    }
+    render json: staff.map { |member| member_entry(member, colors[member.id], stored.fetch(member.id, []), window) }
   end
 
   # The space's imported calendars, with the occurrences of their entries in the window (CalendarWindow).
   def imported_calendars_json
     window = CalendarWindow.bounded(params)
-    render json: StaffNeededCalendar.where(space_id: params[:id]).linked.flat_map { |calendar| calendar.feed_sources(window) }
+    render json: StaffNeededCalendar.where(space_id: params[:id]).linked.map { |calendar| calendar.admin_feed_source(window) }
   end
 
   def update_color
@@ -74,10 +71,12 @@ class Admin::CalendarController < AdminAreaController
                                      extendedProps: { name: staff_name, title: unavailability.title, description: unavailability.description })
   end
 
-  def external_rows(staff, window)
-    staff.staff_external_unavailabilities.flat_map do |external|
-      external.fetch_calendar(name: StaffExternalUnavailability.display_name_for(staff.name)).feed_rows(window, prefix: "🚫 #{staff.name} - ", className: "unavailability")
-    end
+  def member_entry(member, color, stored, window)
+    name = StaffExternalUnavailability.display_name_for(member.name)
+    calendars = member.staff_external_unavailabilities.map { |external| external.fetch_calendar(name: name) }
+    rows = stored.flat_map { |unavailability| stored_rows(unavailability, member.name, window) } +
+           calendars.flat_map { |calendar| calendar.feed_rows(window, prefix: "🚫 #{member.name} - ", className: "unavailability") }
+    { id: member.id, name: member.name, color: color, unavailabilities: rows, unreadableCalendars: calendars.count(&:failed?) }
   end
 
   def render_color_error(key)

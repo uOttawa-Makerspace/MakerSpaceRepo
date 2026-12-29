@@ -45,7 +45,7 @@ class StaticPagesController < SessionsController
   # current week when no range is given.
   def open_hours
     window = CalendarWindow.from_params(params) || CalendarWindow.week_of(Time.current)
-    render json: StaffNeededCalendar.open_hours.flat_map { |calendar| calendar.feed_sources(window, name: calendar.hours_name) }
+    render json: StaffNeededCalendar.open_hours.filter_map { |calendar| calendar.hours_feed_source(window) }
   end
 
   def calendar; end
