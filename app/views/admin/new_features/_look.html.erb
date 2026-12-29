@@ -1,0 +1,26 @@
+<%# The card of one look: what it is, what is decided for everyone, and who has it. %>
+<% on = roster.count(&:on?) %>
+<% words = "new_features.looks.#{look.name}" %>
+<section class="card mb-3" aria-labelledby="look-<%= look.name %>">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-start gap-2">
+      <h2 class="h4 me-auto" id="look-<%= look.name %>"><%= t("#{words}.title") %></h2>
+      <%= render BadgeComponent.new(t("new_features.decide_by", date: new_look_day(look.ends_on)), kind: :warning,
+                                    class: "d-none d-sm-inline-block") %>
+    </div>
+    <p>
+      <span class="d-none d-sm-inline"><%= t("#{words}.description") %></span>
+      <%= t("new_features.uses", count: on, total: roster.size) %>
+      <span class="d-sm-none"><%= t("new_features.decide_by", date: new_look_day(look.ends_on)) %>.</span>
+    </p>
+    <%= render "states", look: look, everyone: everyone %>
+    <p class="text-body-secondary"><%= t("#{words}.sentences.#{everyone}") %></p>
+    <% if asking %>
+      <%= render "question", look: look, going_back: on %>
+    <% end %>
+    <% unless everyone == "choose" %>
+      <p id="look-<%= look.name %>-locked"><%= t("new_features.locked") %></p>
+    <% end %>
+    <%= render "people", look: look, everyone: everyone, query: query, show: show, found: found, listed: listed %>
+  </div>
+</section>

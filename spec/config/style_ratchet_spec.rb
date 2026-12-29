@@ -37,6 +37,8 @@ require "spec_helper"
 # - calendar elements written by hand in app/views (a use of calendar_texts_data): CalendarComponent draws the frame.
 # - sortable headers written by hand (a call of sortTable, or the table-sort action) in app/views, app/components
 #   and app/helpers. SortableHeaderComponent, which draws them, is the one place left out.
+# - hand-written switches (the form-switch class) in app/views, app/components and app/helpers: SwitchComponent
+#   draws a switch that sends its state at once.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -64,6 +66,8 @@ module StyleRatchet
   NUMBER_CARD = %r{<h6(?![\w-])(?:(?!</h6>).)*</h6>\s*<h2(?![\w-])}m
   HAND_CALENDAR = /(?<![\w-])calendar_texts_data\b/
   HAND_SORT = /(?<![\w-])sortTable\s*\(|(?<![\w-])table-sort#sort\b/
+
+  HAND_SWITCH = /(?<![\w-])form-switch(?![\w-])/
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -98,6 +102,8 @@ module StyleRatchet
   def self.icon_circles(text) = text.scan(ICON_CIRCLE).size
 
   def self.number_cards(text) = text.scan(NUMBER_CARD).size
+
+  def self.hand_switches(text) = text.scan(HAND_SWITCH).size
 
   def self.hand_sorts(text) = text.scan(HAND_SORT).size
 
@@ -173,6 +179,10 @@ RSpec.describe "Style ratchets" do
     ],
     "Hand-written number cards in views, components and helpers (an h6 label over an h2 value)" => [
       4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."
+    ],
+    "Hand-written switches in views, components and helpers, SwitchComponent aside" => [
+      7, StyleRatchet.markup_without("switch_component"), :hand_switches,
+      "render SwitchComponent for a switch that sends its state at once."
     ],
     "Hand-written sortable headers in views, components and helpers" => [
       0, StyleRatchet.markup_without("sortable_header_component"), :hand_sorts,
@@ -284,6 +294,12 @@ RSpec.describe StyleRatchet do
     it "leaves out the named component's class and template, and nothing that only ends like it" do
       expect(described_class.markup_without("table_component").grep(%r{/table_component\.})).to eq([])
       expect(described_class.markup_without("component")).to include("app/components/alert_component.rb")
+    end
+  end
+
+  describe ".hand_switches" do
+    it "counts each switch, and no longer name" do
+      expect(described_class.hand_switches(%(<div class="form-check form-switch"><p class="form-switcher">))).to eq(1)
     end
   end
 

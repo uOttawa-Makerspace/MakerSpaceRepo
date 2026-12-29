@@ -5,6 +5,7 @@
 1	Admin::AnnouncementsController#index
 1	Admin::AnnouncementsController#show
 2	Admin::AnnouncementsController#update
+1	Admin::Calendar::LooksController#update
 2	Admin::Calendar::StaffConflictsController#index
 2	Admin::CalendarController#calendar_staff_space
 3	Admin::CalendarController#imported_calendars_json
@@ -104,6 +105,12 @@
 6	Admin::MembershipsController#index
 1	Admin::MembershipsController#set_membership_tier
 5	Admin::MembershipsController#update
+2	Admin::NewFeatures::PeopleController#update
+1	Admin::NewFeaturesController#load_list
+1	Admin::NewFeaturesController#named
+2	Admin::NewFeaturesController#search_text
+1	Admin::NewFeaturesController#unconfirmed_off?
+1	Admin::NewFeaturesController#update
 37	Admin::PiReadersController#create
 1	Admin::PiReadersController#update
 2	Admin::ReportGeneratorController#certificate_course_name
@@ -1035,6 +1042,8 @@
 2	LockersController#show
 9	LockersController#specifiers_of
 8	LockersController#update
+1	LookChoosing#choose_look
+3	LookChoosing#on_or_off?
 38	MakesController#create
 9	MakesController#make_params
 1	MakesController#photo_attributes
@@ -1828,6 +1837,7 @@
 1	SubSpaceBookingHelper#booking_approval_rule
 2	SubSpaceBookingHelper#booking_rules
 45	SubSpaceBookingHelper#booking_series_label
+1	SwitchComponent#initialize
 22	TapBoxConsoleChannel#subscribed
 2	TapBoxConsoleChannel#unsubscribed
 1	TapBoxLog#broadcast_log

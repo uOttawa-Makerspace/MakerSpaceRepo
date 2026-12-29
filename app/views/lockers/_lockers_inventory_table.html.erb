@@ -99,8 +99,9 @@
                     </td>
                     <td data-search="">
                         <% if current_rental %>
-                            <%= render LockerContactedSwitchComponent.new(
-                                  rental: current_rental, label: t('common.names.contacted_locker', specifier: locker.specifier)) %>
+                            <%= render SwitchComponent.new(
+                                  url: toggle_contacted_locker_rental_path(current_rental), name: :contacted, checked: current_rental.contacted_for_clearance,
+                                  label: t('common.names.contacted_locker', specifier: locker.specifier)) %>
                         <% else %>
                             <span class="text-body-secondary">&mdash;</span>
                         <% end %>

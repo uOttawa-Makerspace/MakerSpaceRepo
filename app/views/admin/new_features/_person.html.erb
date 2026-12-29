@@ -1,0 +1,23 @@
+<tr data-person="<%= person.user.id %>">
+  <th scope="row" class="fw-normal align-middle">
+    <%= person.user.name %>
+    <span class="d-block d-sm-none small text-body-secondary">
+      <%= t("new_features.looks.#{look.name}.phone.#{person.state}") %>
+    </span>
+  </th>
+  <td class="align-middle">
+    <div class="d-flex align-items-center justify-content-end justify-content-sm-start gap-2">
+      <%= render SwitchComponent.new(url: admin_new_feature_person_path(look.name, person.user.id), name: :on,
+            checked: person.on?, label: t("new_features.looks.#{look.name}.switch", name: person.user.name),
+            kind: :setting, size: :large, locked_by: ("look-#{look.name}-locked" if locked),
+            autofocus: flash[:switched] == person.user.id, without_script: (t("new_features.save") unless locked)) %>
+      <span class="d-none d-sm-inline"><%= t(person.on? ? "new_features.new" : "new_features.old") %></span>
+    </div>
+  </td>
+  <td class="d-none d-sm-table-cell align-middle text-body-secondary">
+    <%= person.since ? new_look_day(person.since) : t("new_features.never") %>
+  </td>
+  <td class="d-none d-sm-table-cell align-middle text-body-secondary">
+    <%= t("new_features.went_back") if person.went_back? %>
+  </td>
+</tr>

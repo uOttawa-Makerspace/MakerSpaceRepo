@@ -1,0 +1,153 @@
+# A redesigned page that people turn on for themselves (NewLook), and the "New features" page of the admin area.
+en:
+  new_features:
+    title: "New features"
+    intro: "New looks that people can try before they replace the old one. Only the look changes; the data is the same."
+    looks:
+      calendar:
+        title: "New calendar"
+        description: "In the week view: the admin calendar shows the number of people away and events across the whole width of their day."
+        who: "Who has the new calendar"
+        sentences:
+          "off": "Everyone has the old calendar. What each person chose is kept."
+          choose: "Everyone starts with the old calendar and can switch on the calendar page."
+          "on": "Everyone has the new calendar. What each person chose is kept."
+        question:
+          title: "Turn the new calendar off for everyone?"
+          body:
+            zero: "Nobody has the new calendar now. No event changes. If you allow it again later, what each person chose comes back."
+            one: "1 person goes back to the old calendar the next time they open it. No event changes. If you allow it again later, their choice comes back."
+            other: "%{count} people go back to the old calendar the next time they open it. No event changes. If you allow it again later, their choice comes back."
+        column: "Calendar"
+        switch: "New calendar for %{name}"
+        phone:
+          new: "New calendar"
+          old: "Old calendar"
+          went_back: "Old, tried the new one"
+    decide_by: "Decide by %{date}"
+    uses:
+      zero: "0 of %{total} admins use it now."
+      one: "1 of %{total} admins uses it now."
+      other: "%{count} of %{total} admins use it now."
+    states:
+      "off":
+        name: "Off for everyone"
+        short: "Off"
+      choose:
+        name: "People choose"
+        short: "People choose"
+      "on":
+        name: "On for everyone"
+        short: "On for all"
+    question:
+      confirm: "Turn it off"
+      keep: "Keep it"
+    locked: 'An admin decided for everyone, so you cannot switch one person at a time. Pick "People choose" to switch them.'
+    find: "Find a person…"
+    search: "Search"
+    filter: "Which people are listed"
+    all: "All %{number}"
+    uses_new: "Uses the new one %{number}"
+    person: "Person"
+    since: "Since"
+    note: "Note"
+    save: "Save"
+    new: "New"
+    old: "Old"
+    never: "Never switched"
+    went_back: "Tried the new one and went back"
+    nobody: "Nobody matches."
+  new_look:
+    day: "%{month} %{day}"
+    decided: "An admin has decided this for everyone, so there is nothing to choose. Nothing was changed."
+    calendar:
+      offer: "There is a new calendar."
+      offer_more: "Try it now; you can come back at any time."
+      using: "You are using the new calendar."
+      old_until: "The old one stays until %{date}."
+      too_old: "This browser is too old for the new calendar, so you see the old one."
+      try: "Try the new calendar"
+      back: "Back to the old calendar"
+      back_short: "Back to the old"
+      difference: "What is different?"
+      differences:
+        in_week: "In the week view:"
+        away: "A number shows how many people are away in each part of the day."
+        width: "Events use the whole width of their day."
+        drafts: "Drafts have a dashed frame."
+fr:
+  new_features:
+    title: "Nouveautés"
+    intro: "De nouvelles présentations à essayer avant qu’elles remplacent les anciennes. Seule la présentation change; les données sont les mêmes."
+    looks:
+      calendar:
+        title: "Nouveau calendrier"
+        description: "Dans la vue de la semaine : le calendrier de l’administration montre le nombre de personnes absentes et des événements sur toute la largeur de leur journée."
+        who: "Qui a le nouveau calendrier"
+        sentences:
+          "off": "Tout le monde a l’ancien calendrier. Le choix de chacun est conservé."
+          choose: "Chacun commence avec l’ancien calendrier et peut changer sur la page du calendrier."
+          "on": "Tout le monde a le nouveau calendrier. Le choix de chacun est conservé."
+        question:
+          title: "Désactiver le nouveau calendrier pour tous?"
+          body:
+            zero: "Personne n’a le nouveau calendrier en ce moment. Aucun événement ne change. Si vous le permettez de nouveau plus tard, le choix de chacun revient."
+            one: "%{count} personne revient à l’ancien calendrier à sa prochaine ouverture. Aucun événement ne change. Si vous le permettez de nouveau plus tard, son choix revient."
+            other: "%{count} personnes reviennent à l’ancien calendrier à leur prochaine ouverture. Aucun événement ne change. Si vous le permettez de nouveau plus tard, leur choix revient."
+        column: "Calendrier"
+        switch: "Nouveau calendrier pour %{name}"
+        phone:
+          new: "Nouveau calendrier"
+          old: "Ancien calendrier"
+          went_back: "Ancien, a essayé le nouveau"
+    decide_by: "Décider d’ici le %{date}"
+    uses:
+      zero: "0 administrateur sur %{total} l’utilise maintenant."
+      one: "%{count} administrateur sur %{total} l’utilise maintenant."
+      other: "%{count} administrateurs sur %{total} l’utilisent maintenant."
+    states:
+      "off":
+        name: "Désactivé pour tous"
+        short: "Désactivé"
+      choose:
+        name: "Au choix de chacun"
+        short: "Au choix"
+      "on":
+        name: "Activé pour tous"
+        short: "Activé"
+    question:
+      confirm: "Désactiver"
+      keep: "Le garder"
+    locked: "Un administrateur a décidé pour tout le monde; vous ne pouvez donc pas changer une personne à la fois. Choisissez « Au choix » pour le faire."
+    find: "Trouver une personne…"
+    search: "Rechercher"
+    filter: "Quelles personnes sont affichées"
+    all: "Tous %{number}"
+    uses_new: "Utilisent le nouveau %{number}"
+    person: "Personne"
+    since: "Depuis"
+    note: "Remarque"
+    save: "Enregistrer"
+    new: "Nouveau"
+    old: "Ancien"
+    never: "N’a jamais changé"
+    went_back: "A essayé le nouveau et est revenu à l’ancien"
+    nobody: "Personne ne correspond."
+  new_look:
+    day: "%{ordinal} %{month}"
+    decided: "Un administrateur a décidé pour tout le monde, il n’y a donc rien à choisir. Rien n’a été modifié."
+    calendar:
+      offer: "Il y a un nouveau calendrier."
+      offer_more: "Essayez-le maintenant; vous pourrez revenir en tout temps."
+      using: "Vous utilisez le nouveau calendrier."
+      old_until: "L’ancien reste jusqu’au %{date}."
+      too_old: "Ce navigateur est trop ancien pour le nouveau calendrier; vous voyez donc l’ancien."
+      try: "Essayer le nouveau calendrier"
+      back: "Revenir à l’ancien calendrier"
+      back_short: "Revenir à l’ancien"
+      difference: "Quoi de différent?"
+      differences:
+        in_week: "Dans la vue de la semaine :"
+        away: "Un nombre indique combien de personnes sont absentes à chaque moment de la journée."
+        width: "Les événements occupent toute la largeur de leur journée."
+        drafts: "Les brouillons ont un cadre en tirets."

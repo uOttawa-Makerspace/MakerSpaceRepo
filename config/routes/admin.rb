@@ -185,6 +185,8 @@ namespace :admin do
 
   namespace :calendar do
     resources :staff_conflicts, only: :index
+    # One's own choice of the calendar's look (NewLook).
+    resource :look, only: :update
   end
   resources :calendar, only: :index do
     collection do
@@ -212,6 +214,11 @@ namespace :admin do
   resources :memberships, only: [:index, :update]
 
   resource :integration_health, only: :show
+
+  # Redesigned pages people can try (NewLook): who has each, and what is decided for everyone.
+  resources :new_features, only: %i[index update] do
+    resources :people, only: :update, module: :new_features
+  end
   
 end
 # For singular routes

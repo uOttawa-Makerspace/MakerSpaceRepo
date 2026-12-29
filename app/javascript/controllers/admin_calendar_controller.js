@@ -30,6 +30,7 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   importedUrlValue: string,
   draftsUrlValue: string,
   newLookValue: boolean,
+  stayValue: boolean,
 }} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -56,6 +57,7 @@ export default class extends TypedController {
     importedUrl: String,
     draftsUrl: String,
     newLook: Boolean,
+    stay: Boolean,
   };
 
   connect() {
@@ -69,8 +71,14 @@ export default class extends TypedController {
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
     super.connect();
-    // At once: the page asks for smooth scrolling, and a click aimed at the
-    // sidebar while the page is still moving lands on whatever passes under it.
+    this.bringIntoView();
+  }
+
+  // Not while a message above the calendar is to be read (stay). At once: the
+  // page asks for smooth scrolling, and a click aimed at the sidebar while the
+  // page is still moving lands on whatever passes under it.
+  bringIntoView() {
+    if (this.stayValue) return;
     window.scrollTo({
       top:
         this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,

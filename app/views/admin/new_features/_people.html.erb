@@ -1,0 +1,35 @@
+<%# Who has the page this is a look of, with each one's switch. Search and filter are plain requests. %>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <%= form_with url: admin_new_features_path, method: :get, class: "new-look-search d-flex gap-2", role: "search" do %>
+    <%= search_field_tag :q, query, class: "form-control", placeholder: t("new_features.find"),
+          aria: { label: t("new_features.find") } %>
+    <%= hidden_field_tag :show, show if show %>
+    <button type="submit" class="visually-hidden-focusable btn btn-outline-secondary"><%= t("new_features.search") %></button>
+  <% end %>
+  <div class="new-look-choices btn-group d-none d-sm-inline-flex" role="group" aria-label="<%= t('new_features.filter') %>">
+    <% { nil => ["new_features.all", found.size], "new" => ["new_features.uses_new", found.count(&:on?)] }.each do |value, (words, number)| %>
+      <%= link_to t(words, number: number), admin_new_features_path({ q: query.presence, show: value }.compact),
+            class: class_names("btn btn-outline-secondary", active: value == show),
+            aria: { current: (true if value == show) } %>
+    <% end %>
+  </div>
+</div>
+<%= render TableComponent.new(name: t("new_features.looks.#{look.name}.who"), class: "mb-0") do %>
+  <%# A phone says what each row is under the name, so it needs no column headers. %>
+  <thead>
+    <tr class="d-none d-sm-table-row">
+      <th scope="col"><%= t("new_features.person") %></th>
+      <th scope="col"><%= t("new_features.looks.#{look.name}.column") %></th>
+      <th scope="col"><%= t("new_features.since") %></th>
+      <th scope="col"><span class="visually-hidden"><%= t("new_features.note") %></span></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% listed.each do |person| %>
+      <%= render "person", look: look, person: person, locked: everyone != "choose" %>
+    <% end %>
+  </tbody>
+<% end %>
+<% if listed.empty? %>
+  <p class="mt-2 mb-0"><%= t("new_features.nobody") %></p>
+<% end %>
