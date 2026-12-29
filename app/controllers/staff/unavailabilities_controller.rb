@@ -50,22 +50,20 @@ class Staff::UnavailabilitiesController < StaffAreaController
   def delete_with_scope
     @staff_unavailability = StaffUnavailability.find(params[:id])
     authorize_unavailability!(@staff_unavailability)
-    return remove_unavailability("Unavailability deleted.") if @staff_unavailability.recurrence_rule.blank?
+    if @staff_unavailability.recurrence_rule.blank?
+      return removing_opened_day { |opened| remove_unavailability("Unavailability deleted.", opened: opened) }
+    end
 
     case params[:scope]
     when "single"
-      shorten_unavailability_series("This occurrence deleted.", :without_occurrence, "Start date is required for deleting a single occurrence.")
+      shorten_unavailability_series("This occurrence deleted.", :without_occurrence)
     when "following"
-      shorten_unavailability_series("This and following deleted.", :ending_before, "Start date is required for deleting following occurrences.")
+      shorten_unavailability_series("This and following deleted.", :ending_before)
     when "all" then remove_unavailability("All occurrences deleted.")
     else
       Rails.logger.error "Invalid scope received: #{params[:scope]}"
       dialog_done(alert: "Invalid delete scope: #{params[:scope]}")
     end
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
-  rescue *RecurringSeries::UNREADABLE_RULE
-    refuse_unreadable_series(@staff_unavailability, "failed_saves.unavailability_update")
   end
 
   # The occurrences in the window (CalendarWindow, required) of the staff member's own unavailabilities and of
@@ -253,15 +251,16 @@ class Staff::UnavailabilitiesController < StaffAreaController
     @staff_unavailability.split_out_occurrence!(excluded, opened: opened, **one_off)
   end
 
-  def remove_unavailability(notice)
-    @staff_unavailability.destroy
+  def remove_unavailability(notice, opened: nil)
+    return refuse_gone_occurrence unless @staff_unavailability.destroy_from_dialog!(opened: opened)
+
     dialog_done(notice: notice)
   end
 
-  def shorten_unavailability_series(notice, change, start_missing)
-    return dialog_done(alert: start_missing) unless shorten_series(@staff_unavailability, change)
-
-    dialog_done(notice: notice)
+  def shorten_unavailability_series(notice, change)
+    shorten_series(@staff_unavailability, change, failed: "failed_saves.unavailability_update") do
+      dialog_done(notice: notice)
+    end
   end
 
   def series_rule(unavailability)

@@ -126,7 +126,8 @@ RSpec.describe "Changing one occurrence of a series",
 
     describe "refusals" do
       let(:gone) do
-        "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
+        "This entry is no longer on that day and time, so nothing was changed. " \
+          "Refresh the page to see the current calendar."
       end
 
       def expect_refused(message = gone)
@@ -154,8 +155,9 @@ RSpec.describe "Changing one occurrence of a series",
       it "says in French that the day is gone" do
         save_this("2027-03-09T15:00:00Z", at(2027, 3, 9, 10), at(2027, 3, 9, 11), locale: "fr")
 
-        expect_refused("Ce jour ne fait plus partie de la série ; rien n'a été modifié. " \
-                       "Actualisez la page pour voir les jours actuels.")
+        expect_refused("Cette entrée n'est plus à ce jour et à cette heure : " \
+                       "rien n'a été modifié. " \
+                       "Actualisez la page pour voir le calendrier à jour.")
       end
 
       it "changes nothing when the occurrence was deleted meanwhile" do

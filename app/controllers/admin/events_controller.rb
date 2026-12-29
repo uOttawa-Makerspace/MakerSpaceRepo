@@ -12,7 +12,7 @@ class Admin::EventsController < AdminAreaController
   before_action :parse_view_range, if: :view_range_action?
 
   def create
-    created = refusing_invalid("failed_saves.event_create") do
+    created = save_or_refuse("failed_saves.event_create") do
       @event = Event.create_with_staff!(
         { **dialog_fields, space_id: event_params[:space_id], recurrence_rule: event_params[:recurrence_rule].presence,
           start_time: @start_time, end_time: @end_time, created_by_id: current_user.id }, staff_ids
@@ -44,7 +44,9 @@ class Admin::EventsController < AdminAreaController
 
   def delete_with_scope
     @event = Event.find(params[:id])
-    return remove_event("Event deleted.") if @event.recurrence_rule.blank?
+    if @event.recurrence_rule.blank?
+      return removing_opened_day { |opened| remove_event("Event deleted.", opened: opened) }
+    end
 
     case params[:scope]
     when "single" then shorten_event_series("This occurrence deleted.", :without_occurrence)
@@ -52,10 +54,6 @@ class Admin::EventsController < AdminAreaController
     when "all" then remove_event("Event series deleted.")
     else dialog_done(alert: "Invalid delete scope: #{params[:scope]}")
     end
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, "failed_saves.event_update"))
-  rescue *RecurringSeries::UNREADABLE_RULE
-    refuse_unreadable_series(@event, "failed_saves.event_update")
   end
 
   def json
@@ -245,7 +243,7 @@ class Admin::EventsController < AdminAreaController
   def split_off(replacement, excluded, opened)
     replacement.validate!
     split = nil
-    saved = refusing_invalid("failed_saves.event_update") do
+    saved = save_or_refuse("failed_saves.event_update") do
       split = @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
     end
     return unless saved
@@ -278,16 +276,16 @@ class Admin::EventsController < AdminAreaController
   end
 
   def shorten_event_series(notice, change)
-    unless shorten_series(@event, change, updated_by: current_user)
-      return dialog_done(alert: t("admin_events.start_date_required"))
+    shorten_series(@event, change, failed: "failed_saves.event_update", updated_by: current_user) do
+      @event.push_to_google_later
+      dialog_done(notice: notice)
     end
-
-    @event.push_to_google_later
-    dialog_done(notice: notice)
   end
 
-  def remove_event(notice)
-    Event.remove_from_google_later(@event.destroy_for_google_removal!)
+  def remove_event(notice, opened: nil)
+    return refuse_gone_occurrence unless @event.destroy_from_dialog!(opened: opened)
+
+    Event.remove_from_google_later(@event.google_copy)
     dialog_done(notice: notice)
   rescue *UNDELETABLE
     dialog_done(alert: t("errors.admin.events.not_deleted"))
@@ -307,7 +305,7 @@ class Admin::EventsController < AdminAreaController
 
   # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google.
   def save_edit(**changes)
-    saved = refusing_invalid("failed_saves.event_update") do
+    saved = save_or_refuse("failed_saves.event_update") do
       @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_choice)
     end
     return unless saved
@@ -326,16 +324,6 @@ class Admin::EventsController < AdminAreaController
   # The user ids a field of the dialog posted. A blank one only says that the field was there. What does not start
   # with a number becomes 0, nobody, whom a save refuses.
   def posted_ids(field) = Array.wrap(params[field]).compact_blank.map { |id| id.to_s.to_i }
-
-  # Runs the write and returns true; when a record in it is refused, answers with the refusal (the text at `key`
-  # and the record's messages) and returns false. The write is all or none, so nothing was kept.
-  def refusing_invalid(key)
-    yield
-    true
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, key))
-    false
-  end
 
   def event_params
     params.require(:event).permit(

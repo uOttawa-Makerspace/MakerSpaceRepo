@@ -26,6 +26,32 @@ module Reschedulable
     [on_date_at_clock_time(posted_start, start_time), posted_start, posted_end] unless opened
   end
 
+  # Takes one day, or it and all after it, out of the series (change: a RecurrenceRule edit, :without_occurrence or
+  # :ending_before) at the occurrence starting at `start`, saving `attributes` with it. The rule is read under the
+  # row's lock, so a cut made since this copy was loaded is not written over. False, and nothing saved, when the series
+  # has no such occurrence, or is no series any more.
+  def cut_series!(change, start, **attributes)
+    with_lock do
+      occurrence = recurrence_rule.present? && occurrence_opened_at(start)
+      next false unless occurrence
+
+      rule = RecurrenceRule.new(recurrence_rule, start_time).public_send(change, occurrence.starts_at)
+      update!(recurrence_rule: rule, **attributes)
+    end
+  end
+
+  # Destroys the entry under its row lock, so that what the caller reads of it afterwards is as it was stored. `opened`
+  # is given for a delete of one entry that does not repeat: the day its dialog was opened on, which it still has to be
+  # on and not to repeat. False, and nothing deleted, otherwise.
+  def destroy_from_dialog!(opened: nil)
+    with_lock do
+      next false unless single_on?(opened)
+
+      destroy!
+      true
+    end
+  end
+
   private
 
   # The end of a series that now starts at `start`: at the posted end's clock time. A start the series' first date
@@ -43,9 +69,14 @@ module Reschedulable
     [occurrence.starts_at, *times]
   end
 
-  # For the split, which asks under the row's lock: whether the occurrence the dialog was opened on has left the
-  # series. False for a page that named none.
-  def occurrence_gone?(opened) = opened && !occurrence_opened_at(opened)
+  # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
+  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
+
+  # Asked under the row's lock: whether it is still a series with the day a dialog was opened on. A page that named
+  # none is taken at its word.
+  def repeats_on?(day) = recurrence_rule.present? && (day.nil? || occurs_at?(day))
+
+  def occurs_at?(instant) = occurrence_opened_at(instant).present?
 
   # The series' repeat as the feeds send it for the dialog. It is read from the rule alone, so no start is given.
   def dialog_repeat = RecurrenceRule.new(recurrence_rule, nil).dialog_fields

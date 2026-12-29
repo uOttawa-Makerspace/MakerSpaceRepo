@@ -193,14 +193,19 @@ RSpec.describe Admin::EventsController, type: :controller do
   end
 
   describe "DELETE #delete_with_scope" do
-    let!(:recurring_event) { create(:event, :recurring, space: space, created_by: admin_user) }
+    # Mondays from the series' first one; the second is the day the examples delete.
+    let!(:recurring_event) do
+      create(:event, :recurring, space: space, created_by: admin_user, start_time: Time.utc(2025, 5, 5, 15),
+                                 end_time: Time.utc(2025, 5, 5, 16))
+    end
+    let(:second_monday) { "2025-05-12T15:00:00Z" }
 
     it "deletes single occurrence by adding EXDATE" do
       expect do
         delete :delete_with_scope, params: {
           id: recurring_event.id,
           scope: "single",
-          start_date: recurring_event.start_time.iso8601
+          start_date: second_monday
         }
       end.to change { recurring_event.reload.recurrence_rule }.to include("EXDATE")
     end
@@ -218,7 +223,7 @@ RSpec.describe Admin::EventsController, type: :controller do
       delete :delete_with_scope, params: {
         id: recurring_event.id,
         scope: "following",
-        start_date: recurring_event.start_time.iso8601
+        start_date: second_monday
       }
 
       expect(recurring_event.reload.recurrence_rule).to include("UNTIL=")

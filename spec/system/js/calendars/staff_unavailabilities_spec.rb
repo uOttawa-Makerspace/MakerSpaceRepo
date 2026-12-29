@@ -355,6 +355,18 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_checked_field("all_day_checkbox")
       expect(page).to have_field("end_time_field", disabled: true)
     end
+
+    it "deletes an all-day entry: the day it names is the entry's own", js: true, skip_bullet: true do
+      lecture.update!(title: "Away", start_time: eastern.local(2027, 3, 17, 0), end_time: eastern.local(2027, 3, 18, 0))
+      open_page
+      find(".fc-daygrid-event", text: "Away", visible: :all).click
+
+      click_button "Delete"
+      click_button "This event"
+
+      expect_flash("Unavailability deleted.")
+      expect(StaffUnavailability.exists?(lecture.id)).to be(false)
+    end
   end
 
   describe "a repeating entry" do

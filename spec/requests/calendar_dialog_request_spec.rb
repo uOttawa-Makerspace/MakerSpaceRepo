@@ -218,6 +218,130 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "deleting a day from a page that still shows it" do
+    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    let(:unavailability) do
+      create(:staff_unavailability, user: admin, start_time: series.start_time, end_time: series.end_time,
+                                    recurrence_rule: series.recurrence_rule)
+    end
+
+    { "single" => "the day was deleted already", "following" => "the series was ended before it" }.each do |scope, what|
+      it "refuses #{scope} on both calendars when #{what}, and writes nothing" do
+        [[series, delete_with_scope_admin_event_path(series)],
+         [unavailability, delete_with_scope_staff_unavailability_path(unavailability)]].each do |record, path|
+          cut = { "single" => "\nEXDATE:20270419T140000Z", "following" => "" }.fetch(scope)
+          shortened = record.recurrence_rule.sub("COUNT=4", "COUNT=2")
+          rule = scope == "single" ? "#{record.recurrence_rule}#{cut}" : shortened
+          record.update_columns(recurrence_rule: rule)
+
+          delete path, params: { scope: scope, start_date: "2027-04-19T14:00:00Z" }, headers: turbo
+
+          expect_refusal(gone)
+          expect(record.reload.recurrence_rule).to eq(rule)
+        end
+      end
+    end
+  end
+
+  describe "deleting a day of an entry that does not repeat (any more)" do
+    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    # Monday 5 April 2027, 10:00 Toronto time. A page still showing its old series offers 19 April.
+    let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
+    let(:event) { create(:event, space: space, created_by: admin, **times) }
+    let(:unavailability) { create(:staff_unavailability, user: admin, **times) }
+    let(:own_day) { "2027-04-05T14:00:00Z" }
+
+    # [record, its delete path, the answer of a delete there]
+    def singles
+      [[event, delete_with_scope_admin_event_path(event), "Event deleted."],
+       [unavailability, delete_with_scope_staff_unavailability_path(unavailability), "Unavailability deleted."]]
+    end
+
+    def delete_day(path, scope, start_date)
+      delete path, params: { scope: scope, start_date: start_date }, headers: turbo
+    end
+
+    def expect_kept(record)
+      expect_refusal(gone)
+      expect(record.class.exists?(record.id)).to be(true)
+    end
+
+    %w[single following].each do |scope|
+      it "refuses #{scope} for a day it does not have, on both calendars" do
+        singles.each do |record, path, _answer|
+          delete_day(path, scope, "2027-04-19T14:00:00Z")
+          expect_kept(record)
+        end
+      end
+    end
+
+    it "refuses a delete from a dialog opened before it was moved" do
+      singles.each do |record, path, _answer|
+        record.update!(start_time: record.start_time + 1.hour, end_time: record.end_time + 1.hour)
+        delete_day(path, "single", own_day)
+        expect_kept(record)
+      end
+    end
+
+    it "deletes it from a dialog opened on it, and for All events whatever day is named" do
+      { "single" => own_day, "all" => "2027-04-19T14:00:00Z" }.each do |scope, day|
+        entries = [create(:event, space: space, created_by: admin, **times),
+                   create(:staff_unavailability, user: admin, **times)]
+        delete_day(delete_with_scope_admin_event_path(entries.first), scope, day)
+        expect_stream("Event deleted.")
+        delete_day(delete_with_scope_staff_unavailability_path(entries.last), scope, day)
+        expect_stream("Unavailability deleted.")
+        expect(entries.map { |entry| entry.class.exists?(entry.id) }).to eq([false, false])
+      end
+    end
+
+    it "deletes an all-day entry from a dialog opened on it" do
+      day = create(:event, space: space, created_by: admin, start_time: Time.utc(2027, 4, 5, 4),
+                           end_time: Time.utc(2027, 4, 6, 4))
+
+      delete_day(delete_with_scope_admin_event_path(day), "single", "2027-04-05T04:00:00Z")
+
+      expect_stream("Event deleted.")
+    end
+
+    it "refuses a day that is no time, and deletes nothing" do
+      singles.each do |record, path, _answer|
+        delete_day(path, "single", "someday")
+        expect_refusal(I18n.t("admin_events.start_date_required"))
+        expect(record.class.exists?(record.id)).to be(true)
+      end
+    end
+
+    it "does not delete a series that the entry was made while the request ran" do
+      [[event, Event], [unavailability, StaffUnavailability]].each do |record, model|
+        stale = model.find(record.id)
+        record.update!(recurrence_rule: "DTSTART:20270405T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4")
+        allow(model).to receive(:find).and_return(stale)
+      end
+
+      singles.each do |record, path, _answer|
+        delete_day(path, "single", own_day)
+        expect_kept(record)
+      end
+    end
+
+    it "does not cut a series that was made a single entry while the request ran" do
+      rule = "DTSTART:20270405T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4"
+
+      %w[single following].product(singles).each do |scope, (record, path, _answer)|
+        record.update!(recurrence_rule: rule)
+        stale = record.class.find(record.id)
+        record.update!(recurrence_rule: nil)
+        allow(record.class).to receive(:find).and_return(stale)
+
+        delete_day(path, scope, own_day)
+
+        expect_kept(record)
+        allow(record.class).to receive(:find).and_call_original
+      end
+    end
+  end
+
   describe "cutting a series that changed after the request read it" do
     it "works from the stored rule, so the later cut is not written over it, and records the editor" do
       stale = Event.find(series.id)
@@ -227,10 +351,19 @@ RSpec.describe "Calendar dialog answers",
       allow(Event).to receive(:find).and_return(stale)
 
       delete delete_with_scope_admin_event_path(series),
-             params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
+             params: { scope: "following", start_date: "2027-04-12T14:00:00Z" }, headers: turbo
 
       expect_stream("This and following deleted.")
-      expect(Event.where(id: series.id).pick(:recurrence_rule, :updated_by_id)).to eq([stored, admin.id])
+      rule, editor = Event.where(id: series.id).pick(:recurrence_rule, :updated_by_id)
+      expect(rule).to include("UNTIL=20270412T035959Z")
+      expect(rule).not_to eq(stored)
+      expect(editor).to eq(admin.id)
+
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
+
+      expect_refusal(I18n.t("admin_events.occurrence_gone"))
+      expect(Event.where(id: series.id).pick(:recurrence_rule)).to eq(rule)
     end
   end
 

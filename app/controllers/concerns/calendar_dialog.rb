@@ -33,23 +33,44 @@ module CalendarDialog
 
   def unreadable_occurrence_start? = params[:start_date].present? && !opened_occurrence_start
 
-  # The answers to "update this": for a `start_date` that is no time, as to a delete that names none, and for a day
-  # the series no longer has.
+  # The answers for a `start_date` that is missing or no time, and for a day the entry no longer has.
   def refuse_unreadable_start = dialog_done(alert: t("admin_events.start_date_required"))
 
   def refuse_gone_occurrence = dialog_done(alert: t("admin_events.occurrence_gone"))
 
-  # Cuts the series of `record` (change: :without_occurrence or :ending_before) at the occurrence the dialog was
-  # opened on (`start_date`), saving `attributes` with it. False, and nothing saved, when the dialog sent no usable
-  # start. The rule is read again under the row's lock, so a cut made since `record` was loaded is not written over.
-  def shorten_series(record, change, **attributes)
-    start = opened_occurrence_start
-    return false unless start
+  # A delete of an entry that does not repeat. A page that still shows it as a series names one of that series' days,
+  # which has to be the entry's own: yields the day named, or nil for "All events", for the delete to check.
+  def removing_opened_day
+    return yield(nil) if params[:scope] == "all"
+    return refuse_unreadable_start if unreadable_occurrence_start?
 
-    record.with_lock do
-      rule = RecurrenceRule.new(record.recurrence_rule, record.start_time).public_send(change, start)
-      record.update!(recurrence_rule: rule, **attributes)
-    end
+    yield opened_occurrence_start
+  end
+
+  # Cuts the series of `record` (change: :without_occurrence or :ending_before) at the occurrence the dialog was
+  # opened on (`start_date`), saving `attributes` with it, and yields. Without a usable start, and for a day the series
+  # no longer has, the answer is the refusal and nothing is saved.
+  def shorten_series(record, change, failed:, **attributes)
+    start = opened_occurrence_start
+    return refuse_unreadable_start unless start
+
+    return unless save_or_refuse(failed) { record.cut_series!(change, start, **attributes) }
+
+    yield
+  rescue *RecurringSeries::UNREADABLE_RULE
+    refuse_unreadable_series(record, failed)
+  end
+
+  # Runs the write and returns true. When a record in it is refused (the text at `key` and the record's messages), or
+  # the write answers false because the day is gone, answers with the refusal and returns false; nothing was kept.
+  def save_or_refuse(key)
+    return true if yield
+
+    refuse_gone_occurrence
+    false
+  rescue ActiveRecord::RecordInvalid => e
+    dialog_done(alert: validation_message(e.record, key))
+    false
   end
 
   # The answer to a cut of a series whose stored rule cannot be expanded: nothing changes ("all" still deletes it), and

@@ -281,7 +281,7 @@ en:
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."
     start_date_required: "Start date is required."
-    occurrence_gone: "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
+    occurrence_gone: "This entry is no longer on that day and time, so nothing was changed. Refresh the page to see the current calendar."
     person_required: "Select a person for the unavailability. Nothing was saved."
   key_request_mailer:
     denied:

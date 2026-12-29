@@ -105,7 +105,7 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       Admin::EventsController#update_this_occurrence
       Admin::EventsController#split_off
       Admin::EventsController#series_rule
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#save_or_refuse
     ] do
     let(:occurrence_attrs) { event_attrs(utc_start_time: "2025-05-12 17:00", utc_end_time: "2025-05-12 18:00") }
 

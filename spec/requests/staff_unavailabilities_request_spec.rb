@@ -438,7 +438,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
 
       it "following ends the series with the day before the chosen start" do
-        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
+        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T14:00:00Z" }
         expect(flash[:notice]).to eq("This and following deleted.")
         expect(series.reload.recurrence_rule)
           .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z")
@@ -446,7 +446,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       it "following replaces an existing UNTIL" do
         series.update!(recurrence_rule: "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20271201T000000Z")
-        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
+        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T14:00:00Z" }
         expect(series.reload.recurrence_rule).to include("UNTIL=20270315T035959Z")
         expect(series.recurrence_rule).not_to include("20271201")
       end
@@ -478,10 +478,10 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
 
       it "refuses a start_date that is not a time like a missing one and leaves the series as it was" do
-        { "single" => "a single occurrence", "following" => "following occurrences" }.each do |scope, words|
+        %w[single following].each do |scope|
           delete delete_with_scope_staff_unavailability_path(series), params: { scope: scope, start_date: "not a date" }
           expect(response).to redirect_to(staff_unavailabilities_path), scope
-          expect(flash[:alert]).to eq("Start date is required for deleting #{words}."), scope
+          expect(flash[:alert]).to eq("Start date is required."), scope
         end
         expect(series.reload.recurrence_rule).to eq(RULE)
       end
@@ -498,9 +498,9 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       it "requires start_date for single/following and rejects unknown scopes" do
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "single" }
-        expect(flash[:alert]).to eq("Start date is required for deleting a single occurrence.")
+        expect(flash[:alert]).to eq("Start date is required.")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following" }
-        expect(flash[:alert]).to eq("Start date is required for deleting following occurrences.")
+        expect(flash[:alert]).to eq("Start date is required.")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "bogus" }
         expect(response).to redirect_to(staff_unavailabilities_path)
         expect(flash[:alert]).to eq("Invalid delete scope: bogus")

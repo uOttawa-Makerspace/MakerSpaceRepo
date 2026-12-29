@@ -359,4 +359,26 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
       expect_question("Publish 1 draft? 1 draft is not on screen and is included.")
     end
   end
+
+  describe "deleting from a page that is out of date" do
+    it "says the day is gone and leaves the series as it is", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      # somebody else takes the day out while the dialog is open
+      leave_out(weekly, at(4, 13, 9))
+      stored = weekly.reload.recurrence_rule
+
+      within("#eventModal") do
+        click_button "Delete"
+        click_button "This event"
+      end
+
+      expect(page).to have_css("#calendar_dialog_alert",
+                               text: "This entry is no longer on that day and time, so nothing was changed.")
+      expect(page).to have_css("#eventModal.show")
+      expect(weekly.reload.recurrence_rule).to eq(stored)
+    end
+  end
 end

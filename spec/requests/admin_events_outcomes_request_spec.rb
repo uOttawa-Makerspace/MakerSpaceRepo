@@ -28,7 +28,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#view_range_action?
       Admin::EventsController#parse_event_times
       Admin::EventsController#create Admin::EventsController#dialog_fields Admin::EventsController#event_params
-      Admin::EventsController#staff_ids Admin::EventsController#refusing_invalid
+      Admin::EventsController#staff_ids CalendarDialog#save_or_refuse
     ] do
     it "stores every field the dialog sends" do
       training = create(:training)

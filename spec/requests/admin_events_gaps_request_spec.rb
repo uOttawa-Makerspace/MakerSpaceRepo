@@ -101,7 +101,7 @@ RSpec.describe "Admin events gaps",
       Admin::EventsController#dialog_fields
       Admin::EventsController#event_params
       Admin::EventsController#staff_ids
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#save_or_refuse
     ] do
     before { log_in!(admin) }
 
@@ -184,7 +184,7 @@ RSpec.describe "Admin events gaps",
       Admin::EventsController#keep_dialog_times?
       Admin::EventsController#series_rule
       Admin::EventsController#update_this_occurrence
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#save_or_refuse
       Admin::EventsController#staff_ids
     ] do
     before { log_in!(admin) }
@@ -418,7 +418,7 @@ RSpec.describe "Admin events gaps",
 
       following.call("2025-06-02T15:00:00Z")
 
-      expect(flash[:notice]).to eq("This and following deleted.")
+      expect(flash[:alert]).to eq(I18n.t("admin_events.occurrence_gone"))
       expect(series.reload.recurrence_rule).to eq(cut)
     end
 

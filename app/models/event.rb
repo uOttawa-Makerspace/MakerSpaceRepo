@@ -199,7 +199,7 @@ class Event < ApplicationRecord
   # true; false, and nothing kept, when the occurrence the dialog was opened on (`opened`) is gone.
   def split_occurrence!(excluded, replacement, choice, by:, opened: nil)
     with_lock do
-      return false if occurrence_gone?(opened)
+      return false unless opened.nil? || occurs_at?(opened)
 
       staying = assigned_ids - choice.taken_off(space_id)
       update!(recurrence_rule: rule_without(excluded), updated_by: by)

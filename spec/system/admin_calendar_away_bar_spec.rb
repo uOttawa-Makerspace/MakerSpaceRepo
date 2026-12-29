@@ -103,6 +103,19 @@ RSpec.describe "The away bar of the admin calendar", type: :system, skip_bullet:
       expect(page).to have_no_css(".away-list:popover-open")
     end
 
+    it "deletes the entry opened from a row: the day it names is the entry's own", js: true do
+      open_calendar
+      piece("1 person away on Tuesday, 12:00pm to 2:00pm").click
+      open_list.find("button.away-row", text: "Clinic").click
+      expect(page).to have_css("#eventModalLabel", text: "Edit Unavailability")
+
+      click_button "Delete"
+      click_button "This event"
+
+      expect_flash("Unavailability deleted.")
+      expect(StaffUnavailability.pluck(:title)).to contain_exactly("Lecture", "Office hour")
+    end
+
     it "opens and closes by touch", js: true do
       open_calendar
       tap_on(piece("1 person away on Tuesday, 12:00pm to 2:00pm"))

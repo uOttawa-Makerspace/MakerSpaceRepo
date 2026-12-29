@@ -61,7 +61,6 @@
 1	Admin::EventsController#publish
 1	Admin::EventsController#publish_one
 1	Admin::EventsController#publish_range_alert
-1	Admin::EventsController#refusing_invalid
 2	Admin::EventsController#series_rule
 2	Admin::EventsController#update
 3	Admin::EventsController#update_this_occurrence
