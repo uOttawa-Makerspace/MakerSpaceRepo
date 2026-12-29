@@ -5,6 +5,8 @@ class Admin::EventsController < AdminAreaController
 
   # What destroying an event raises when it is refused or something else still refers to it.
   UNDELETABLE = [ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey].freeze
+  # A date as the pickers of the copy dialog write it, in every language.
+  ISO_DATE = /(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/
 
   before_action :parse_event_times, only: %i[create update]
   before_action :parse_view_range, if: :view_range_action?
@@ -98,7 +100,7 @@ class Admin::EventsController < AdminAreaController
   end
 
   def copy
-    source_range = params[:source_range]&.split(" to ")
+    source_range = params[:source_range]
     target_date = params[:target_date]
     space_id = params[:space_id]
 
@@ -168,9 +170,13 @@ class Admin::EventsController < AdminAreaController
     copied_count
   end
 
-  # The range start, range end and target date the user picked, or nil when one is not a date.
+  # The range start, range end and target date the user picked, or nil when one is not a date. The range is read for
+  # its dates, not for the word between them, which is the page's language's; a single date is a range of one day.
   def copy_dates(source_range, target_date)
-    dates = [source_range[0], source_range[1], target_date].map { |value| parse_copy_date(value) }
+    from, to, extra = source_range.to_s.scan(ISO_DATE)
+    return if from.nil? || extra
+
+    dates = [from, to || from, target_date].map { |value| parse_copy_date(value) }
     dates unless dates.any?(&:nil?)
   end
 
