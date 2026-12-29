@@ -1,17 +1,15 @@
 import { Controller } from "@hotwired/stimulus";
 import { createPopper } from "@popperjs/core";
-
-// Stimulus defines the target accessors at runtime; this tells the type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  popupTarget: HTMLElement,
-}} */ (/** @type {unknown} */ (Controller));
+import type { Instance } from "@popperjs/core";
 
 // A popup the stylesheet shows while its element is hovered or has the keyboard
 // focus (a click alone does not count). Inside a table that can scroll it would
 // be cut off at the edge of the box, so there it is placed against the window
 // while it shows. Elsewhere the stylesheet's own placing stays.
-export default class extends TypedController {
+export default class extends Controller<HTMLElement> {
   static targets = ["popup"];
+  declare readonly popupTarget: HTMLElement;
+  declare popper: Instance | null | undefined;
 
   connect() {
     this.show = this.show.bind(this);
@@ -24,7 +22,7 @@ export default class extends TypedController {
     this.release();
   }
 
-  listen(method) {
+  listen(method: "addEventListener" | "removeEventListener") {
     ["mouseenter", "focusin", "keydown"].forEach((type) =>
       this.element[method](type, this.show),
     );
@@ -33,7 +31,7 @@ export default class extends TypedController {
     );
   }
 
-  show(event) {
+  show(event: Event) {
     // A click gives the focus too, which does not count until a key is pressed.
     const shown = event.type === "mouseenter" || this.keyboardFocused;
     if (!shown || this.popper || !this.clipped) return;
@@ -53,11 +51,11 @@ export default class extends TypedController {
   // The stylesheet still shows the popup after one of the two ends: the pointer
   // resting on the element when the focus leaves, or the keyboard focus inside
   // it when the pointer does. Moving the focus inside the element keeps it too.
-  hide(event) {
+  hide(event: Event & { relatedTarget?: EventTarget | null }) {
     const stays =
       event.type === "focusout"
         ? this.element.matches(":hover") ||
-          this.element.contains(event.relatedTarget)
+          this.element.contains(event.relatedTarget as Node | null)
         : this.keyboardFocused;
     if (!stays) this.release();
   }

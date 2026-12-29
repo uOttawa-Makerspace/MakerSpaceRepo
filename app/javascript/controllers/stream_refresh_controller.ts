@@ -1,11 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { Turbo } from "@hotwired/turbo-rails";
 
-// Stimulus defines the value accessors at runtime; this tells the type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  urlValue: string,
-}} */ (/** @type {unknown} */ (Controller));
-
 // Wraps a live stream (turbo_stream_from). A broadcast sent after the server
 // rendered the page but before the stream's subscription was confirmed never
 // reaches the page, so each time the subscription is confirmed (on load, on a
@@ -13,8 +8,11 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
 // once from the url value. A broadcast that arrives while that load is on its
 // way is newer than the load, so the load is then dropped rather than allowed
 // to replace it.
-export default class extends TypedController {
+export default class extends Controller<HTMLElement> {
   static values = { url: String };
+  declare readonly urlValue: string;
+  declare broadcasts: number;
+  declare observer: MutationObserver;
 
   connect() {
     this.broadcasts = 0;
@@ -40,8 +38,12 @@ export default class extends TypedController {
     this.observer.disconnect();
   }
 
-  confirmed(records) {
-    if (records.some(({ target }) => target.hasAttribute("connected"))) {
+  confirmed(records: MutationRecord[]) {
+    if (
+      records.some(({ target }) =>
+        (target as Element).hasAttribute("connected"),
+      )
+    ) {
       this.refresh();
     }
   }

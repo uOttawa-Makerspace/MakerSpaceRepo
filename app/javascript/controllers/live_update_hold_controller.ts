@@ -1,20 +1,23 @@
 import { Controller } from "@hotwired/stimulus";
 
-// Stimulus defines the element accessor at runtime; this tells the type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement>} */ (
-  /** @type {unknown} */ (Controller)
-);
-
 // What Bootstrap marks open: a menu, a popup.
 const OPEN = ".dropdown-menu.show, .modal[aria-modal]";
+
+// The part of turbo:before-stream-render read here.
+interface BeforeStreamRender {
+  target: Element;
+  detail: { render: (stream: Element) => Promise<void> };
+}
 
 // An element that live updates (Turbo Streams) replace whole. While a menu or a
 // popup in it is open, an update waits until that is closed: applied at once it
 // would take the menu away from somebody who is choosing from it, and leave a
 // popup's backdrop over the page. As each update brings the whole element, only
 // the newest one is applied.
-export default class extends TypedController {
-  hold({ target: stream, detail }) {
+export default class extends Controller<HTMLElement> {
+  declare waiting: (() => Promise<void>) | null | undefined;
+
+  hold({ target: stream, detail }: BeforeStreamRender) {
     if (stream.getAttribute("target") !== this.element.id) return;
 
     const render = detail.render;
