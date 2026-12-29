@@ -18,10 +18,6 @@ vi.mock("../../../app/javascript/src/toast", () => ({
 
 const { default: LaunchModal } =
   await import("../../../app/javascript/controllers/launch-modal_controller.js");
-const { default: LaunchCustomModal } =
-  await import("../../../app/javascript/controllers/launch-custom-modal_controller.js");
-const { default: CommentsModal } =
-  await import("../../../app/javascript/controllers/job-order-comments-modal_controller.js");
 const { default: VolunteerSearch } =
   await import("../../../app/javascript/controllers/volunteer_search_controller.js");
 
@@ -36,8 +32,6 @@ async function mount(html) {
   document.body.innerHTML = html;
   application = Application.start();
   application.register("launch-modal", LaunchModal);
-  application.register("launch-custom-modal", LaunchCustomModal);
-  application.register("job-order-comments-modal", CommentsModal);
   application.register("volunteer-search", VolunteerSearch);
   application.register("confirmation", Confirmation);
   await settle();
@@ -153,83 +147,6 @@ describe("launch-modal", () => {
       </div>`);
     $("close").click();
     expect(modal.hide).not.toHaveBeenCalled();
-  });
-});
-
-describe("job-order-comments-modal", () => {
-  const page = `
-    <div data-controller="job-order-comments-modal" id="m">
-      <span data-job-order-comments-modal-target="id"></span>
-      <p data-job-order-comments-modal-target="comments"></p>
-      <button id="close" data-action="click->job-order-comments-modal#close"></button>
-    </div>`;
-
-  it("shows the order number and the comments with line breaks", async () => {
-    await mount(page);
-    const controller = application.getControllerForElementAndIdentifier(
-      $("m"),
-      "job-order-comments-modal",
-    );
-    controller.setCoHostContent({ id: "12", comments: "one\ntwo" });
-    expect(document.querySelector("span").innerHTML).toBe("12");
-    expect(document.querySelector("p").innerHTML).toBe("one<br>two");
-  });
-
-  it("shows the order number and comments as text, not markup", async () => {
-    await mount(page);
-    const controller = application.getControllerForElementAndIdentifier(
-      $("m"),
-      "job-order-comments-modal",
-    );
-    controller.setCoHostContent({
-      id: "<b>1</b>",
-      comments: "<img src=x onerror=alert(1)>\nnext",
-    });
-    expect(document.querySelector("span").querySelector("b")).toBeNull();
-    expect(document.querySelector("span").textContent).toBe("<b>1</b>");
-    expect(document.querySelector("p").querySelector("img")).toBeNull();
-    expect(document.querySelector("p").textContent).toBe(
-      "<img src=x onerror=alert(1)>next",
-    );
-    expect(document.querySelectorAll("p br")).toHaveLength(1);
-  });
-
-  it("opens and closes the dialog with a backdrop", async () => {
-    await mount(page);
-    const controller = application.getControllerForElementAndIdentifier(
-      $("m"),
-      "job-order-comments-modal",
-    );
-    controller.open();
-    expect(document.body.classList.contains("modal-open")).toBe(true);
-    expect($("m").classList.contains("show")).toBe(true);
-    expect($("m").getAttribute("style")).toBe("display: block;");
-    expect(document.querySelectorAll(".modal-backdrop")).toHaveLength(1);
-
-    $("close").click();
-    expect(document.body.classList.contains("modal-open")).toBe(false);
-    expect($("m").classList.contains("show")).toBe(false);
-    expect($("m").hasAttribute("style")).toBe(false);
-    expect(document.querySelectorAll(".modal-backdrop")).toHaveLength(0);
-  });
-});
-
-describe("launch-custom-modal", () => {
-  it("hands the button's data to the comments dialog and opens it", async () => {
-    await mount(`
-      <div data-controller="launch-custom-modal">
-        <div data-launch-custom-modal-target="jobOrderCommentsModal"
-             data-controller="job-order-comments-modal" id="comments">
-          <span data-job-order-comments-modal-target="id"></span>
-          <p data-job-order-comments-modal-target="comments"></p>
-        </div>
-        <button id="go" data-action="click->launch-custom-modal#launchJobOrderCommentsModal"
-                data-id="5" data-comments="a&#10;b"></button>
-      </div>`);
-    $("go").click();
-    expect(document.querySelector("span").innerHTML).toBe("5");
-    expect(document.querySelector("p").innerHTML).toBe("a<br>b");
-    expect($("comments").classList.contains("show")).toBe(true);
   });
 });
 

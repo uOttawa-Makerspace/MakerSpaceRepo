@@ -6,7 +6,6 @@ import globals from "globals";
 // another script, provided by a library's own script tag, or defined by an
 // inline script in a view.
 const pageGlobals = {
-  debounce: "readonly",
   Turbo: "readonly",
   Chartkick: "readonly",
   YT: "readonly",

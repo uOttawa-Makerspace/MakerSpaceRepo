@@ -3,11 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The entry file imports every shared script; each has its own tests.
 vi.mock("../../../app/javascript/src/direct_uploads", () => ({}));
-vi.mock("../../../app/javascript/src/effects", () => ({}));
+vi.mock("../../../app/javascript/src/report_spinner", () => ({}));
 vi.mock("../../../app/javascript/src/forms", () => ({}));
 vi.mock("../../../app/javascript/src/header", () => ({}));
 vi.mock("../../../app/javascript/src/photo_gallery", () => ({}));
-vi.mock("../../../app/javascript/src/requests", () => ({}));
 vi.mock("../../../app/javascript/src/sorting", () => ({}));
 vi.mock("../../../app/javascript/src/tabledata", () => ({}));
 vi.mock("../../../app/javascript/src/accordion-load", () => ({}));
@@ -121,31 +120,6 @@ describe("page load", () => {
 });
 
 describe("page helpers", () => {
-  it("debounce runs the last call after the wait", () => {
-    vi.useFakeTimers();
-    const fn = vi.fn();
-    const debounced = window.debounce(fn, 100);
-    debounced(1);
-    debounced(2);
-    vi.advanceTimersByTime(99);
-    expect(fn).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(fn).toHaveBeenCalledTimes(1);
-    expect(fn).toHaveBeenCalledWith(2);
-  });
-
-  it("debounce with immediate runs the first call at once and then waits", () => {
-    vi.useFakeTimers();
-    const fn = vi.fn();
-    const debounced = window.debounce(fn, 100, true);
-    debounced("a");
-    debounced("b");
-    expect(fn).toHaveBeenCalledTimes(1);
-    expect(fn).toHaveBeenCalledWith("a");
-    vi.advanceTimersByTime(100);
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-
   it("examResponse posts the chosen answer", async () => {
     const fetchMock = vi.fn(async () => ({}));
     vi.stubGlobal("fetch", fetchMock);

@@ -20,7 +20,7 @@ const { toggleTheme } = await import("../../../app/javascript/src/theme.js");
 await import("../../../app/javascript/src/forms.js");
 await import("../../../app/javascript/src/accordion-load.js");
 await import("../../../app/javascript/src/header.js");
-await import("../../../app/javascript/src/effects.js");
+await import("../../../app/javascript/src/report_spinner.js");
 
 const load = () => document.dispatchEvent(new Event("turbo:load"));
 const $ = (id) => document.getElementById(id);
@@ -191,15 +191,6 @@ describe("form helpers", () => {
     $("c").dispatchEvent(new Event("change"));
     expect($("x").disabled).toBe(true);
   });
-
-  it("data-toggles shows its targets while checked", () => {
-    document.body.innerHTML = `${field('data-toggles=".t"')}<div class="t"></div>`;
-    load();
-    expect(document.querySelector(".t").hidden).toBe(true);
-    $("c").checked = true;
-    $("c").dispatchEvent(new Event("change"));
-    expect(document.querySelector(".t").hidden).toBe(false);
-  });
 });
 
 describe("accordion state", () => {
@@ -317,7 +308,7 @@ describe("header login modal and quick access", () => {
   });
 });
 
-describe("effects", () => {
+describe("report spinner", () => {
   it("shows the spinner once the report form is submitted", () => {
     document.body.innerHTML = `<form><button class="repository_report"></button></form>
       <span class="spinner" style="display:none"></span>`;

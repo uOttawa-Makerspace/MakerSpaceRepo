@@ -6,11 +6,10 @@ import { answerWith, dropConnection, flush, reset, toasts } from "./support.js";
 vi.mock("trix", () => ({}));
 for (const name of [
   "direct_uploads",
-  "effects",
+  "report_spinner",
   "forms",
   "header",
   "photo_gallery",
-  "requests",
   "settings",
   "sorting",
   "tabledata",

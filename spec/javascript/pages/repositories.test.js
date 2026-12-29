@@ -167,13 +167,4 @@ describe("repository password field", () => {
     document.body.innerHTML = "";
     expect(() => window.hidePass()).not.toThrow();
   });
-
-  it("toggles the password field", () => {
-    document.body.innerHTML =
-      '<input id="password_repo_field" style="display:none">';
-    window.togglePass();
-    expect($("password_repo_field").style.display).toBe("block");
-    window.togglePass();
-    expect($("password_repo_field").style.display).toBe("none");
-  });
 });

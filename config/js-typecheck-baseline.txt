@@ -1,9 +1,4 @@
 1	app/javascript/channels/staff_dashboard_channel.js	TS2339	Property 'value' does not exist on type 'Element'.
-1	app/javascript/controllers/job-order-comments-modal_controller.js	TS2339	Property 'commentsTarget' does not exist on type 'default'.
-1	app/javascript/controllers/job-order-comments-modal_controller.js	TS2551	Property 'idTarget' does not exist on type 'default'. Did you mean 'targets'?
-1	app/javascript/controllers/launch-custom-modal_controller.js	TS2339	Property 'jobOrderCommentsModalTarget' does not exist on type 'default'.
-1	app/javascript/controllers/launch-custom-modal_controller.js	TS2339	Property 'open' does not exist on type 'Controller<Element>'.
-1	app/javascript/controllers/launch-custom-modal_controller.js	TS2339	Property 'setCoHostContent' does not exist on type 'Controller<Element>'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasIdTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasTitleTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'titleTargets' does not exist on type 'default'.
@@ -89,7 +84,6 @@
 1	app/javascript/entrypoints/report_generator.js	TS2339	Property 'AChart' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'hidePass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'showPass' does not exist on type 'Window & typeof globalThis'.
-1	app/javascript/entrypoints/repositories.js	TS2339	Property 'togglePass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
@@ -133,7 +127,7 @@
 5	app/javascript/src/direct_uploads.js	TS2339	Property 'detail' does not exist on type 'Event'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'file' does not exist on type 'Event'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'insertAdjacentHTML' does not exist on type 'EventTarget'.
-1	app/javascript/src/effects.js	TS2339	Property 'style' does not exist on type 'Element'.
+1	app/javascript/src/report_spinner.js	TS2339	Property 'style' does not exist on type 'Element'.
 2	app/javascript/src/forms.js	TS2339	Property 'checked' does not exist on type 'Element'.
 2	app/javascript/src/forms.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 1	app/javascript/src/header.js	TS2339	Property 'focus' does not exist on type 'Element'.
