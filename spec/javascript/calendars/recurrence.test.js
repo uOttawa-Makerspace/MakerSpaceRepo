@@ -1,4 +1,4 @@
-// Recurrence works on Toronto wall-clock times and must not depend on the zone
+// The calendars work on Toronto wall-clock times and must not depend on the zone
 // of the browser. Every example runs three times with the process clock set to
 // a different zone (the Vitest run itself leaves it in UTC, where a
 // daylight-saving bug in the host zone could not show).
@@ -15,7 +15,7 @@ import {
   wallOfField,
   wallFromString,
   wallToInstant,
-} from "../../../app/javascript/src/recurrence.js";
+} from "../../../app/javascript/src/wall_time.js";
 
 const ZONES = ["America/Toronto", "Europe/Paris", "UTC"];
 // Offset of each zone on 2026-03-30, in minutes as getTimezoneOffset reports it

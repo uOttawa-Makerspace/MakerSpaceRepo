@@ -96,7 +96,7 @@ RSpec.describe "Changing one occurrence of a series",
       let(:first) { Time.utc(2027, 11, 7, 6, 30).in_time_zone }
       let(:rule) { "DTSTART:20271107T063000Z\nRRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=2" }
 
-      # The admin calendar draws an event series itself and names that occurrence by the first 01:30.
+      # A page that drew the series from its rule names that occurrence by the first 01:30, the feed by the second.
       ["2027-11-07T06:30:00Z", "2027-11-07T05:30:00Z"].each do |posted|
         it "replaces that occurrence with its real hour when the dialog names it #{posted}" do
           save_this(posted, at(2027, 11, 7, 1, 30), at(2027, 11, 7, 2, 30), keep: true)

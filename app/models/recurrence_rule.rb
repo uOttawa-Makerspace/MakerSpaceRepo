@@ -13,6 +13,7 @@ class RecurrenceRule
   ZONE = ActiveSupport::TimeZone["America/Toronto"]
   EXDATE_VALUE = /\A\d{8}(T\d{6}Z?)?\z/
   START_VALUE = /\A\d{8}T\d{6}Z?\z/
+  WEEKDAYS = %w[MO TU WE TH FR SA SU].freeze
 
   # The instant of a DTSTART line, or nil when it has none or cannot be read
   # (readers then fall back to the series start).
@@ -82,20 +83,12 @@ class RecurrenceRule
     @rrule, @dtstart, @other_lines = parts(text)
   end
 
-  # The rule as the calendar views read it (rrule.js has no time zones): the
-  # series start, then the other lines with every UTC stamp (UNTIL, EXDATE)
-  # in Toronto wall-clock time, so a series ends on its last Toronto day.
-  def in_toronto_time
-    lines = self.class.lines(@text).reject { |l| l.start_with?("DTSTART") }
-    (["DTSTART:#{wall_stamp(@series_start)}"] + lines.map { |l| in_wall_time(l) }).join("\n")
-  end
-
-  # What the calendar dialogs show of the series: its frequency, its weekdays and the Toronto date it repeats
-  # until (nil when it does not end on a date).
+  # What the calendar dialogs show of the series: its frequency, its weekdays (those with no ordinal, the ones it has
+  # a box for) and the Toronto date it repeats until (nil when it does not end on a date).
   def dialog_fields
     body = self.class.rule_body(@text)
     until_stamp = body[/UNTIL=([\dTZ]+)/, 1]
-    { frequency: body[/FREQ=(\w+)/, 1], weekdays: body[/BYDAY=([^;]+)/, 1].to_s.split(","),
+    { frequency: body[/FREQ=(\w+)/, 1], weekdays: body[/BYDAY=([^;]+)/, 1].to_s.split(",") & WEEKDAYS,
       until: until_stamp && ZONE.parse(until_stamp).to_date.iso8601 }
   end
 
@@ -107,7 +100,7 @@ class RecurrenceRule
 
   # The series ending at the last second of the Toronto day before the
   # occurrence that starts at `start` ("delete this and following events"): the
-  # end the dialog's form writes for that date (recurrence.js endOfDateInstant).
+  # end the dialog's form writes for that date (wall_time.js endOfDateInstant).
   # The new UNTIL takes the place of any UNTIL or COUNT, wherever it stands and
   # however it is written (a rule may not hold both).
   # A rule repeats daily at its finest, so no earlier occurrence is lost, except
@@ -145,10 +138,10 @@ class RecurrenceRule
 
   private
 
-  # The series as the calendars expand it.
-  def series
-    starts_at = @series_start.in_time_zone(ZONE)
-    RecurringSeries.new(rule: @text, starts_at: starts_at, ends_at: starts_at)
+  # The series as the calendars expand it, or the one `text` would make from the same start.
+  def series(text = @text)
+    starts_at = (@series_start || @dtstart).in_time_zone(ZONE) # a rule with its own start needs no series start
+    RecurringSeries.new(rule: text, starts_at: starts_at, ends_at: starts_at)
   end
 
   # False for a rule that cannot be expanded: its end says nothing, and the cut replaces it.
@@ -226,13 +219,10 @@ class RecurrenceRule
     time.in_time_zone(ZONE).strftime(WALL_STAMP)
   end
 
-  # The line with each UTC stamp in it written as Toronto wall-clock time.
-  def in_wall_time(line)
-    line.gsub(/\d{8}T\d{6}Z/) { |stamp| wall_stamp(Time.parse(stamp)) }
-  end
-
-  # The rule written again through the rrule gem, with its start first.
+  # The rule written again through the rrule gem, with its start first. A rule that cannot be expanded is not cut:
+  # this raises RecurringSeries::UNREADABLE_RULE.
   def rewritten(rrule, *extra_lines)
+    series(rrule).check_readable
     rule = RRule::Rule.new(rrule, dtstart: @dtstart || @series_start)
     ([start_line(rule.dtstart), "RRULE:#{rule}"] + extra_lines + @other_lines).join("\n")
   end

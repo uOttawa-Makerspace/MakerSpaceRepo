@@ -46,6 +46,12 @@ class Event < ApplicationRecord
     will_save_change_to_recurrence_rule? || will_save_change_to_draft?(from: true, to: false)
   end
 
+  # The space's drafts that start in the range: what publishing the shown range acts on.
+  def self.drafts_in(space_id, range) = where(space_id: space_id, start_time: range, draft: true)
+
+  # Those of them that deleting the range's drafts acts on: repeating ones are left alone.
+  def self.deletable_drafts_in(space_id, range) = drafts_in(space_id, range).where(recurrence_rule: [nil, ""])
+
   # Publishes the space's drafts that start in the range, as `by`, all or none: when any draft cannot be
   # saved nothing is published. Returns the published events (none after a refusal) and the ones that could not be
   # saved, with their errors. The caller pushes each published event to Google (push_to_google_later) after the commit.
@@ -54,7 +60,7 @@ class Event < ApplicationRecord
     failed = []
     # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
     transaction(requires_new: true) do
-      where(space_id: space_id, start_time: range, draft: true).find_each do |event|
+      drafts_in(space_id, range).find_each do |event|
         (event.publish(by: by) ? published : failed) << event
       end
       next if failed.empty?
@@ -79,8 +85,7 @@ class Event < ApplicationRecord
   # The caller queues the removals with remove_from_google_later after this returns.
   def self.destroy_drafts!(space_id, range)
     transaction do
-      where(space_id: space_id, start_time: range, draft: true, recurrence_rule: [nil, ""]).includes(:space).order(:id)
-        .map(&:destroy_for_google_removal!)
+      deletable_drafts_in(space_id, range).includes(:space).order(:id).map(&:destroy_for_google_removal!)
     end
   end
 
@@ -102,15 +107,26 @@ class Event < ApplicationRecord
     "#{prefix}#{titled_by_assignees? ? assignees_title : title}"
   end
 
-  # The event as the admin calendar draws it; staff_colors holds each staff member's colour in the space, by user id.
+  # The event as the admin calendar draws it in the window (a CalendarWindow): one row, or for a series one row for
+  # each of its occurrences. staff_colors holds each staff member's colour in the space, by user id.
+  def feed_rows(window, staff_colors)
+    row = feed_row(staff_colors)
+    recurrence_rule.blank? ? [row] : series_rows(window, row)
+  end
+
+  # The event's row with its own times: a one-off's, and what every row of a series starts from.
   def feed_row(staff_colors)
-    { id: "event-#{id}", title: display_title(include_draft_indicator: true),
-      start: start_time.iso8601, end: end_time.iso8601, **feed_recurrence,
+    { id: feed_id, title: display_title(include_draft_indicator: true),
+      start: start_time.iso8601, end: end_time.iso8601,
       allDay: CalendarTime.all_day?(start_time, end_time),
       extendedProps: { name: event_type.capitalize, draft: draft, description: description, eventType: event_type,
+                       hours: hours_between(start_time, end_time),
                        trainingId: training_id, language: language, course_name: course_name,
                        assignedUsers: feed_assignees, background: feed_background(staff_colors) } }
   end
+
+  # The id the admin calendar knows the event by.
+  def feed_id = "event-#{id}"
 
   # Asks for the push of this event to Google Calendar and queues it, to be called once the change is committed.
   # The ask is recorded first (GoogleCalendar::PendingChange), so a push that could not be queued is queued again
@@ -227,13 +243,27 @@ class Event < ApplicationRecord
     "#{training&.name || 'Training'}#{" (#{details})" if details.present?}"
   end
 
-  # A series' rule and its length in milliseconds (the browser repeats it); nothing for a one-off.
-  def feed_recurrence
-    return {} if recurrence_rule.blank?
-
-    { rrule: RecurrenceRule.new(recurrence_rule, start_time).in_toronto_time,
-      duration: (end_time.to_time - start_time.to_time) * 1000 }
+  # Each occurrence keeps the event's id (its start is not added to it), by which the dialog edits the event and
+  # the drafts menu counts it once; what is the same on each (title, staff, colours) is `row`'s. A series whose rule
+  # cannot be expanded is drawn once, at its own start.
+  def series_rows(window, row)
+    occurrences = RecurringSeries.for_record(self).occurrences_in(window)
+    row = with_props(row, series: dialog_repeat)
+    # an occurrence has its own length: it keeps the series' clock times, over a night the clocks change too
+    occurrences.map do |occurrence|
+      own = with_props(row, hours: hours_between(occurrence.starts_at, occurrence.ends_at))
+      occurrence.feed_row(feed_id, own, id_per_start: false)
+    end
+  rescue *RecurringSeries::UNREADABLE_RULE => e
+    Rails.error.report(e, context: { event_id: id }) # reported, not raised: the rest of the calendar still loads
+    # one row at the series' own start, marked so the dialog can still delete the whole series
+    [with_props(row, unreadableSeries: true)]
   end
+
+  def with_props(row, **props) = row.merge(extendedProps: row.fetch(:extendedProps).merge(props))
+
+  # The real length, which the staff hours add up: on a night the clocks change it is not what their faces say.
+  def hours_between(from, to) = (to - from) / 1.hour
 
   def feed_assignees
     return [{ id: 0, name: "Unassigned" }] if event_assignments.empty?

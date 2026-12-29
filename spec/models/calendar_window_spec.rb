@@ -10,9 +10,8 @@ RSpec.describe CalendarWindow do
   end
 
   describe ".from_params" do
-    it "keeps everything when neither bound is given" do
-      expect(described_class.from_params(ActionController::Parameters.new({}))).to be(CalendarWindow::ALL)
-      expect(CalendarWindow::ALL).to be_a(CalendarWindow::Unbounded)
+    it "gives no window when neither bound is given" do
+      expect(described_class.from_params(ActionController::Parameters.new({}))).to be_nil
     end
 
     it "reads a time without an offset as Toronto wall time, as FullCalendar sends it" do
@@ -87,39 +86,6 @@ RSpec.describe CalendarWindow do
       unavailability(toronto.local(2027, 3, 22, 9), toronto.local(2027, 3, 22, 10), "RRULE:FREQ=WEEKLY;BYDAY=MO")
 
       expect(week.records(StaffUnavailability.all)).to contain_exactly(inside, across_start, ending_at_start, series)
-    end
-
-    it "keeps every record with no window" do
-      old = unavailability(toronto.local(2020, 3, 1, 9), toronto.local(2020, 3, 1, 10))
-
-      expect(CalendarWindow::ALL.records(StaffUnavailability.all)).to eq([old])
-    end
-  end
-
-  describe "#entries" do
-    let(:week) { window("2027-03-14", "2027-03-21") }
-    let(:series) { RecurringSeries.new(rule: "RRULE:FREQ=DAILY", starts_at: toronto.local(2026, 1, 1, 9), ends_at: toronto.local(2026, 1, 1, 10)) }
-
-    def entry(starts, ends, series = nil)
-      ImportedCalendar::Entry.new(uid: "uid", recurrence_id: nil, summary: "", description: "", all_day: false,
-                                  starts_at: starts, ends_at: ends, series: series)
-    end
-
-    it "keeps one-offs that overlap the window, a moment (an end at its start) at its start, and every series" do
-      inside = entry(toronto.local(2027, 3, 15, 9), toronto.local(2027, 3, 15, 10))
-      moment = entry(toronto.local(2027, 3, 14), toronto.local(2027, 3, 14))
-      repeating = entry(toronto.local(2026, 1, 1, 9), toronto.local(2026, 1, 1, 10), series)
-      before = entry(toronto.local(2027, 3, 13, 9), toronto.local(2027, 3, 13, 10))
-      after = entry(toronto.local(2027, 3, 21), toronto.local(2027, 3, 21, 1))
-      earlier_moment = entry(toronto.local(2027, 3, 13, 23), toronto.local(2027, 3, 13, 23))
-
-      expect(week.entries([inside, moment, repeating, before, after, earlier_moment])).to eq([inside, moment, repeating])
-    end
-
-    it "keeps every entry with no window" do
-      old = entry(toronto.local(2020, 3, 13, 9), toronto.local(2020, 3, 13, 10))
-
-      expect(CalendarWindow::ALL.entries([old])).to eq([old])
     end
   end
 

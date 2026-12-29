@@ -5,20 +5,14 @@
     <p>Add your schedule unavailabilities (classes, appointments, etc.) by clicking the button below or dragging on the calendar. Click on an event to delete or edit it; events imported from a linked calendar open a read-only view instead. <%= link_to "View your work schedule here", "/staff/my_calendar", data: { turbo: true } %>.</p>
 </div>
 
-<div id="unavailabilities_calendar" data-controller="unavailabilities-calendar" data-unavailabilities-calendar-failure-template-value="<%= t('staff_unavailabilities.could_not_load') %>" data-unavailabilities-calendar-unknown-host-value="<%= t('staff_unavailabilities.unknown_calendar') %>" data-unavailabilities-calendar-feed-failure-value="<%= t('staff_unavailabilities.feed_failed') %>" data-unavailabilities-calendar-feed-url-value="<%= json_staff_unavailabilities_path %>" data-unavailabilities-calendar-unavailability-form-outlet="#unavailabilityModal" data-unavailabilities-calendar-imported-event-details-outlet="#importedEventModal">
-    <div id="calendar_container" data-unavailabilities-calendar-target="container">
-        <button type="button" id="addUnavailabilityButton" class="btn btn-outline-primary my-4" data-action="click->unavailabilities-calendar#addUnavailability">
-            + Add Unavailability
-        </button>
-
-        <div class="alert alert-warning" role="status" hidden data-unavailabilities-calendar-target="failures"></div>
-
-        <div id="calendar" data-unavailabilities-calendar-target="calendar" <%= tag.attributes(data: calendar_texts_data) %>></div>
-    </div>
-
-    <div id="spinner_container" data-unavailabilities-calendar-target="spinner">
-        <div id='spinner' class="spinner-border" role="status"></div>
-    </div>
+<div id="unavailabilities_calendar" data-controller="unavailabilities-calendar" data-unavailabilities-calendar-failure-template-value="<%= t('staff_unavailabilities.could_not_load') %>" data-unavailabilities-calendar-unknown-host-value="<%= t('staff_unavailabilities.unknown_calendar') %>" data-unavailabilities-calendar-feed-url-value="<%= json_staff_unavailabilities_path %>" data-unavailabilities-calendar-unavailability-form-outlet="#unavailabilityModal" data-unavailabilities-calendar-imported-event-details-outlet="#importedEventModal">
+    <%= render CalendarComponent.new(controller: "unavailabilities-calendar", id: "calendar") do |frame| %>
+        <% frame.with_above do %>
+            <button type="button" id="addUnavailabilityButton" class="btn btn-outline-primary my-4" data-action="click->unavailabilities-calendar#addUnavailability">
+                + Add Unavailability
+            </button>
+        <% end %>
+    <% end %>
 </div>
 
 <br>
@@ -52,42 +46,3 @@
 
 <%= render 'form' %>
 <%= render 'imported_event' %>
-
-<style>
-    #calendar_container {
-        display: none;
-    }
-
-    .imported-event-description {
-        white-space: pre-wrap;
-    }
-
-    #spinner_container {
-        height: 50vh;
-        display: grid;
-        place-items: center;
-    }
-
-    .fc-event:not(.fc-event-mirror) {
-        opacity: 0;
-        transition: opacity 0.1s ease-in;
-    }
-    .fc-event.fade-in {
-        opacity: 1;
-    }
-    /* Center text in all calendar events */
-    .fc-event-title,
-    .fc-event-time {
-        text-align: center;
-    }
-
-    /* Center the entire event content */
-    .fc-event-main {
-        text-align: center;
-    }
-
-    /* For list view events */
-    .fc-list-event-title {
-        text-align: center;
-    }
-</style>

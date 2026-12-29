@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Application } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
+import {
+  answer,
+  askWeek,
+  delivered,
+  holdRequests,
+} from "../calendars/feed_requests.js";
 
 const created = [];
 vi.mock("@fullcalendar/core", () => ({
@@ -10,7 +16,6 @@ vi.mock("@fullcalendar/core", () => ({
     constructor(el, options) {
       this.el = el;
       this.options = { slotEventOverlap: false, ...options };
-      this.eventList = [];
       this.rendered = false;
       this.destroyed = false;
       created.push(this);
@@ -29,11 +34,8 @@ vi.mock("@fullcalendar/core", () => ({
         button.textContent = button.title = text;
       });
     }
-    getEvents() {
-      return this.eventList;
-    }
-    getEventById(id) {
-      return this.eventList.find((e) => e.id === id);
+    refetchEvents() {
+      this.refetched = (this.refetched ?? 0) + 1;
     }
     render() {
       this.rendered = true;
@@ -65,10 +67,12 @@ vi.mock("bootstrap", () => ({
 
 const page = (lang) => `
 <div data-controller="my-calendar" data-my-calendar-feed-url-value="/staff/my_calendar/json/3">
-  <div id="calendar_container" data-my-calendar-target="container" style="display:none">
+  <div id="calendar_container" data-my-calendar-target="container" hidden>
     <div id="calendar" data-my-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </div>
   <div id="spinner_container" data-my-calendar-target="spinner"></div>
+  <div id="failures" data-my-calendar-target="failures" hidden></div>
+  <div data-my-calendar-target="loading" hidden></div>
 </div>
 <span class="fc-toggleOthersShifts-button" id="foreign"></span>`;
 
@@ -95,23 +99,13 @@ function press(cal, name) {
   return button.innerHTML;
 }
 
-const shift = (id, hasCurrentUser) => {
-  const props = {};
-  return {
-    id,
-    extendedProps: { hasCurrentUser },
-    display: "auto",
-    setProp: (name, value) => (props[name] = value),
-    props,
-  };
-};
-
 const { default: MyCalendar } =
   await import("../../../app/javascript/controllers/my_calendar_controller.js");
 
 let application;
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   application?.stop();
   document.body.innerHTML = "";
 });
@@ -121,7 +115,6 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   tooltips.length = 0;
   disposed.length = 0;
-  globalThis.requestAnimationFrame = (fn) => fn();
 });
 
 describe("my calendar", () => {
@@ -163,17 +156,66 @@ describe("my calendar", () => {
 
   it("reads the events of the space and shows the calendar", async () => {
     const cal = await boot();
-    expect(cal.options.events).toBe("/staff/my_calendar/json/3");
+    holdRequests();
+    askWeek(cal);
+    expect(fetch).toHaveBeenCalledWith(
+      "/staff/my_calendar/json/3?start=2027-03-14&end=2027-03-14%2B7",
+      { headers: { Accept: "application/json" } },
+    );
     expect(cal.rendered).toBe(true);
-    expect(document.getElementById("calendar_container").style.display).toBe(
-      "block",
-    );
-    expect(document.getElementById("spinner_container").style.display).toBe(
-      "none",
-    );
+    expect(document.getElementById("calendar_container").hidden).toBe(false);
+    expect(document.getElementById("spinner_container").hidden).toBe(true);
     expect(cal.options.customButtons.toggleEventOverlap.text).toBe(
       "Enable Event Overlap",
     );
+  });
+
+  const failed =
+    "Your work schedule could not be loaded. Try reloading the page.";
+
+  it("says that the shifts could not be loaded, until they are", async () => {
+    const cal = await boot();
+    const line = document.getElementById("failures");
+    const requests = holdRequests();
+
+    const first = askWeek(cal);
+    requests[0](answer([], { status: 500 }));
+    await first;
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toBe(failed);
+
+    const again = askWeek(cal);
+    requests[1](answer([]));
+    await again;
+    expect(line.hidden).toBe(true);
+  });
+
+  it("says nothing of a failure of a week no longer shown", async () => {
+    const cal = await boot();
+    const requests = holdRequests();
+    askWeek(cal, "2027-03-14");
+    const shown = askWeek(cal, "2027-03-21");
+
+    requests[1](answer([]));
+    await shown;
+    requests[0](answer([], { status: 500 }));
+    await delivered();
+
+    expect(document.getElementById("failures").hidden).toBe(true);
+  });
+
+  it("keeps the line of the week shown when an earlier week answers late", async () => {
+    const cal = await boot();
+    const requests = holdRequests();
+    askWeek(cal, "2027-03-14");
+    const shown = askWeek(cal, "2027-03-21");
+
+    requests[1](answer([], { status: 500 }));
+    await shown;
+    requests[0](answer([]));
+    await delivered();
+
+    expect(document.getElementById("failures").textContent).toBe(failed);
   });
 
   it("starts at the date in the address and the remembered overlap setting", async () => {
@@ -217,23 +259,29 @@ describe("my calendar", () => {
 
   it("hides other people's shifts, then shows them all again", async () => {
     const cal = await boot();
-    const mine = shift("a", true);
-    const theirs = shift("b", false);
-    cal.eventList = [mine, theirs];
+    const requests = holdRequests();
+    const rows = [
+      { id: "a", extendedProps: { hasCurrentUser: true } },
+      { id: "b", extendedProps: { hasCurrentUser: false } },
+    ];
+    const ids = async (week) =>
+      (await askWeek(cal, week)).rows.map((r) => r.id);
+    const first = ids("2027-03-14");
+    requests[0](answer(rows));
+    expect(await first).toEqual(["a", "b"]);
 
-    press(cal, "toggleOthersShifts");
-    expect(mine.props.display).toBe("auto");
-    expect(theirs.props.display).toBe("none");
-    expect(
-      document.querySelector(".fc-toggleOthersShifts-button").innerHTML,
-    ).toBe("Show All Shifts");
+    expect(press(cal, "toggleOthersShifts")).toBe("Show All Shifts");
+    expect(cal.refetched).toBe(1);
+    expect(await ids("2027-03-14")).toEqual(["a"]);
+    // and so in every week asked for while the button says so
+    const next = ids("2027-03-21");
+    requests[1](answer(rows));
+    expect(await next).toEqual(["a"]);
     expect(document.getElementById("foreign").innerHTML).toBe("");
 
-    press(cal, "toggleOthersShifts");
-    expect(theirs.props.display).toBe("auto");
-    expect(
-      document.querySelector(".fc-toggleOthersShifts-button").innerHTML,
-    ).toBe("Show My Shifts Only");
+    expect(press(cal, "toggleOthersShifts")).toBe("Show My Shifts Only");
+    expect(cal.refetched).toBe(2);
+    expect(await ids("2027-03-21")).toEqual(["a", "b"]);
   });
 
   it("names its buttons in French on a French page", async () => {
@@ -254,7 +302,7 @@ describe("my calendar", () => {
     );
   });
 
-  it("decorates a mounted event with a tooltip, fade in and user colour", async () => {
+  it("decorates a mounted event with a tooltip and user colour", async () => {
     const cal = await boot();
     const el = document.createElement("div");
     cal.options.eventDidMount({
@@ -264,7 +312,6 @@ describe("my calendar", () => {
         extendedProps: { description: "Desk", background: "#ff0000" },
       },
     });
-    expect(el.classList.contains("fade-in")).toBe(true);
     expect(el.getAttribute("style")).toBe("background: #ff0000");
     expect(tooltips[0].options.title.innerHTML).toBe("Shift<br><i>Desk</i>");
   });

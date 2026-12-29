@@ -4,11 +4,9 @@ require "rails_helper"
 
 # A weekly series on the admin calendar (events) and on the staff unavailabilities page, in the two weeks of 2027
 # that hold a clock change in Toronto: the week of Sunday 2027-03-14 (02:00 becomes 03:00) and the week of Sunday
-# 2027-11-07 (02:00 becomes 01:00). The admin calendar hands an event series' repeat rule to the browser, which draws
-# it with @fullcalendar/rrule; the staff unavailabilities page draws the occurrences the server expands
-# (RecurringSeries). The dialogs then post the instant of the occurrence that was clicked. These examples pin what a
-# person sees and what is saved, including where the admin page and the server disagree. Each disagreement is named
-# in a comment, and the slice that moves the event expansion to the server changes those examples and nothing else.
+# 2027-11-07 (02:00 becomes 01:00). Both pages draw the occurrences the server expands (RecurringSeries), as the
+# staff calendar and the shifts API have them. The dialogs then post the instant of the occurrence that was clicked.
+# These examples pin what a person sees and what is saved.
 #
 # The admin calendar's week view starts at 07:00, so a 01:30 or 02:30 series is only drawn in its month view; the
 # examples use the month view there and the week view on the staff page.
@@ -137,10 +135,8 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
       describe "in the week the clocks go forward (2027-03-14)" do
         let(:week) { :forward }
 
-        # The change-day occurrence of a 02:30 series: the admin page repeats the wall time 02:30 and draws it at
-        # 02:30, an hour that does not exist that night (disagreement "skipped hour"); the staff page draws the
-        # server's occurrence at 03:30, as the staff calendar and the shifts API have it.
-        let(:change_day_time) { { admin: "02:30", staff: "03:30" }.fetch(page_kind) }
+        # The change-day occurrence of a 02:30 series is drawn at 03:30: 02:30 does not exist that night.
+        let(:change_day_time) { "03:30" }
 
         it "draws the 02:30 series on the change day and fills the form with that occurrence's time", js: true, skip_bullet: true do
           open_calendar(page_kind, week)
@@ -151,10 +147,8 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
         end
 
         # The dialog posts the instant of the clicked occurrence, 03:30 daylight time (07:30Z), and the server stores
-        # that exclusion. The staff page draws the server's occurrences, so the deleted one is gone. Disagreement
-        # "deleted occurrence stays visible" on the admin page: it turns the exclusion into the wall time 03:30,
-        # which no occurrence of its 02:30 repeat has, so the occurrence is still drawn after the calendar redraws.
-        it "removes the occurrence deleted with 'This event' from the staff page only", js: true, skip_bullet: true do
+        # that exclusion.
+        it "removes the occurrence deleted with 'This event'", js: true, skip_bullet: true do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           choose_delete("This event")
@@ -164,16 +158,11 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           # Every dialog delete or update-all writes the start line in the one form edits use,
           # DTSTART;TZID=America/Toronto with the Toronto wall time, so the exact rules below start that way.
           expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU\nEXDATE:20270314T073000Z")
-          if page_kind == :admin
-            expect(page).to have_css(occurrence_css(page_kind, week), text: "2:30", visible: :all)
-          else
-            expect(page).to have_no_css(occurrence_css(page_kind, week), text: title, visible: :all)
-          end
+          expect(page).to have_no_css(occurrence_css(page_kind, week), text: title, visible: :all)
         end
 
         # Only the title is edited: the form holds the occurrence as filled and sends the series' own start and length, so
-        # the series is renamed and keeps its 02:30 start (the admin page's form holds 02:30 to 03:30 there, the staff
-        # page's 03:30 to 04:30).
+        # the series is renamed and keeps its 02:30 start (the form holds 03:30 to 04:30 there).
         it "saves 'Update all events' with only the title changed from the change-day occurrence", js: true, skip_bullet: true do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)

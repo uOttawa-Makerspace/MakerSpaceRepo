@@ -162,20 +162,6 @@ RSpec.describe RecurrenceRule do
     end
   end
 
-  describe "#in_toronto_time" do
-    it "starts at the series start in Toronto time and writes each exclusion in Toronto time" do
-      text = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z,20270315T140000Z"
-      expect(rule(text).in_toronto_time).to eq(
-        "DTSTART:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T100000,20270315T100000"
-      )
-    end
-
-    it "leaves an exclusion already in wall-clock time as it is" do
-      expect(rule("RRULE:FREQ=DAILY\nEXDATE:20270302T100000").in_toronto_time)
-        .to eq("DTSTART:20270301T100000\nRRULE:FREQ=DAILY\nEXDATE:20270302T100000")
-    end
-  end
-
   it "edits a rule stored with a Toronto start from the same start as one with a UTC start" do
     toronto = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z"
     expect(rule(toronto).without_occurrence(Time.utc(2027, 3, 15, 14))).to eq(rule.without_occurrence(Time.utc(2027, 3, 15, 14)))
@@ -195,6 +181,12 @@ RSpec.describe RecurrenceRule do
   end
 
   describe "#dialog_fields" do
+    # The dialog has a box for each plain weekday only.
+    it "gives no weekday for one that has an ordinal" do
+      expect(rule("RRULE:FREQ=MONTHLY;BYDAY=1MO,-1FR").dialog_fields[:weekdays]).to eq([])
+      expect(rule("RRULE:FREQ=WEEKLY;BYDAY=MO,2TU").dialog_fields[:weekdays]).to eq(["MO"])
+    end
+
     it "is the frequency, the weekdays and the Toronto date of the last day" do
       expect(rule("DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;UNTIL=20270316T035959Z;BYDAY=MO,WE").dialog_fields)
         .to eq(frequency: "WEEKLY", weekdays: %w[MO WE], until: "2027-03-15")
@@ -214,6 +206,18 @@ RSpec.describe RecurrenceRule do
   end
 
   describe "#without_occurrence" do
+    it "does not cut a rule that cannot be expanded" do
+      ["FREQ=DAILY;UNTIL=20271399", "FREQ=DAILY;UNTIL=garbage", "FREQ=DAILY;COUNT=", "FREQ=DAILY;BYDAY"].each do |body|
+        expect { rule("RRULE:#{body}").without_occurrence(Time.utc(2027, 3, 15, 15)) }
+          .to raise_error(RecurringSeries::UnsupportedRule), body
+      end
+    end
+
+    it "needs no series start for a rule that has its own" do
+      expect(described_class.new("DTSTART:20270301T150000Z\nRRULE:FREQ=DAILY", nil).without_occurrence(Time.utc(2027, 3, 2, 15)))
+        .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY\nEXDATE:20270302T150000Z")
+    end
+
     it "writes the excluded instant of a zoned time as its UTC stamp" do
       paris = Time.utc(2027, 3, 15, 14).in_time_zone("Europe/Paris")
       expect(rule.without_occurrence(paris)).to include("\nEXDATE:20270315T140000Z\n")

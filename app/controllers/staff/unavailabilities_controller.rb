@@ -64,6 +64,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
     end
   rescue ActiveRecord::RecordInvalid => e
     dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
+  rescue *RecurringSeries::UNREADABLE_RULE
+    refuse_unreadable_series(@staff_unavailability, "failed_saves.unavailability_update")
   end
 
   # The occurrences in the window (CalendarWindow, required) of the staff member's own unavailabilities and of
@@ -86,8 +88,9 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
     # Nothing is replaced unless every link is usable.
     if (invalid = records.find(&:invalid?))
-      return redirect_to staff_unavailabilities_path,
-                         alert: "#{invalid.ics_url.truncate(80)} is not an http or https link. Nothing was changed."
+      return redirect_back_to_the_week_shown(
+        alert: "#{invalid.ics_url.truncate(80)} is not an http or https link. Nothing was changed."
+      )
     end
 
     StaffExternalUnavailability.transaction do
@@ -97,10 +100,16 @@ class Staff::UnavailabilitiesController < StaffAreaController
     ImportedCalendar.forget_failures(calendars)
     ImportedCalendarRefreshJob.perform_later(user_id: current_user.id)
 
-    redirect_to staff_unavailabilities_path, notice: "External calendar links updated."
+    redirect_back_to_the_week_shown(notice: "External calendar links updated.")
   end
 
   private
+
+  # To the page the form was sent from, whose address holds the week or month it showed. Only a page of this site:
+  # a redirect to another host is off unless asked for.
+  def redirect_back_to_the_week_shown(flashes)
+    redirect_back_or_to staff_unavailabilities_path, **flashes
+  end
 
   def own_unavailability_rows(window)
     window.records(StaffUnavailability.where(user_id: current_user.id)).flat_map do |unavailability|

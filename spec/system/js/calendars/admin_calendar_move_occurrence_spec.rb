@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # "Update this event" on the admin calendar with another date in the dialog: the occurrence that was opened is the one
-# that moves. The calendar draws an event series itself, so the start the dialog posts is the browser's.
+# that moves. The start the dialog posts is the one the feed sent for that occurrence.
 RSpec.describe "Admin calendar: moving one occurrence to another date", type: :system do
   include ActiveSupport::Testing::TimeHelpers
 

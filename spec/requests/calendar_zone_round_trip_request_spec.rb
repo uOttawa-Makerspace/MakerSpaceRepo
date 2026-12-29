@@ -57,7 +57,8 @@ RSpec.describe "Calendar times whatever the server process zone",
             event = Event.last
             expect(event.start_time).to eq(Time.iso8601(c["instant"]))
 
-            get json_admin_events_path(id: space.id)
+            day = c["field"][0, 10]
+            get json_admin_events_path(id: space.id), params: { start: day, end: (Date.iso8601(day) + 1).iso8601 }
             row = admin_rows.find { |r| r["id"] == "event-#{event.id}" }
             expect(field_of(row["start"])).to eq(c["field"])
           end
@@ -199,12 +200,13 @@ RSpec.describe "Calendar times whatever the server process zone",
                 expect(RecurrenceRuleValidator.error_for(text)).to be_nil
               end
 
-              it "is sent to the admin calendar in Toronto time, its end included" do
+              it "is sent to the admin calendar as the occurrences of the table" do
                 sign_in_as(:admin)
-                event = create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: text)
-                get json_admin_events_path(id: space.id)
-                row = admin_rows.find { |r| r["id"] == "event-#{event.id}" }
-                expect(row["rrule"]).to eq(c["served"])
+                create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: text)
+                range = { start: start.iso8601, end: (start + 60.days).iso8601 }
+                get json_admin_events_path(id: space.id), params: range
+                sent = admin_rows.map { |r| Time.iso8601(r.dig("extendedProps", "occurrenceStart")) }
+                expect(sent).to eq(c["occurrences"].map { |stamp| Time.iso8601(stamp) })
               end
 
               it "is sent to the staff unavailabilities calendar as the occurrences of the table" do
@@ -230,12 +232,14 @@ RSpec.describe "Calendar times whatever the server process zone",
         let(:stored) { "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T235959Z\nEXDATE:20270317T140000Z" }
         let(:start) { Time.utc(2027, 3, 15, 14) }
 
-        it "is sent to the admin calendar in Toronto time" do
+        it "is sent to the admin calendar at those instants, in Toronto time" do
           sign_in_as(:admin)
-          event = create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: stored)
-          get json_admin_events_path(id: space.id)
-          row = admin_rows.find { |r| r["id"] == "event-#{event.id}" }
-          expect(row["rrule"]).to eq("DTSTART:20270315T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T195959\nEXDATE:20270317T100000")
+          create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: stored)
+          get json_admin_events_path(id: space.id), params: { start: start.iso8601, end: (start + 1.month).iso8601 }
+          expect(admin_rows.map { |r| r["start"] }).to eq(
+            %w[2027-03-15T10:00:00-04:00 2027-03-22T10:00:00-04:00 2027-03-24T10:00:00-04:00
+               2027-03-29T10:00:00-04:00 2027-03-31T10:00:00-04:00]
+          )
         end
 
         it "expands on the server to the same instants, without the excluded one" do

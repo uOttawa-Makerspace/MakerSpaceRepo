@@ -14,15 +14,16 @@
         </div>
     <% end %>
 </div>
-<div <%= tag.attributes(id: "admin_calendar", data: {
+<div id="admin_calendar" <%= tag.attributes(data: {
     controller: "admin-calendar",
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
     admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
-    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id)
+    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id),
+    admin_calendar_drafts_url_value: drafts_admin_events_path(id: @space_id)
   }) if @space_id %>>
-<section id="calendar_container" data-admin-calendar-target="container">
-    <div class="row">
-        <div id="checkbox_container" class="col-md-3">
+<%= render CalendarComponent.new(controller: "admin-calendar", id: "calendar", drawable: @spaces.any?) do |frame| %>
+    <% frame.with_sidebar do %>
+        <div id="checkbox_container">
             <button type="button" id="addEventButton" class="btn btn-outline-primary my-2 w-100" disabled data-bs-toggle="modal" data-bs-target="#eventModal">
                 <%= t("admin.calendar_page.add_event") %>
             </button>
@@ -30,25 +31,27 @@
             <%= render "sidebar" if @space_id %>
             <div class="my-4">
                 <%= form_with url: "/admin/events/publish", method: :patch, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
-                    <button id="publish_drafts_button" type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="publishDrafts">
+                    <button id="publish_drafts_button" type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="publishDrafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="publish">
                         <%= t("calendar_texts.publish_drafts.time_grid_week") %>
                     </button>
                     <%= hidden_field_tag :space_id, @space_id %>
                     <%= hidden_field_tag :view_start_date, nil, class: "view_start_date", data: { admin_calendar_target: "viewStart" } %>
                     <%= hidden_field_tag :view_end_date, nil, class: "view_end_date", data: { admin_calendar_target: "viewEnd" } %>
-                    <div class="dropdown-menu">
-                        <%= submit_tag t("admin.calendar_page.confirm_publish"), class: "dropdown-item py-2" %>
+                    <div class="dropdown-menu w-100">
+                        <p class="dropdown-item-text mb-1" role="status" data-question></p>
+                        <%= submit_tag t("admin.calendar_page.confirm_publish"), class: "dropdown-item py-2", hidden: true %>
                     </div>
                 <% end %>
                 <%= form_with url: "/admin/events/delete_drafts", method: :delete, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
-                    <button id="delete_drafts_button" type="button" class="btn btn-danger dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="deleteDrafts">
+                    <button id="delete_drafts_button" type="button" class="btn btn-danger dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="deleteDrafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="delete">
                         <%= t("calendar_texts.delete_drafts.time_grid_week") %>
                     </button>
                     <%= hidden_field_tag :space_id, @space_id %>
                     <%= hidden_field_tag :view_start_date, nil, class: "view_start_date", data: { admin_calendar_target: "viewStart" } %>
                     <%= hidden_field_tag :view_end_date, nil, class: "view_end_date", data: { admin_calendar_target: "viewEnd" } %>
-                    <div class="dropdown-menu">
-                        <%= submit_tag t("admin.calendar_page.confirm_delete"), class: "dropdown-item py-2" %>
+                    <div class="dropdown-menu w-100">
+                        <p class="dropdown-item-text mb-1" role="status" data-question></p>
+                        <%= submit_tag t("admin.calendar_page.confirm_delete"), class: "dropdown-item py-2", hidden: true %>
                     </div>
                 <% end %>
                 <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#copyEventsModal">
@@ -56,13 +59,7 @@
                 </button>
             </div>
         </div>
-        <div id="calendar" class="col-md-9 w-md-100" style="zoom: 1;" data-admin-calendar-target="calendar" <%= tag.attributes(data: calendar_texts_data) %>></div>
-    </div>
-</section>
-<% if @spaces.any? %>
-<div id="spinner_container" data-admin-calendar-target="spinner">
-    <div id='spinner' class="spinner-border" role="status"></div>
-</div>
+    <% end %>
 <% end %>
 <%= render 'form' %>
 </div>
@@ -70,56 +67,3 @@
 <%= render 'colors' %>
 
 <%= render 'copy' %>
-
-<style>
-    #calendar_container {
-        display: none;
-    }
-
-    #spinner_container {
-        height: 50vh;
-        display: grid;
-        place-items: center;
-    }
-
-    .container {
-        max-width: none !important;
-    }
-    
-    /* Prevent calendar scroll overflow from scrolling parent document */
-    .fc-scroller {
-        overscroll-behavior: contain;
-    }
-
-    .fc-event:not(.fc-event-mirror) {
-        opacity: 0;
-        transition: opacity 0.1s ease-in;
-    }
-    .fc-event.fade-in {
-        opacity: 1;
-    }
-
-    .unavailability {
-        outline: 2px solid red;
-    }
-
-    .calendar-filter {
-        width: 20px;
-        height: 20px;
-    }
-    /* Center text in all calendar events */
-    .fc-event-title,
-    .fc-event-time {
-        text-align: center;
-    }
-
-    /* Center the entire event content */
-    .fc-event-main {
-        text-align: center;
-    }
-
-    /* For list view events */
-    .fc-list-event-title {
-        text-align: center;
-    }
-</style>
