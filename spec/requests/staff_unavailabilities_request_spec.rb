@@ -562,8 +562,8 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         StaffExternalUnavailability.create!(user: staff, ics_url: url)
         stub_ics(url, body: ics_document(uid: "e1", summary: "Dentist", start: 3.days.from_now, end: 3.days.from_now + 1.hour))
         get_feed
-        titles = response.parsed_body.map { |r| r["title"] }
-        expect(titles).to eq(["External - Dentist"])
+        titles = response.parsed_body.map { |r| [r["title"], r["extendedProps"]["title"]] }
+        expect(titles).to eq([["External - Dentist", "Dentist"]])
         expect(response.parsed_body.first["extendedProps"]["name"]).to eq("#{staff.name} External Unavailability")
         expect(response.parsed_body.first["extendedProps"]).not_to have_key("eventType")
       end

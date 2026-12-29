@@ -5,28 +5,10 @@ require "rails_helper"
 # The text of an event is black or white, whichever reads on the staff colour behind it, and an unavailability on the
 # admin calendar is a faded strip with the name only.
 RSpec.describe "Readable events on the calendars", type: :system, skip_bullet: true do
-  include_context "with the browser in Toronto time"
+  include_context "with the calendar of a space"
 
-  let!(:space) { create(:space, name: "Calendar Lab") }
-  let!(:admin) { create(:user, :admin, name: "Ada Admin", space_id: space.id) }
   let!(:yara) { staff_with("Yara Yellow", "#ffd700") }
   let!(:dana) { staff_with("Dana Dark", "#1b1464") }
-
-  before { create(:staff_space, user: admin, space: space) }
-
-  def staff_with(name, color)
-    create(:user, :staff, name: name, space_id: space.id).tap do |user|
-      create(:staff_space, user: user, space: space, color: color)
-    end
-  end
-
-  def at(hour) = Time.find_zone!("America/Toronto").local(2027, 3, 16, hour)
-
-  def shift(title, hour, *people)
-    event = create(:event, space: space, title: title, event_type: "shift", draft: false,
-                           start_time: at(hour), end_time: at(hour + 1))
-    people.each { |user| create(:event_assignment, event: event, user: user) }
-  end
 
   def style_of(element, property) = element.evaluate_script("getComputedStyle(this).#{property}")
 

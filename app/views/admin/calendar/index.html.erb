@@ -14,8 +14,11 @@
         </div>
     <% end %>
 </div>
-<div id="admin_calendar" <%= tag.attributes(data: {
+<%# The new look, for those who have it on (NewLook); without it the element is as before. %>
+<div id="admin_calendar" <%= tag.attributes(class: ("new-look" if @new_look), data: {
     controller: "admin-calendar",
+    admin_calendar_new_look_value: (true if @new_look),
+    action: ("away-list:pick->admin-calendar#openAway" if @new_look),
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
     admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
     admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id),

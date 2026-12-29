@@ -899,4 +899,42 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
     end
   end
+
+  describe "the new look on the page" do
+    let(:look) { NewLook.new(:calendar) }
+
+    def calendar_element
+      get admin_calendar_index_path
+      Nokogiri::HTML(response.body).at_css("#admin_calendar")
+    end
+
+    def marks = [calendar_element["class"], calendar_element["data-admin-calendar-new-look-value"]]
+
+    before do
+      StaffSpace.create!(user: admin, space: space, color: "#000000")
+      log_in!(admin)
+    end
+
+    it "leaves the page as it was for an admin who never chose it" do
+      expect(marks).to eq([nil, nil])
+    end
+
+    it "marks the page for an admin who turned it on, and not for another" do
+      look.choose(create(:user, :admin), true)
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, true)
+      expect(marks).to eq(%w[new-look true])
+    end
+
+    it "follows the setting for everyone over the admin's choice" do
+      look.choose(admin, true)
+      look.everyone = "off"
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, false)
+      look.everyone = "on"
+      expect(marks).to eq(%w[new-look true])
+    end
+  end
 end
