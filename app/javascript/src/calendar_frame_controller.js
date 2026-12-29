@@ -3,27 +3,19 @@ import { Tooltip } from "bootstrap";
 
 import { keptInAddress } from "./calendar_address.js";
 import { applyEventBackground } from "./calendar_background.js";
+import { element } from "./element.js";
 import { calendarTexts, pageCalendar } from "./page_calendar.js";
+import { pageLanguage } from "./page_locale.js";
 import { readableText } from "./readable_text.js";
 
 // The title and description are free text, so they go in as text nodes and
 // never as markup.
 function tooltipContent(title, description) {
-  const content = document.createElement("span");
-  content.append(title);
-  if (description) {
-    const note = document.createElement("i");
-    note.textContent = description;
-    content.append(document.createElement("br"), note);
-  }
-  return content;
+  const note = [element("br", {}), element("i", {}, description)];
+  return element("span", {}, title, ...(description ? note : []));
 }
 
-function textLine(text) {
-  const line = document.createElement("div");
-  line.textContent = text;
-  return line;
-}
+const textLine = (text) => element("div", {}, text);
 
 // Stimulus defines the target accessors at runtime; this tells the type
 // checker.
@@ -60,6 +52,12 @@ export default class CalendarFrameController extends TypedController {
   disconnect() {
     this.calendar?.destroy();
     this.calendar = null;
+  }
+
+  // The page's language, for what the browser writes in it (numbers, plurals); a
+  // page that names none is in the browser's.
+  get language() {
+    return pageLanguage(this.element) || undefined;
   }
 
   // The FullCalendar plugins beside the time and day grids.

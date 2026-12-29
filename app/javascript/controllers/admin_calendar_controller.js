@@ -298,7 +298,7 @@ export default class extends TypedController {
           ids.length,
           this.offScreen(ids),
           { ...words[kind], hidden: words.hidden },
-          this.element.ownerDocument.documentElement.lang || undefined,
+          this.language,
         )
       : words.counting;
   }
@@ -378,7 +378,6 @@ export default class extends TypedController {
       (event) =>
         event.start >= activeStart && (event.end ?? event.start) <= activeEnd,
     );
-    const locale = this.element.ownerDocument.documentElement.lang || undefined;
     this.hoursTargets.forEach((badge) => {
       const total = shown
         .filter((event) =>
@@ -389,7 +388,7 @@ export default class extends TypedController {
         .reduce((sum, event) => sum + event.extendedProps.hours, 0);
       // in whole seconds first, so that the floating sum of 1.45 rounds up
       const tenths = Math.round(Math.round(total * 3600) / 360);
-      const hours = (tenths / 10).toLocaleString(locale);
+      const hours = (tenths / 10).toLocaleString(this.language);
       badge.textContent = this.texts.hours.replace("{hours}", hours);
     });
   }
