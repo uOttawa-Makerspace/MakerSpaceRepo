@@ -1,16 +1,22 @@
+import type { Calendar, CalendarOptions } from "@fullcalendar/core";
 import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
+import { Controller } from "@hotwired/stimulus";
 
-import { AccessorController } from "../src/accessor_controller.js";
 import { namedDay, today } from "../src/calendar_address.js";
 import { calendarTexts, pageCalendar } from "../src/page_calendar.js";
 import { serverError } from "../src/request_error";
+import type BookingModalController from "./booking_modal_controller";
+import type BookingToastController from "./booking_toast_controller";
 
 // A week of a room's bookings (the room and the first day come from the
 // address). Selecting a range or pressing Book opens the booking modal for a
 // new booking, and clicking a booking opens it there.
-export default class extends AccessorController {
+export default class extends Controller<HTMLElement> {
   static outlets = ["booking-modal", "booking-toast"];
+  declare readonly bookingModalOutlet: BookingModalController;
+  declare readonly bookingToastOutlet: BookingToastController;
+  declare calendar: Calendar | null;
 
   connect() {
     this.calendar = pageCalendar(
@@ -29,20 +35,18 @@ export default class extends AccessorController {
 
   // Draws the room's bookings again, after the modal saved one.
   refetch() {
-    this.calendar.refetchEvents();
+    this.calendar!.refetchEvents();
   }
 
   // The calendar feed failed: show the server's reason when it sent one.
-  /** @param {any} error */
-  async showFeedError(error) {
+  async showFeedError(error: Error & { response?: Response }) {
     const body = await error?.response?.json?.().catch(() => null);
     if (!this.element.isConnected) return; // the user went on to another page
     const toast = this.bookingToastOutlet;
     toast.show("failedTitle", serverError(body, toast.text("feed")));
   }
 
-  /** @param {URLSearchParams} params @returns {import("@fullcalendar/core").CalendarOptions} */
-  calendarOptions(params) {
+  calendarOptions(params: URLSearchParams): CalendarOptions {
     const modal = () => this.bookingModalOutlet;
     return {
       initialDate: namedDay(params, "start") ?? today(),
@@ -75,7 +79,7 @@ export default class extends AccessorController {
       eventSources: [
         {
           id: "booked",
-          url: `/sub_space_booking/bookings?room=${encodeURIComponent(params.get("room"))}`,
+          url: `/sub_space_booking/bookings?room=${encodeURIComponent(params.get("room") as string)}`,
           failure: (error) => this.showFeedError(error),
         },
       ],

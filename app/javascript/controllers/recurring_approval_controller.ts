@@ -1,8 +1,7 @@
-import { AccessorController } from "../src/accessor_controller.js";
+import { Controller } from "@hotwired/stimulus";
 
 // One row of the modal: a checked box for the booking and the date as its label, in plain text.
-/** @param {[string | number, string]} date */
-function dateRow([id, label]) {
+function dateRow([id, label]: [number, string]) {
   const row = document.createElement("div");
   row.className = "form-check p-2 border rounded";
   const box = document.createElement("input");
@@ -23,19 +22,20 @@ function dateRow([id, label]) {
 // The modal that approves chosen dates of a recurring series: when it opens it
 // lists the dates of the series whose button opened it (that button's
 // data-dates), each with a checked box, and its buttons tick or clear them all.
-export default class extends AccessorController {
+export default class extends Controller<HTMLElement> {
   static targets = ["dates"];
+  declare readonly datesTarget: HTMLElement;
 
-  /** @param {Event & { relatedTarget: HTMLElement }} event */
-  fill(event) {
-    const dates = JSON.parse(event.relatedTarget.dataset.dates);
+  fill(event: Event & { relatedTarget: HTMLElement }) {
+    const dates: [number, string][] = JSON.parse(
+      event.relatedTarget.dataset.dates!,
+    );
     this.datesTarget.replaceChildren(...dates.map(dateRow));
   }
 
-  /** @param {{ params: { checked: boolean } }} event */
-  tick({ params: { checked } }) {
-    const boxes = /** @type {NodeListOf<HTMLInputElement>} */ (
-      this.element.querySelectorAll('input[type="checkbox"]')
+  tick({ params: { checked } }: { params: { checked: boolean } }) {
+    const boxes = this.element.querySelectorAll<HTMLInputElement>(
+      'input[type="checkbox"]',
     );
     boxes.forEach((box) => (box.checked = checked));
   }
