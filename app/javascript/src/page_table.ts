@@ -1,5 +1,6 @@
 import { Turbo } from "@hotwired/turbo-rails";
 import DataTable from "datatables.net-bs5";
+import type { Config } from "datatables.net-bs5";
 import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { dataTableOptions } from "./page_locale.js";
 
@@ -12,7 +13,10 @@ DataTable.ext.errMode = "throw";
 // Turbo keeps no copy of the page: going back to it loads it again, like a
 // first visit. A table already built is left as it is, and a page without the
 // table builds nothing.
-export function pageTable(table, options = {}) {
+export function pageTable(
+  table: Element | null | undefined,
+  options: Config = {},
+) {
   if (!table || DataTable.isDataTable(table)) return null;
   Turbo.cache.exemptPageFromCache();
   return new DataTable(table, dataTableOptions(table, options));

@@ -8,7 +8,7 @@ const BACKGROUND = new RegExp(
 const HEX_COLOUR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 
 /** True for a #rgb or #rrggbb colour and nothing else. */
-export function isHexColour(colour) {
+export function isHexColour(colour: unknown) {
   return typeof colour === "string" && HEX_COLOUR.test(colour);
 }
 
@@ -17,8 +17,8 @@ export function isHexColour(colour) {
  * staff colour gradient. Any other value is ignored, so the calendar's default
  * colour shows and no other CSS can ride in on the style attribute.
  */
-export function applyEventBackground(element, background) {
-  if (BACKGROUND.test(background)) {
+export function applyEventBackground(element: Element, background: unknown) {
+  if (BACKGROUND.test(background as string)) {
     element.setAttribute("style", `background: ${background}`);
   }
 }

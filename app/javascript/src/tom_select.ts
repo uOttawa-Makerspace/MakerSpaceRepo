@@ -1,14 +1,19 @@
 import TomSelect from "tom-select";
 import { tomSelectOptions } from "./page_locale.js";
+import type { PickerSettings } from "./page_locale.js";
+
+// The element a TomSelect is built on (a select or an input, which the callers
+// hold as any Element).
+type PickerElement = TomSelect["input"];
 
 // TomSelect sets the select's tabindex to -1 and uses the select's own tabindex
 // for its control. The tabindex the view gave the select (often none) is kept
 // on the select, so a cached copy can give it back.
-function rememberTabIndex(el) {
+function rememberTabIndex(el: PickerElement) {
   el.dataset.viewTabindex = el.getAttribute("tabindex") ?? "";
 }
 
-function restoreTabIndex(el) {
+function restoreTabIndex(el: PickerElement) {
   const viewTabindex = el.dataset.viewTabindex;
   if (viewTabindex) el.setAttribute("tabindex", viewTabindex);
   else el.removeAttribute("tabindex");
@@ -18,7 +23,7 @@ function restoreTabIndex(el) {
 // select on it still carries the markup of its TomSelect, but no TomSelect.
 // That markup is removed first, so the new TomSelect replaces it rather than
 // adding a second one beside it, and can be reached with Tab like the first.
-function clearCachedTomSelect(el) {
+function clearCachedTomSelect(el: PickerElement) {
   if (!el.classList.contains("tomselected")) return;
   const wrapper = el.nextElementSibling;
   if (wrapper && wrapper.classList.contains("ts-wrapper")) wrapper.remove();
@@ -35,24 +40,24 @@ const FILTER_AS_TYPED = { refreshThrottle: 0 };
 
 // A TomSelect for the select, with its texts in the page's language, in place
 // of any copy of an earlier one a cache restore left beside it.
-export function newTomSelect(el, options) {
-  clearCachedTomSelect(el);
-  rememberTabIndex(el);
+export function newTomSelect(el: Element, options?: PickerSettings) {
+  clearCachedTomSelect(el as PickerElement);
+  rememberTabIndex(el as PickerElement);
   return new TomSelect(
-    el,
-    tomSelectOptions(el, { ...FILTER_AS_TYPED, ...options }),
+    el as PickerElement,
+    tomSelectOptions(el as PickerElement, { ...FILTER_AS_TYPED, ...options }),
   );
 }
 
 // The select's TomSelect: the one an earlier load of the same page gave it, or
 // a new one. Turbo runs a page's scripts again on every visit and restore.
-export function tomSelectFor(el, options) {
-  return el.tomselect ?? newTomSelect(el, options);
+export function tomSelectFor(el: Element, options?: PickerSettings) {
+  return (el as PickerElement).tomselect ?? newTomSelect(el, options);
 }
 
 // Picks the values on the select, adding an option for a value the picker
 // found (a server search) that the select did not list.
-function pickValues(el, picks) {
+function pickValues(el: Element, picks: [string, string][]) {
   picks.forEach(([value, label]) => {
     let option = [...el.querySelectorAll("option")].find(
       (o) => o.value === value,
@@ -68,7 +73,7 @@ function pickValues(el, picks) {
 }
 
 // The picked values of the picker, each with its label.
-function pickedValues(picker) {
+function pickedValues(picker: TomSelect): [string, string][] {
   const labelField = picker.settings.labelField;
   return [picker.getValue()]
     .flat()
@@ -80,8 +85,8 @@ function pickedValues(picker) {
 // select holding the values picked in it. TomSelect puts back the options the
 // select had when the picker was built, so a page Turbo copies into its cache
 // as it leaves would otherwise lose what was picked.
-export function removeTomSelect(el) {
-  const picker = el.tomselect;
+export function removeTomSelect(el: Element) {
+  const picker = (el as PickerElement).tomselect;
   if (!picker) return;
   const picks = pickedValues(picker);
   picker.destroy();

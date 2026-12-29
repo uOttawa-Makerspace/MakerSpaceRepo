@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The Bootstrap toast helper (src/toast.js) and the copy buttons (src/clipboard.js)
+# The Bootstrap toast helper (src/toast.ts) and the copy buttons (src/clipboard.ts)
 # in a real browser. navigator.clipboard.writeText is replaced by a recorder so
 # the copied text can be asserted without clipboard permissions.
 RSpec.describe "Toasts and copy buttons", type: :system do

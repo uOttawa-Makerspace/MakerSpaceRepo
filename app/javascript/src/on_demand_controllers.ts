@@ -1,3 +1,4 @@
+import type { Application, ControllerConstructor } from "@hotwired/stimulus";
 import { identifierForGlobKey } from "stimulus-vite-helpers";
 import { reportFailure } from "./request_error";
 
@@ -14,17 +15,21 @@ const LOADING = "data-controllers-loading";
 // reported like any failed request, whose text asks the user to reload, and
 // is tried again the next time an element naming the controller is added.
 // The page stops watching once every controller is registered.
-export function registerOnDemand(application, loaders) {
+export function registerOnDemand(
+  application: Application,
+  loaders: Record<string, () => Promise<unknown>>,
+) {
   const pending = new Map(
     Object.entries(loaders).map(([key, load]) => [
-      identifierForGlobKey(key),
+      identifierForGlobKey(key)!,
       load,
     ]),
   );
-  const loading = new Set();
+  const loading = new Set<string>();
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === "attributes") registerNamedBy(record.target);
+      if (record.type === "attributes")
+        registerNamedBy(record.target as HTMLElement | SVGElement);
       else record.addedNodes.forEach(registerNamedIn);
     }
   });
@@ -34,13 +39,16 @@ export function registerOnDemand(application, loaders) {
     else document.documentElement.removeAttribute(LOADING);
   };
 
-  const register = async (identifier) => {
+  const register = async (identifier: string) => {
     const load = pending.get(identifier);
     if (!load || loading.has(identifier)) return;
     loading.add(identifier);
     showLoading();
     try {
-      application.register(identifier, (await load()).default);
+      application.register(
+        identifier,
+        ((await load()) as { default: ControllerConstructor }).default,
+      );
       pending.delete(identifier);
       if (pending.size === 0) observer.disconnect();
     } catch (error) {
@@ -51,13 +59,15 @@ export function registerOnDemand(application, loaders) {
     }
   };
 
-  const registerNamedBy = (element) =>
+  const registerNamedBy = (element: HTMLElement | SVGElement) =>
     element.dataset.controller?.split(/\s+/).forEach(register);
 
-  const registerNamedIn = (node) => {
+  const registerNamedIn = (node: Node) => {
     if (node.nodeType !== Node.ELEMENT_NODE) return;
-    registerNamedBy(node);
-    node.querySelectorAll("[data-controller]").forEach(registerNamedBy);
+    registerNamedBy(node as HTMLElement | SVGElement);
+    (node as Element)
+      .querySelectorAll<HTMLElement | SVGElement>("[data-controller]")
+      .forEach(registerNamedBy);
   };
 
   if (pending.size === 0) return;

@@ -1,5 +1,5 @@
 # Textes des composants de page (DataTables, Tom Select, flatpickr), rendus sur l'élément <html> du gabarit
-# pour app/javascript/src/page_locale.js.
+# pour app/javascript/src/page_locale.ts.
 fr:
   widgets:
     datatables:

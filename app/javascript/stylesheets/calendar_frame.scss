@@ -22,7 +22,7 @@
     text-align: center;
   }
 
-  // Black or white text, chosen from the colour behind (readable_text.js).
+  // Black or white text, chosen from the colour behind (readable_text.ts).
   .fc-event[data-ink="dark"] {
     --fc-event-text-color: var(--bs-black);
     color: var(--bs-black);

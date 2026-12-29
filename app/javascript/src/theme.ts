@@ -9,7 +9,7 @@ function getStoredTheme() {
   );
 }
 
-function applyTheme(theme) {
+function applyTheme(theme: string) {
   document.documentElement.dataset.bsTheme = theme;
   // CRITICAL: path: "/" ensures the cookie is valid across all routes (/admin, /staff, etc.)
   Cookies.set("theme", theme, { expires: 365, sameSite: "lax", path: "/" });
@@ -35,7 +35,7 @@ document.addEventListener("turbo:load", () => {
   const savedTheme = Cookies.get("theme") || "dark";
   document.documentElement.dataset.bsTheme = savedTheme;
 
-  const themeToggler = document.querySelector("#themeToggler");
+  const themeToggler = document.querySelector<HTMLElement>("#themeToggler");
   if (themeToggler) {
     // Using .onclick prevents event listener stacking across Turbo visits
     themeToggler.onclick = (e) => {

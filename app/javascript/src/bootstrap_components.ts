@@ -9,6 +9,7 @@ import {
   Toast,
   Tooltip,
 } from "bootstrap";
+import type { Component } from "bootstrap";
 import ScrollBarHelper from "bootstrap/js/src/util/scrollbar.js";
 
 // Bootstrap keeps every component it builds (hints, menus, dialogs, side
@@ -44,22 +45,31 @@ const OPEN_OFFCANVAS = PANELS.flatMap((panel) =>
   ["show", "showing", "hiding"].map((state) => `${panel}.${state}`),
 ).join(", ");
 
-// The event Bootstrap sends once a component of this kind is hidden.
-const hiddenEvent = ([Component]) => `hidden${Component.EVENT_KEY}`;
+// What a kind's close function is given: a component of that kind and its
+// element. Written as a method so that a function of one kind's component fits.
+type Close = {
+  close(component: Component, element: Element): void;
+}["close"];
+// A component class, the elements that may carry one and how to close it.
+type Kind = [component: typeof Component, selector: string, close?: Close];
 
-const closeMenu = (menu) => menu.hide();
-const stopSliding = (carousel) => carousel.pause();
-const hideToast = (toast, element) => {
+// The event Bootstrap sends once a component of this kind is hidden.
+const hiddenEvent = ([Component]: readonly [Kind[0], ...unknown[]]) =>
+  `hidden${Component.EVENT_KEY}`;
+
+const closeMenu = (menu: Dropdown) => menu.hide();
+const stopSliding = (carousel: Carousel) => carousel.pause();
+const hideToast = (toast: Toast, element: Element) => {
   if (!toast.isShown()) return;
   element.classList.remove("show");
   element.dispatchEvent(new Event(hiddenEvent([Toast]), { bubbles: true }));
 };
 
-const DIALOGS = [
+const DIALOGS: Kind[] = [
   [Modal, ".modal"],
   [Offcanvas, OFFCANVAS],
 ];
-const COMPONENTS = [
+const COMPONENTS: Kind[] = [
   [Tooltip, '[data-bs-toggle="tooltip"]'],
   [Popover, '[data-bs-toggle="popover"]'],
   [Dropdown, '[data-bs-toggle="dropdown"]', closeMenu],
@@ -78,24 +88,26 @@ const STEP_FADES = [
 ].join(", ");
 
 // The elements of the page that carry a component of this kind, with it.
-const built = ([Component, selector]) =>
+const built = ([Component, selector]: Kind) =>
   [...document.querySelectorAll(selector)]
-    .map((element) => [Component.getInstance(element), element])
-    .filter(([component]) => component);
+    .map((element) => [Component.getInstance(element), element] as const)
+    .filter(([component]) => component) as [Component, Element][];
 
 const BACKDROPS = ".modal-backdrop, .offcanvas-backdrop";
-const endFades = (elements) =>
+const endFades = (elements: {
+  forEach(callback: (element: Element) => void): void;
+}) =>
   elements.forEach((element) =>
     element.dispatchEvent(new Event("transitionend")),
   );
 
-const finishFades = ([, element]) => {
+const finishFades = ([, element]: [Component, Element]) => {
   endFades(document.querySelectorAll(BACKDROPS));
   endFades([...element.querySelectorAll(".modal-dialog"), element]);
   endFades(document.querySelectorAll(BACKDROPS));
 };
 
-const hideAtOnce = (element) => {
+const hideAtOnce = (element: HTMLElement) => {
   element.classList.remove("show");
   element.removeAttribute("aria-modal");
   element.removeAttribute("role");
@@ -106,11 +118,11 @@ const hideAtOnce = (element) => {
   element.setAttribute("aria-hidden", "true");
 };
 
-const closeOpen = (kind) => {
+const closeOpen = (kind: Kind) => {
   const hidden = hiddenEvent(kind);
   built(kind).forEach(([, element]) => {
     if (!element.classList.contains("show")) return;
-    hideAtOnce(element);
+    hideAtOnce(element as HTMLElement);
     element.dispatchEvent(new Event(hidden, { bubbles: true }));
   });
 };
@@ -120,7 +132,7 @@ const scrollLocked = () =>
   document.body.classList.contains("modal-open") ||
   document.querySelector(OPEN_OFFCANVAS) !== null;
 
-const disposeEach = (kind) => {
+const disposeEach = (kind: Kind) => {
   const close = kind[2];
   built(kind).forEach(([component, element]) => {
     close?.(component, element);

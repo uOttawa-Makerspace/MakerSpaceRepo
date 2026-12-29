@@ -1,6 +1,6 @@
 import { Toast } from "bootstrap";
 
-const TYPE_CLASSES = {
+const TYPE_CLASSES: Record<string, string> = {
   success: "text-bg-success",
   error: "text-bg-danger",
   info: "text-bg-primary",
@@ -18,7 +18,12 @@ function toastContainer() {
   return container;
 }
 
-function toastBody(message, link) {
+interface ToastLink {
+  text: string;
+  href: string;
+}
+
+function toastBody(message: string, link: ToastLink | null) {
   const body = document.createElement("div");
   body.className = "toast-body";
   body.append(message);
@@ -43,7 +48,13 @@ function closeButton() {
 
 // Shows a Bootstrap toast in the top right corner. The message is always
 // text; a link ({ text, href }) can follow it.
-export function showToast(message, { type = "info", link = null } = {}) {
+export function showToast(
+  message: string,
+  {
+    type = "info",
+    link = null,
+  }: { type?: string; link?: ToastLink | null } = {},
+) {
   const element = document.createElement("div");
   element.className = `toast align-items-center border-0 ${TYPE_CLASSES[type] || TYPE_CLASSES.info}`;
   element.setAttribute("role", "alert");
@@ -63,6 +74,6 @@ export function showToast(message, { type = "info", link = null } = {}) {
 // JS responses rendered by the server (which cannot import this module)
 // raise a toast with: document.dispatchEvent(new CustomEvent("toast:show", { detail: { message, type, link } }))
 document.addEventListener("toast:show", (event) => {
-  const { message, ...options } = /** @type {CustomEvent} */ (event).detail;
+  const { message, ...options } = event.detail;
   showToast(message, options);
 });

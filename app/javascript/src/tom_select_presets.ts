@@ -2,11 +2,24 @@ import type TomSelect from "tom-select";
 import { reportFailure, requestJson } from "./request_error";
 import { remoteUserSearch } from "./remote_user_search";
 
-// A user as the server's user searches answer it.
-interface User {
+// A user as the server's user searches answer it. All send the username. The two
+// that answer by viewer (User.picker_fields) send the name to staff only, and
+// /users/search never sends the id.
+interface ViewedUser {
+  username: string;
+  name?: string;
+}
+interface FullUser {
   id: number;
   username: string;
   name: string;
+}
+// What each search sends for a user.
+interface Searches {
+  "/users/search": ViewedUser;
+  "/repositories/populate_users": ViewedUser & { id: number };
+  "/project_kits/populate_kit_users": FullUser;
+  "/volunteers/populate_users": FullUser;
 }
 // A user offered or picked, whose id is the username.
 interface UserItem {
@@ -25,23 +38,23 @@ type Escape = (text: unknown) => string;
 // mapper makes. A failed or non-JSON answer shows an error toast and answers the
 // list with no options, so the picker never keeps waiting. With `clearFirst`,
 // the results of the last search are dropped before the new ones are shown.
-function remoteSearch(
-  path: string,
-  mapper: (user: User) => object,
+function remoteSearch<Path extends keyof Searches>(
+  path: Path,
+  mapper: (user: Searches[Path]) => object,
   minLength: number,
   { clearFirst = false } = {},
 ) {
   return remoteUserSearch({
     minLength,
     request: (query: string) =>
-      requestJson(
+      requestJson<{ users: Searches[Path][] }>(
         `${path}?${new URLSearchParams({ search: query })}`,
         undefined,
         {
           requireBody: true,
         },
       ),
-    offer(data: { users: User[] }, query: string, picker: TomSelect) {
+    offer(data, query, picker) {
       if (clearFirst) picker.clearOptions();
       return data.users.map(mapper);
     },
@@ -83,12 +96,12 @@ function userSearchOption(item: UserItem) {
 // The users a server search answers, as the options of a picker that submits
 // the username or the id.
 // The username is kept beside the name so a user can be found by either.
-const byUsername = (user: User) => ({
+const byUsername = (user: ViewedUser) => ({
   id: user.username,
   name: user.name,
   username: user.username,
 });
-const byId = (user: User) => ({
+const byId = (user: FullUser) => ({
   id: user.id,
   name: user.name,
   username: user.username,
@@ -162,7 +175,7 @@ function teamCaptain() {
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
-      (user: User) => ({
+      (user) => ({
         id: user.id,
         username: `${user.name} (${user.username})`,
       }),
@@ -204,7 +217,7 @@ function repositoryUser() {
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
-      ({ id, username }: User) => ({ id, username }),
+      ({ id, username }) => ({ id, username }),
       2,
     ),
   };

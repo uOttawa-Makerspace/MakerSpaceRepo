@@ -24,6 +24,16 @@ declare global {
   function check_proficient_project(id: string): void;
   function check_learning_module(id: string): void;
 
+  // events of Turbo and of this app, listened to on the document
+  interface DocumentEventMap {
+    "turbo:before-render": CustomEvent<{ newBody: HTMLElement }>;
+    "toast:show": CustomEvent<{
+      message: string;
+      type?: string;
+      link?: { text: string; href: string } | null;
+    }>;
+  }
+
   interface Window {
     YT?: { Player?: typeof YT.Player };
     onYouTubeIframeAPIReady?: () => void;

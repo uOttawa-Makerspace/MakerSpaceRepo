@@ -1,10 +1,8 @@
-1	app/javascript/channels/staff_dashboard_channel.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasIdTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasTitleTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'titleTargets' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2551	Property 'idTargets' does not exist on type 'default'. Did you mean 'targets'?
 1	app/javascript/entrypoints/application.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-1	app/javascript/entrypoints/application.js	TS2339	Property 'detail' does not exist on type 'Event'.
 2	app/javascript/entrypoints/application.js	TS2339	Property 'files' does not exist on type 'Element'.
 2	app/javascript/entrypoints/badges.js	TS2345	Argument of type 'number' is not assignable to parameter of type 'string'.
 1	app/javascript/entrypoints/calendar.js	TS2339	Property 'dataset' does not exist on type 'EventTarget'.
@@ -20,6 +18,11 @@
 1	app/javascript/entrypoints/exams.js	TS2554	Expected 0 arguments, but got 1.
 1	app/javascript/entrypoints/faqs.js	TS2339	Property 'checked' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/generate_acquired_badge.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
+1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'Element'.
+1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
+2	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
+2	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+2	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 3	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
@@ -27,15 +30,10 @@
 1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Element'.
 1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Node'.
 2	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'value' does not exist on type 'Element'.
-1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'Element'.
-1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-2	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+1	app/javascript/entrypoints/learning_modules.js	TS2339	Property 'hidden' does not exist on type 'Element'.
 5	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'src' does not exist on type 'Element'.
 2	app/javascript/entrypoints/learning_modules_scorm.js	TS2345	Argument of type '{ dataCommitFormat: string; autocommit: boolean; autocommitSeconds: number; lmsCommitUrl: string; logLevel: string; httpService: ScormCommitService; }' is not assignable to parameter of type 'Settings'.
-1	app/javascript/entrypoints/learning_modules.js	TS2339	Property 'hidden' does not exist on type 'Element'.
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
@@ -105,5 +103,3 @@
 19	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/photo_gallery.js	TS2339	Property 'src' does not exist on type 'HTMLElement'.
 1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
-2	app/javascript/src/theme.js	TS2339	Property 'detail' does not exist on type 'Event'.
-1	app/javascript/src/theme.js	TS2339	Property 'onclick' does not exist on type 'Element'.

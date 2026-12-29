@@ -35,7 +35,7 @@ const failure = (timers) =>
     "Bootstrap timers were still pending when this test file ended:",
     ...timers.map((timer) => `  - ${timer}`),
     "They would fire after the page is taken down and fail a later run at random.",
-    "Call disposeBootstrapComponents (app/javascript/src/bootstrap_components.js) in afterEach,",
+    "Call disposeBootstrapComponents (app/javascript/src/bootstrap_components.ts) in afterEach,",
     "or wait for the component's shown or hidden event before the example ends.",
   ].join("\n");
 

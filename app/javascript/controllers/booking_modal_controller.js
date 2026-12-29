@@ -234,6 +234,7 @@ export default class extends AccessorController {
   }
 
   showAnswer(result, button, successText) {
+    /** @type {{ errors?: unknown } | null} */
     const answer = parseBody(result.text);
     if (answer?.errors) this.showErrorList(answer, button);
     else if (result.ok) this.showSaved(answer, successText);
