@@ -21,9 +21,9 @@ RSpec.describe UnlinkedCardMenuComponent, type: :component do
     render_menu
 
     forms = page.all("form", visible: :all)
-    expect(forms.map { |form| form["action"] }).to eq(
-      %w[CARD-1 CARD-2].map { |number| "/staff_dashboard/link_rfid?card_number=#{number}&user_id=#{user.id}" }
-    )
+    expect(forms.map { |form| form["action"] }).to eq(["/staff_dashboard/link_rfid?user_id=#{user.id}"] * 2)
+    numbers = forms.map { |form| form.find("input[name='card_number']", visible: :all)["value"] }
+    expect(numbers).to eq(%w[CARD-1 CARD-2])
     expect(page.all("button.dropdown-item", visible: :all).map { |button| button.text(:all) }).to eq(
       ["Tapped at Makerspace 3 minutes ago", "Tapped at unknown about 1 hour ago"]
     )

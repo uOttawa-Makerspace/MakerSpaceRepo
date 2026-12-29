@@ -235,7 +235,7 @@ class ProcessedOrder < ApplicationRecord
         "a run of order #{row&.provider_ref || id} failed without holding it (#{error.class})"
       ), handled: true, severity: :warning,
          context: { shopify_order_id: row&.provider_ref, status: row&.status, error_class: error.class.name,
-                    note: "failure of a run that no longer holds the order" }
+                    summary: "failure of a run that no longer holds the order" }
     )
   end
   private_class_method :report_unrecorded

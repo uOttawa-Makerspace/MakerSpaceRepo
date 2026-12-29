@@ -217,7 +217,7 @@ RSpec.describe "Job order transition failure contract", type: :request, mutant_e
         .with(an_instance_of(JobOrder::StaleDraftOrderError),
               handled: true, context: hash_including(job_order_id: order.id, where: "JobOrder#transition!",
                                                      operation: /Completed \(Waiting for Payment\).*Paid \(Waiting for Pick-Up\)/,
-                                                     reason: :draft_not_voidable)).once
+                                                     refusal: :draft_not_voidable)).once
       allow(Rails.logger).to receive(:error)
 
       result = order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: staff)

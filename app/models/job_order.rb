@@ -861,7 +861,7 @@ class JobOrder < ApplicationRecord
   def refuse_from(error, reason, label, report: true)
     line = "[JobOrder##{label}] ##{id} refused (#{reason}): #{error.class}: #{error.message}"
     if report && REPORTED_REFUSALS.include?(reason)
-      context = { job_order_id: id, operation: label, reason: reason, where: "JobOrder##{label.split.first}" }
+      context = { job_order_id: id, operation: label, refusal: reason, where: "JobOrder##{label.split.first}" }
       Rails.error.report(error, handled: true, context: context)
       Rails.logger.error(line)
     else
