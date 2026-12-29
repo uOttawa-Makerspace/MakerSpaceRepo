@@ -279,6 +279,7 @@ en:
     person_locked: "The person of an unavailability cannot be changed, so nothing was saved."
     ends_before_start: '"Ends" is before the start. Choose a later date, or leave it blank.'
   admin_events:
+    occurrence_now_draft: "This day was changed and is now a draft: staff, the public calendar and Google do not show it until it is published."
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."
     start_date_required: "Start date is required."

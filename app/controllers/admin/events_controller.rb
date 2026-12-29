@@ -251,7 +251,13 @@ class Admin::EventsController < AdminAreaController
 
     push_series_or_removal
     replacement.push_to_google_later
-    dialog_done(notice: "This event occurrence updated successfully.")
+    dialog_done(notice: occurrence_saved_notice)
+  end
+
+  # A day changed alone becomes an entry of its own, a draft. Taken from a published series it is gone for everyone
+  # else until it is published, which the answer says.
+  def occurrence_saved_notice
+    @event.draft ? "This event occurrence updated successfully." : t("admin_events.occurrence_now_draft")
   end
 
   # Copies one event (and its assignments) as a draft on the matching day of the target week, at the same wall

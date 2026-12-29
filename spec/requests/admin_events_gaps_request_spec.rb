@@ -327,7 +327,7 @@ RSpec.describe "Admin events gaps",
                                              title: "Moved occurrence") }
         end.to change(Event, :count).by(1)
 
-        expect(flash[:notice]).to eq("This event occurrence updated successfully.")
+        expect(flash[:notice]).to eq(I18n.t("admin_events.occurrence_now_draft"))
         expect(series.reload.recurrence_rule).to eq("#{series_rule}\nEXDATE:20250512T150000Z")
         replacement = Event.order(:id).last
         expect(replacement.title).to eq("Moved occurrence")

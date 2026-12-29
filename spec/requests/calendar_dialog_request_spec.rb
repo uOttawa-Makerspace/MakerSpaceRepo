@@ -82,7 +82,7 @@ RSpec.describe "Calendar dialog answers",
       patch admin_event_path(series), params: event_params.merge(update_scope: "nonsense"), headers: turbo
       expect_refusal("Invalid update scope.")
       patch admin_event_path(series), params: event_params.merge(update_scope: "this"), headers: turbo
-      expect_stream("This event occurrence updated successfully.")
+      expect_stream(I18n.t("admin_events.occurrence_now_draft"))
       patch admin_event_path(series), params: event_params.merge(update_scope: "all"), headers: turbo
       expect_stream("Event updated successfully.")
     end
@@ -405,7 +405,7 @@ RSpec.describe "Calendar dialog answers",
 
       patch admin_event_path(series), params: posted, headers: turbo
 
-      expect_stream("This event occurrence updated successfully.")
+      expect_stream(I18n.t("admin_events.occurrence_now_draft"))
       expect(Event.exists?(series.id)).to be(false)
       expect(Event.sole).to have_attributes(recurrence_rule: nil, start_time: Time.utc(2027, 4, 1, 10))
       expect(Event.sole.users).to eq([admin])
@@ -420,6 +420,41 @@ RSpec.describe "Calendar dialog answers",
 
       expect_stream("This occurrence updated successfully.")
       expect(StaffUnavailability.sole).to have_attributes(title: "Once", recurrence_rule: nil, user_id: admin.id)
+    end
+  end
+
+  describe "changing one day of a series" do
+    let(:now_a_draft) do
+      "This day was changed and is now a draft: staff, the public calendar and Google do not show it " \
+      "until it is published."
+    end
+
+    def change_one_day(**options)
+      patch admin_event_path(series, **options),
+            params: event_params.merge(update_scope: "this", start_date: "2027-04-12T14:00:00Z"), headers: turbo
+    end
+
+    it "says the day is a draft now when the series is published" do
+      change_one_day
+
+      expect_stream(now_a_draft)
+      expect(Event.where.not(id: series.id).sole.draft).to be(true)
+      expect(series.reload.draft).to be(false)
+    end
+
+    it "says it in French on a French page" do
+      change_one_day(locale: "fr")
+
+      expect_stream("Ce jour a été modifié et est maintenant un brouillon")
+    end
+
+    it "keeps the usual words for a draft series" do
+      series.update!(draft: true)
+
+      change_one_day
+
+      expect_stream("This event occurrence updated successfully.")
+      expect(response.body).not_to include("is now a draft")
     end
   end
 

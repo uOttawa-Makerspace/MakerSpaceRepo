@@ -209,7 +209,7 @@ RSpec.describe "Changing one occurrence of a series",
     let(:path) { admin_event_path(series) }
     let(:fields_key) { :event }
     let(:fields) { { event_type: "meeting", title: "Moved", space_id: space.id } }
-    let(:saved_notice) { "This event occurrence updated successfully." }
+    let(:saved_notice) { I18n.t("admin_events.occurrence_now_draft") }
 
     before { post login_authentication_path, params: { username_email: admin.username, password: "asa32A353#" } }
 

@@ -268,7 +268,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(page).to have_checked_field("update_this")
       click_button "Update"
 
-      expect_flash("This event occurrence updated successfully.")
+      expect_flash("This day was changed and is now a draft: staff, the public calendar and Google do not show it until it is published.")
       expect(Event.where(title: "Open lab (special)").count).to eq(1)
       expect(series.reload.title).to eq("Open lab")
       expect(series.recurrence_rule).to include("EXDATE")

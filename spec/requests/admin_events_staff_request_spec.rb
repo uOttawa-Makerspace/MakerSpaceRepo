@@ -198,7 +198,7 @@ RSpec.describe "Admin events: the people of an event through a save", type: :req
       # other_listed was assigned after the dialog was opened
       one_off = update_one(chosen: [former, newcomer], shown: [listed, former])
 
-      expect_saved
+      expect(flash[:notice]).to eq(I18n.t("admin_events.occurrence_now_draft"))
       expect(one_off).not_to eq(series)
       expect(assigned_to(one_off)).to contain_exactly(former.id, deleted.id, other_listed.id, newcomer.id)
       expect(assigned_to(series)).to eq([listed.id, former.id, deleted.id, other_listed.id])

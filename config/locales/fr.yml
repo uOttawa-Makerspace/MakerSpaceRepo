@@ -309,6 +309,7 @@ fr:
     person_locked: "La personne d'une indisponibilité ne peut pas être changée : rien n'a été enregistré."
     ends_before_start: "La date de fin précède le début. Choisissez une date plus tardive ou laissez-la vide."
   admin_events:
+    occurrence_now_draft: "Ce jour a été modifié et est maintenant un brouillon : le personnel, le calendrier public et Google ne l'affichent pas tant qu'il n'est pas publié."
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."
     start_date_required: "La date de début est requise."

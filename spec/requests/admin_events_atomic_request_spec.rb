@@ -117,7 +117,7 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       patch admin_event_path(series),
             params: { update_scope: "this", staff_select: [staff.id], event: occurrence_attrs }
       replacement = Event.order(:id).last
-      expect(flash[:notice]).to eq("This event occurrence updated successfully.")
+      expect(flash[:notice]).to eq(I18n.t("admin_events.occurrence_now_draft"))
       expect(series.reload.recurrence_rule).to eq("#{series_rule}\nEXDATE:20250512T150000Z")
       expect(replacement.event_assignments.pluck(:user_id)).to eq([staff.id])
       expect(GoogleCalendar::EventPushJob).to have_been_enqueued.with(series.id).exactly(:once)
