@@ -25,9 +25,22 @@ body:has(#admin_calendar) .container {
     max-width: 1.6em;
   }
 
-  .fc-timegrid-event.unavailability .fc-event-title {
-    writing-mode: vertical-rl;
-    margin-inline: auto;
+  .fc-timegrid-event.unavailability {
+    .fc-event-main {
+      // A name never lies over the strips beside it.
+      overflow: hidden;
+    }
+
+    .fc-event-title {
+      writing-mode: vertical-rl;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      // In the middle, also of a strip thinner than the line, which auto margins
+      // would leave at the left edge. Left and not inline-start, which is the
+      // top of vertical text.
+      margin-left: 50%;
+      translate: -50%;
+    }
   }
 
   .calendar-filter {

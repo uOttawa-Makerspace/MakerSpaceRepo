@@ -32,6 +32,45 @@ RSpec.describe "Readable events on the calendars", type: :system, skip_bullet: t
 
   def title_of(text) = find("#calendar .fc-event", text: text).find(".fc-event-title")
 
+  # Vertical text has one left edge for each line.
+  def lines_of_name(strip)
+    strip.find(".fc-event-title").evaluate_script(<<~JS)
+      (() => {
+        const name = document.createRange();
+        name.selectNodeContents(this);
+        return new Set([...name.getClientRects()].map(({ left }) => Math.round(left))).size;
+      })()
+    JS
+  end
+
+  # Whether a part of the strip shows beside it, near its top, where every name starts.
+  def spills?(strip)
+    strip.evaluate_script(<<~JS)
+      (() => {
+        this.scrollIntoView({ behavior: "instant", block: "center" });
+        const { left, right, top } = this.getBoundingClientRect();
+        const shows = (x) => this.contains(document.elementFromPoint(x, top + 10));
+        if (!shows(left + 2)) throw new Error("the strip is not on screen");
+        return shows(left - 2) || shows(right + 2);
+      })()
+    JS
+  end
+
+  # Where the middle of an element is, from side to side.
+  def middle_of(element)
+    element.evaluate_script("(({ left, right }) => (left + right) / 2)(this.getBoundingClientRect())")
+  end
+
+  # Whether a name is longer than its strip and says so with dots.
+  def ends_in_dots?(name)
+    name.evaluate_script(<<~JS)
+      (() => {
+        const { overflowY, textOverflow } = getComputedStyle(this);
+        return this.scrollHeight > this.clientHeight && overflowY === "hidden" && textOverflow === "ellipsis";
+      })()
+    JS
+  end
+
   it "writes black on a light colour, white on a dark one and gives stripes of both a background", js: true do
     shift("Light shift", 9, yara)
     shift("Dark shift", 11, dana)
@@ -60,6 +99,27 @@ RSpec.describe "Readable events on the calendars", type: :system, skip_bullet: t
     expect(strip.evaluate_script("this.offsetWidth")).to be < morning.evaluate_script("this.offsetWidth") / 2
     strip.hover
     expect(page).to have_css(".tooltip", text: said)
+  end
+
+  it "keeps a name on one line in the middle of its strip, however short or thin the strip is", js: true do
+    long = staff_with("Maximiliana Featherstonehaugh-Montgomery", "#39b54a")
+    create(:staff_unavailability, user: long, start_time: at(9), end_time: at(10))
+    # so many people away at once that each strip is thinner than a line of text
+    12.times do |n|
+      person = staff_with("Person Number #{n}", "#ffd700")
+      create(:staff_unavailability, user: person, start_time: at(13), end_time: at(17))
+    end
+
+    log_in_as(admin, to: admin_calendar_index_path(date: "2027-03-16"))
+    strips = all("#calendar .fc-timegrid-event.unavailability", count: 13)
+
+    expect(strips.map { |strip| lines_of_name(strip) }).to all(eq(1))
+    expect(strips.map { |strip| spills?(strip) }).to all(be(false))
+    strips.each do |strip|
+      expect(middle_of(strip.find(".fc-event-title"))).to be_within(1).of(middle_of(strip.find(".fc-event-main")))
+    end
+    cut = strips.map { |strip| strip.find(".fc-event-title") }.select { |name| ends_in_dots?(name) }
+    expect(cut.map(&:text)).to eq([long.name])
   end
 
   it "says an unavailability's time before the name in month view, and gives every strip an edge", js: true do
