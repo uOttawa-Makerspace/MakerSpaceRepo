@@ -20,8 +20,9 @@ class Staff::UnavailabilitiesController < StaffAreaController
       user_id: target_user.id
     )
 
-    dialog_saved(@staff_unavailability.save, "Unavailability created#{" for #{target_user.name}" if admin_managing_other_user?}.",
-                 @staff_unavailability, "failed_saves.unavailability_create")
+    return unless save_or_refuse("failed_saves.unavailability_create") { @staff_unavailability.save! }
+
+    dialog_done(notice: "Unavailability created#{" for #{target_user.name}" if admin_managing_other_user?}.")
   end
 
   def update
@@ -31,9 +32,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     refusal = refusal_of_change
     return dialog_done(alert: refusal) if refusal
 
-    update_scope = @staff_unavailability.recurrence_rule.present? ? params[:update_scope] : "non-recurring"
-
-    case update_scope
+    case update_scope_of(@staff_unavailability)
     when "non-recurring" then update_single_unavailability
     when "all" then update_all_occurrences
     when "this" then update_this_occurrence
@@ -209,36 +208,38 @@ class Staff::UnavailabilitiesController < StaffAreaController
   end
 
   def update_single_unavailability
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?)
-    saved = @staff_unavailability.update(**dialog_fields, start_time: start, end_time: finish,
-                                                          recurrence_rule: staff_params[:recurrence_rule].presence)
-    dialog_saved(saved, "Unavailability updated successfully.", @staff_unavailability, "failed_saves.unavailability_update")
+    save_unavailability("Unavailability updated successfully.", start_time: start, end_time: finish,
+                        opened: opened_occurrence_start,
+                        **series_repeat(@staff_unavailability, staff_params[:recurrence_rule].presence, start))
   end
 
   def update_all_occurrences
     return alert_unreadable_times if unreadable_times?
 
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?, series: true)
-    rule_to_use = series_rule(@staff_unavailability).with_time_from(staff_params[:recurrence_rule], at: start)
-
-    saved = @staff_unavailability.update(**dialog_fields, start_time: start, end_time: finish, recurrence_rule: rule_to_use)
-    dialog_saved(saved, "All occurrences updated successfully.", @staff_unavailability, "failed_saves.unavailability_update")
+    save_unavailability("All occurrences updated successfully.", start_time: start, end_time: finish,
+                        **series_repeat(@staff_unavailability, staff_params[:recurrence_rule], start))
   end
 
-  # Whether the dialog sent its time fields as it filled them from the clicked entry.
-  def keep_dialog_times?
-    params[:keep_series_times] == "1"
+  # Updates the entry with the dialog's fields and `changes`. `opened` as in Reschedulable#update_from_dialog!.
+  def save_unavailability(notice, opened: nil, **changes)
+    return unless save_or_refuse("failed_saves.unavailability_update") do
+      @staff_unavailability.update_from_dialog!({ **dialog_fields, **changes }, opened: opened)
+    end
+
+    dialog_done(notice: notice)
   end
 
   def update_this_occurrence
     return alert_unreadable_times if unreadable_times?
     return refuse_unreadable_start if unreadable_occurrence_start?
 
-    return refuse_gone_occurrence unless split_opened_occurrence
+    return unless save_or_refuse("failed_saves.unavailability_update") { split_opened_occurrence }
 
     dialog_done(notice: "This occurrence updated successfully.")
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
   end
 
   # Replaces the occurrence the dialog was opened on with a one-off of what it posts; false when the series has no such
@@ -261,10 +262,6 @@ class Staff::UnavailabilitiesController < StaffAreaController
     shorten_series(@staff_unavailability, change, failed: "failed_saves.unavailability_update") do
       dialog_done(notice: @staff_unavailability.destroyed? ? "All occurrences deleted." : notice)
     end
-  end
-
-  def series_rule(unavailability)
-    RecurrenceRule.new(unavailability.recurrence_rule, unavailability.start_time)
   end
 
   # The posted start and end as UTC times; nil for one that is missing or not a time.

@@ -417,6 +417,22 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(series.reload.title).to eq("Class (renamed)")
     end
 
+    it "keeps a day taken out after the dialog was opened, with 'Update all events'", js: true, skip_bullet: true do
+      series = create_series
+      open_page
+      open_entry("Class")
+      series.update!(recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20270317T140000Z")
+      cut = series.recurrence_rule
+      open_custom_values
+      fill_in "title", with: "Class (renamed)"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      wait_until("the series to be renamed") { series.reload.title == "Class (renamed)" }
+      expect(series.recurrence_rule).to eq(cut)
+    end
+
     it "keeps a deleted day deleted when 'Update all events' renames a cut series", js: true, skip_bullet: true do
       series = create_series
       rule = ->(text) { RecurrenceRule.new(text, series.start_time) }
@@ -437,11 +453,12 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
     end
 
-    it "keeps a deleted day deleted when a series cut the old way is renamed", js: true, skip_bullet: true do
+    it "keeps the stored repeat of a series cut the old way when it is renamed", js: true, skip_bullet: true do
       series = create_series
       rule = RecurrenceRule.new(series.recurrence_rule, series.start_time)
       deleted = rule.without_occurrence(eastern.local(2027, 3, 17, 10))
       series.update!(recurrence_rule: deleted.sub(/UNTIL=[\dTZ]+/, "UNTIL=20270321T140000Z"))
+      cut = series.recurrence_rule
       open_page
       open_entry("Class")
       open_custom_values
@@ -451,7 +468,8 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Update"
 
       wait_until("expected: series.reload.title == \"Class (renamed)\"") { series.reload.title == "Class (renamed)" }
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(series.reload.recurrence_rule).to eq(cut)
+      expect(cut).to include("UNTIL=20270321T140000Z", "EXDATE:20270317T140000Z")
       expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
     end
 

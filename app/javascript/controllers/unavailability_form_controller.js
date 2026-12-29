@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
-import { storedRule } from "../src/recurrence.js";
+import { repeatShown, storedRule } from "../src/recurrence.js";
 import {
   fieldValue,
   instantToWall,
@@ -63,6 +63,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   deleteFormTargets: HTMLFormElement[],
   occurrenceStartTargets: HTMLInputElement[],
   keepTimesTarget: HTMLInputElement,
+  keepRepeatTarget: HTMLInputElement,
 }} */ (/** @type {unknown} */ (Controller));
 
 // The unavailability dialog (add and edit): opens in add, edit or range mode,
@@ -101,6 +102,7 @@ export default class extends TypedController {
     "deleteForm",
     "occurrenceStart",
     "keepTimes",
+    "keepRepeat",
   ];
 
   // ---------------------------------------
@@ -111,6 +113,7 @@ export default class extends TypedController {
   openForAdd({ returnFocusTo = null } = {}) {
     this.returnFocusTo = returnFocusTo;
     this.filledTimes = null;
+    this.filledRepeat = null;
     this.formTarget.action = COLLECTION_PATH;
     this.methodFieldTarget.disabled = true;
 
@@ -135,6 +138,7 @@ export default class extends TypedController {
   // sent of its repeat.
   openForEdit(entry) {
     const repeats = Boolean(entry.series);
+    this.filledRepeat = null;
 
     this.modal.show();
     this.pointFormAt(entry.id);
@@ -142,7 +146,10 @@ export default class extends TypedController {
     this.filledTimes = this.timesShown();
     this.titleFieldTarget.value = entry.title;
     this.descriptionFieldTarget.value = entry.description;
-    if (repeats) this.restoreSeries(entry.series);
+    if (repeats) {
+      this.restoreSeries(entry.series);
+      this.filledRepeat = repeatShown(this.repeatFields);
+    }
 
     this.labelTarget.textContent = "Edit Unavailability";
     this.saveButtonTarget.value = "Update";
@@ -222,6 +229,15 @@ export default class extends TypedController {
       wallOfField(this.endTimeTarget.value);
     this.timeErrorTarget.classList.toggle("d-none", valid);
     this.enableSave(valid);
+  }
+
+  // The repeat fields, as recurrence.js reads them.
+  get repeatFields() {
+    return {
+      frequency: this.frequencyTarget,
+      days: this.dayCheckboxTargets,
+      until: this.untilTarget,
+    };
   }
 
   enableSave(on) {
@@ -337,6 +353,8 @@ export default class extends TypedController {
     // "update all" keeps the series' own times unless they were changed here:
     // the field ("1") is sent only while the times are as they were filled
     this.keepTimesTarget.disabled = this.timesShown() !== this.filledTimes;
+    this.keepRepeatTarget.disabled =
+      repeatShown(this.repeatFields) !== this.filledRepeat;
 
     this.utcStartTarget.value = isoOfField(this.startTimeTarget.value);
     this.utcEndTarget.value = isoOfField(this.endTimeTarget.value);

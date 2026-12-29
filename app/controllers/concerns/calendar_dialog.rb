@@ -19,9 +19,20 @@ module CalendarDialog
     end
   end
 
-  # The answer to a save that `ok` says worked: the notice, or the record's validation messages after `key`.
-  def dialog_saved(ok, notice, record, key)
-    ok ? dialog_done(notice: notice) : dialog_done(alert: validation_message(record, key))
+  # "Update all events" is read as sent even for an entry that repeats no more: the page that sent it showed a series.
+  def update_scope_of(record)
+    record.recurrence_rule.present? || params[:update_scope] == "all" ? params[:update_scope] : "non-recurring"
+  end
+
+  # Whether the dialog sent its time fields as it filled them from the clicked entry.
+  def keep_dialog_times? = params[:keep_series_times] == "1"
+
+  # What a save writes of the repeat: nothing when the dialog sent its repeat fields as it filled them, so the stored
+  # one stays, else the posted one, `posted`, for a save that starts at `start`.
+  def series_repeat(record, posted, start)
+    return {} if params[:keep_series_repeat] == "1"
+
+    { recurrence_rule: RecurrenceRule.new(record.recurrence_rule, record.start_time).with_time_from(posted, at: start) }
   end
 
   def after_dialog_path

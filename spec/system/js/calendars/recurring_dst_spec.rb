@@ -155,7 +155,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           wait_until("expected: series.reload.recurrence_rule.include?(\"EXDATE\")") { series.reload.recurrence_rule.include?("EXDATE") }
           wait_for_saved(page_kind)
 
-          # Every dialog delete or update-all writes the start line in the one form edits use,
+          # Every dialog delete writes the start line in the one form edits use,
           # DTSTART;TZID=America/Toronto with the Toronto wall time, so the exact rules below start that way.
           expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU\nEXDATE:20270314T073000Z")
           expect(page).to have_no_css(occurrence_css(page_kind, week), text: title, visible: :all)
@@ -164,14 +164,16 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
         # Only the title is edited: the form holds the occurrence as filled and sends the series' own start and length, so
         # the series is renamed and keeps its 02:30 start (the form holds 03:30 to 04:30 there).
         it "saves 'Update all events' with only the title changed from the change-day occurrence", js: true, skip_bullet: true do
+          stored = series.recurrence_rule
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           edit_title_for_all("Renamed series")
           wait_for_saved(page_kind)
           series.reload
 
+          # The repeat was not touched, so it stays as it is stored.
           expect([series.title, series.start_time, series.recurrence_rule]).to eq(
-            ["Renamed series", eastern.local(2027, 3, 7, 2, 30), "DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU"]
+            ["Renamed series", eastern.local(2027, 3, 7, 2, 30), stored]
           )
         end
 
@@ -210,13 +212,14 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
         end
 
         it "renames every occurrence with 'Update all events'", js: true, skip_bullet: true do
+          stored = series.recurrence_rule
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           edit_title_for_all("Renamed series")
           wait_for_saved(page_kind)
           series.reload
 
-          expect([series.title, series.start_time, series.recurrence_rule]).to eq(["Renamed series", eastern.local(2027, 10, 31, 1, 30), "DTSTART;TZID=America/Toronto:20271031T013000\nRRULE:FREQ=WEEKLY;BYDAY=SU"])
+          expect([series.title, series.start_time, series.recurrence_rule]).to eq(["Renamed series", eastern.local(2027, 10, 31, 1, 30), stored])
           # Both dialogs send the series' own length (the form showed 01:30 to 02:30, two real hours that night).
           expect(series.end_time - series.start_time).to eq(1.hour)
         end

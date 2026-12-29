@@ -27,7 +27,7 @@ class StaffUnavailability < ApplicationRecord
   # False, and nothing saved, when the occurrence the dialog was opened on (`opened`) is gone.
   def split_out_occurrence!(excluded, opened: nil, **attributes)
     with_lock do
-      return false unless opened.nil? || occurs_at?(opened)
+      return false unless repeats_on?(opened)
 
       shorten_or_destroy!(rule_without(excluded))
       self.class.create!(**attributes, user_id: user_id)

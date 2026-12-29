@@ -66,6 +66,7 @@
                     <%= f.hidden_field :utc_end_time, id: "utc_end_time", data: { unavailability_form_target: "utcEnd" } %>
                     <%= f.hidden_field :recurrence_rule, id: "recurrence_rule_field", data: { unavailability_form_target: "ruleField" } %>
                     <%= hidden_field_tag :keep_series_times, "1", id: "keep_series_times", disabled: true, data: { unavailability_form_target: "keepTimes" } %>
+                    <%= hidden_field_tag :keep_series_repeat, "1", id: "keep_series_repeat", disabled: true, data: { unavailability_form_target: "keepRepeat" } %>
                     <%# The occurrence the dialog was opened on, for "update this"; filled like the delete forms' %>
                     <%= hidden_field_tag :start_date, nil, id: nil, data: { unavailability_form_target: "occurrenceStart" } %>
 

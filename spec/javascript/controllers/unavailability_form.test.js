@@ -332,6 +332,21 @@ describe("keeping the series' own times", () => {
     submit();
     expect($("keep_series_times").disabled).toBe(true);
   });
+
+  it("asks to keep the stored repeat only while its fields are as filled", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    $("title").value = "Renamed";
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(false);
+
+    $("day_MO").checked = false;
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
+
+    controller().openForEdit(entry());
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
+  });
 });
 
 describe("openForEdit", () => {

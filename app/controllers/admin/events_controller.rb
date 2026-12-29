@@ -26,17 +26,9 @@ class Admin::EventsController < AdminAreaController
 
   def update
     @event = Event.find(params[:id])
-    update_scope = @event.recurrence_rule.present? ? params[:update_scope] : "non-recurring"
-
-    case update_scope
-    when "non-recurring"
-      start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
-      save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
-                              recurrence_rule: event_params[:recurrence_rule].presence)
-    when "all"
-      start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
-      save_edit(start_time: start_time, end_time: end_time,
-                              recurrence_rule: series_rule.with_time_from(event_params[:recurrence_rule], at: start_time))
+    case update_scope_of(@event)
+    when "non-recurring" then update_single_event
+    when "all" then update_series
     when "this" then update_this_occurrence
     else dialog_done(alert: "Invalid update scope.")
     end
@@ -220,8 +212,19 @@ class Admin::EventsController < AdminAreaController
     nil
   end
 
-  def series_rule
-    RecurrenceRule.new(@event.recurrence_rule, @event.start_time)
+  def update_single_event
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
+    start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
+    save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
+              opened: opened_occurrence_start,
+              **series_repeat(@event, event_params[:recurrence_rule].presence, start_time))
+  end
+
+  def update_series
+    start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
+    save_edit(start_time: start_time, end_time: end_time,
+              **series_repeat(@event, event_params[:recurrence_rule], start_time))
   end
 
   # Excludes the occurrence the dialog was opened on from the series and creates it as its own event.
@@ -242,12 +245,9 @@ class Admin::EventsController < AdminAreaController
   # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
   def split_off(replacement, excluded, opened)
     replacement.validate!
-    split = nil
-    saved = save_or_refuse("failed_saves.event_update") do
-      split = @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
+    return unless save_or_refuse("failed_saves.event_update") do
+      @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
     end
-    return unless saved
-    return refuse_gone_occurrence unless split
 
     push_series_or_removal
     replacement.push_to_google_later
@@ -298,11 +298,6 @@ class Admin::EventsController < AdminAreaController
     dialog_done(alert: t("errors.admin.events.not_deleted"))
   end
 
-  # Whether the dialog sent its time fields as it filled them from the clicked entry.
-  def keep_dialog_times?
-    params[:keep_series_times] == "1"
-  end
-
   # The fields every save of the dialog writes; a blank title becomes the capitalized event type.
   def dialog_fields
     { title: event_params[:title].presence || event_params[:event_type].capitalize, description: event_params[:description],
@@ -310,12 +305,13 @@ class Admin::EventsController < AdminAreaController
       course_name_id: event_params[:course_name] }
   end
 
-  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google.
-  def save_edit(**changes)
-    saved = save_or_refuse("failed_saves.event_update") do
-      @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_choice)
+  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google. `opened` as in
+  # Reschedulable#update_from_dialog!.
+  def save_edit(opened: nil, **changes)
+    attributes = { **dialog_fields, **changes, updated_by: current_user }
+    return unless save_or_refuse("failed_saves.event_update") do
+      @event.update_with_staff!(attributes, staff_choice, opened: opened)
     end
-    return unless saved
 
     @event.push_to_google_later
     dialog_done(notice: "Event updated successfully.")

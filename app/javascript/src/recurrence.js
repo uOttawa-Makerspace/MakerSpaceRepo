@@ -18,6 +18,19 @@ function stampOf(wallMs) {
 }
 
 /*
+ * The repeat fields of a dialog as they stand; saving compares them with how
+ * they were filled, so "update all" keeps the stored repeat unless they were
+ * changed. `fields` are the dialog's own: the frequency, the weekday boxes and
+ * the end date.
+ */
+export const repeatShown = ({ frequency, days, until }) =>
+  [
+    frequency.value,
+    days.filter((day) => day.checked).map((day) => day.value),
+    until.value,
+  ].join("|");
+
+/*
  * A repeat rule as it is stored: the start as Toronto wall-clock time
  * (DTSTART;TZID=America/Toronto), so the series keeps its clock time across
  * clock changes, and the repeat end as the instant of the last second of

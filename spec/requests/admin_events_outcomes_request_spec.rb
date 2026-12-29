@@ -66,7 +66,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#parse_event_times
       Admin::EventsController#save_edit
       Admin::EventsController#update_this_occurrence
-      Admin::EventsController#update Admin::EventsController#keep_dialog_times? Admin::EventsController#dialog_fields
+      Admin::EventsController#update CalendarDialog#keep_dialog_times? Admin::EventsController#dialog_fields
     ] do
     let(:event) { event_at("Plain", Time.utc(2027, 4, 5, 14)) }
     let(:series) do

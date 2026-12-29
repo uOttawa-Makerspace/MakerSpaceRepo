@@ -519,6 +519,18 @@ describe("submit", () => {
     expect($("keep_series_times").disabled).toBe(true);
   });
 
+  it("asks to keep the stored repeat only while its fields are as the dialog filled them", async () => {
+    await ready();
+    $("keep_series_repeat").dataset.filled = "|MO|";
+    $("day_MO").checked = true;
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(false);
+
+    $("recurrence_until").value = "2027-03-31";
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
+  });
+
   it("clears a title made of 'for' and staff names", async () => {
     await ready();
     $("title").value = "Soldering for Ada, Bob";

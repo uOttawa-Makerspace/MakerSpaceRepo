@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# A dialog's save while another one, on a second connection, holds the same entry (spec/support/held_write.rb): the
+# save has read the entry as it was before, and must judge what it writes against what is stored once it has the row.
+RSpec.describe "Calendar dialog saves at the same moment as another",
+               type: :request,
+               mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to"] do
+  self.use_transactional_tests = false
+
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(GoogleCalendar::PendingChange, EventAssignment, Event, StaffUnavailability, User, Space) }
+  let!(:admin) { create(:user, :admin) }
+  let!(:space) { create(:space) }
+
+  before do
+    block_external_http!
+    post login_authentication_path, params: { username_email: admin.username, password: "asa32A353#" }
+  end
+
+  after { delete_created_since_mark(GoogleCalendar::PendingChange, EventAssignment, Event, StaffUnavailability, User, Space) }
+
+  let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html" } }
+  # Mondays at 10:00 Toronto time from 5 April 2027.
+  let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+  let(:starts) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
+  let(:cut) { "#{rule};UNTIL=20270420T035959Z\nEXDATE:20270412T140000Z" }
+  let(:at_eleven) do
+    "DTSTART;TZID=America/Toronto:20270405T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270420T035959Z\n" \
+      "EXDATE:20270412T150000Z"
+  end
+  let(:eleven) { { utc_start_time: "2027-04-05T15:00:00Z", utc_end_time: "2027-04-05T16:00:00Z" } }
+  let(:ten) { { utc_start_time: "2027-04-05T14:00:00Z", utc_end_time: "2027-04-05T15:00:00Z" } }
+
+  def series_of(model)
+    attributes = { recurrence_rule: rule, **starts }
+    return create(:event, space: space, created_by: admin, draft: true, **attributes) if model == Event
+
+    create(:staff_unavailability, user: admin, **attributes)
+  end
+
+  # "Update all events" from a page that read the series before `meanwhile` was written, with the repeat left alone.
+  def save_all_while(record, meanwhile, times:, **extra)
+    path, fields = dialog_of(record, times)
+    other = -> { record.class.where(id: record.id).update_all(meanwhile) }
+    while_another_writes(other) do
+      patch path, params: { **fields, update_scope: "all", keep_series_repeat: "1", **extra }, headers: turbo
+    end
+    record.class.uncached { record.class.find(record.id) }
+  end
+
+  def dialog_of(record, times)
+    fields = { title: "Renamed", recurrence_rule: rule, **times }
+    return [staff_unavailability_path(record), { staff_unavailability: fields }] unless record.is_a?(Event)
+
+    [admin_event_path(record), { event: fields.merge(event_type: "meeting", space_id: space.id) }]
+  end
+
+  [Event, StaffUnavailability].each do |model|
+    describe "of a series of #{model.model_name.human(count: 2)}" do
+      let!(:record) { series_of(model) }
+
+      it "keeps the end and the days taken out that were saved meanwhile" do
+        saved = save_all_while(record, { recurrence_rule: cut }, times: ten, keep_series_times: "1")
+
+        expect(saved).to have_attributes(title: "Renamed", recurrence_rule: cut)
+      end
+
+      it "moves the stored repeat to a new clock time" do
+        saved = save_all_while(record, { recurrence_rule: cut }, times: eleven)
+
+        expect(saved).to have_attributes(title: "Renamed", recurrence_rule: at_eleven,
+                                         start_time: Time.utc(2027, 4, 5, 15), end_time: Time.utc(2027, 4, 5, 16))
+      end
+
+      it "keeps the times saved meanwhile when the dialog left its own alone" do
+        moved = { recurrence_rule: at_eleven, start_time: Time.utc(2027, 4, 5, 15), end_time: Time.utc(2027, 4, 5, 16) }
+
+        saved = save_all_while(record, moved, times: ten, keep_series_times: "1")
+
+        expect(saved).to have_attributes(title: "Renamed", **moved)
+      end
+    end
+  end
+end

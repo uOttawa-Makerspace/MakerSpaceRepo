@@ -26,6 +26,24 @@ module Reschedulable
     [on_date_at_clock_time(posted_start, start_time), posted_start, posted_end] unless opened
   end
 
+  # Saves what a dialog posted, under the row's lock, writing only what differs from this copy, so another save's
+  # changes stay. Without a :recurrence_rule the stored repeat stays. Yields inside the transaction; a refusal raises
+  # RecordInvalid. `opened` is the day the dialog of a single entry was opened on: false, and nothing saved, when it is
+  # not there any more.
+  def update_from_dialog!(attributes, opened: nil)
+    transaction do
+      held = self.class.lock.find(id)
+      next false unless held.single_on?(opened)
+
+      unless attributes.key?(:recurrence_rule)
+        attributes = attributes.merge(stored_repeat(held, attributes.fetch(:start_time, start_time)))
+      end
+      update!(attributes)
+      yield if block_given?
+      true
+    end
+  end
+
   # Takes one day, or it and all after it, out of the series (change: a RecurrenceRule edit, :without_occurrence or
   # :ending_before) at the occurrence starting at `start`, saving `attributes` with it. The rule is read under the
   # row's lock, so a cut made since this copy was loaded is not written over. False, and nothing saved, when the series
@@ -41,8 +59,7 @@ module Reschedulable
   end
 
   # Destroys the entry under its row lock, so that what the caller reads of it afterwards is as it was stored. `opened`
-  # is given for a delete of one entry that does not repeat: the day its dialog was opened on, which it still has to be
-  # on and not to repeat. False, and nothing deleted, otherwise.
+  # as in update_from_dialog!. False, and nothing deleted, when the entry is not on that day alone any more.
   def destroy_from_dialog!(opened: nil)
     with_lock do
       next false unless single_on?(opened)
@@ -52,7 +69,22 @@ module Reschedulable
     end
   end
 
+  protected
+
+  # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
+  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
+
   private
+
+  # The stored repeat for a save whose start is `start`: read into this copy, and moved to the new clock time when the
+  # save changes the start.
+  def stored_repeat(held, start)
+    self.recurrence_rule = held.recurrence_rule
+    clear_attribute_changes([:recurrence_rule])
+    return {} if start == start_time || held.recurrence_rule.blank?
+
+    { recurrence_rule: RecurrenceRule.new(held.recurrence_rule, held.start_time).moved_to(start) }
+  end
 
   # Writes a series' rule with fewer days. One that leaves no day takes the whole series with it, as "All events" does.
   def shorten_or_destroy!(rule, **attributes)
@@ -82,9 +114,6 @@ module Reschedulable
     times = keep ? [occurrence.starts_at, occurrence.ends_at] : [posted_start, posted_end]
     [occurrence.starts_at, *times]
   end
-
-  # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
-  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
 
   # Asked under the row's lock: whether it is still a series with the day a dialog was opened on. A page that named
   # none is taken at its word.

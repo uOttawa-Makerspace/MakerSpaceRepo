@@ -1,10 +1,10 @@
 import { Collapse } from "bootstrap";
 import { RRule } from "rrule";
 
-import { addEventClick, timesShown } from "./calendar_helper";
+import { addEventClick, repeatFields, timesShown } from "./calendar_helper";
 import { EventStaff } from "./event_staff";
 import { onPageLoad } from "./on_page";
-import { storedRule } from "./recurrence";
+import { repeatShown, storedRule } from "./recurrence";
 import {
   fieldValue,
   instantToWall,
@@ -51,12 +51,11 @@ onPageLoad("#eventModal", () => {
   const container = document.querySelector("#content");
 
   // Recurrence rule
-  const frequency = container.querySelector("#recurrence_frequency");
+  const fields = repeatFields();
+  const { frequency, days: dayCheckboxes, until: untilInput } = fields;
   const options = container.querySelector("#recurrence_options");
   const weeklyOptions = container.querySelector("#weekly_options");
-  const untilInput = container.querySelector("#recurrence_until");
   const ruleField = container.querySelector("#recurrence_rule_field");
-  const dayCheckboxes = [...container.querySelectorAll(".dayCheckbox")];
 
   // Time selection
   const allDayCheckbox = document.getElementById("all_day_checkbox");
@@ -78,6 +77,11 @@ onPageLoad("#eventModal", () => {
   // The form fields hold Toronto wall-clock times, like the calendar.
   const endsAfterStart = () =>
     wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
+
+  // Sent with a series, to keep its stored repeat while the fields are as filled
+  const keepRepeat = /** @type {HTMLInputElement} */ (
+    document.getElementById("keep_series_repeat")
+  );
 
   function validateTimeRange() {
     const valid = endsAfterStart();
@@ -293,6 +297,7 @@ onPageLoad("#eventModal", () => {
     const keepTimes = document.getElementById("keep_series_times");
     // sent ("1") only while the times are as the dialog filled them
     keepTimes.disabled = keepTimes.dataset.filled !== timesShown();
+    keepRepeat.disabled = keepRepeat.dataset.filled !== repeatShown(fields);
 
     document.getElementById("utc_start_time").value = instantStamp(
       wallOfField(startTimeField.value),

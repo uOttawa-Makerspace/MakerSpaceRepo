@@ -422,6 +422,202 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "Update all events from a page opened before the series was cut" do
+    let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+    let(:cut) { "#{rule};UNTIL=20270420T035959Z\nEXDATE:20270412T140000Z" }
+    let(:ten) { { utc_start_time: "2027-04-05T14:00:00Z", utc_end_time: "2027-04-05T15:00:00Z" } }
+    let(:unavailability) do
+      create(:staff_unavailability, user: admin, start_time: series.start_time, end_time: series.end_time,
+                                    recurrence_rule: rule)
+    end
+
+    def save_all(record, **params)
+      sent = { title: "Renamed", recurrence_rule: rule, **ten, **params.delete(:fields).to_h }
+      if record.is_a?(Event)
+        posted = { event: event_params[:event].merge(sent), update_scope: "all", **params }
+        patch admin_event_path(record), params: posted, headers: turbo
+      else
+        posted = { staff_unavailability: sent, update_scope: "all", **params }
+        patch staff_unavailability_path(record), params: posted, headers: turbo
+      end
+      record.reload
+    end
+
+    def both
+      series.update!(recurrence_rule: rule)
+      [series, unavailability].each { |record| record.update_columns(recurrence_rule: cut) }
+    end
+
+    it "keeps the stored repeat when the dialog left it alone" do
+      both.each do |record|
+        saved = save_all(record, keep_series_times: "1", keep_series_repeat: "1")
+
+        expect(saved).to have_attributes(title: "Renamed", recurrence_rule: cut)
+      end
+    end
+
+    it "moves the stored repeat, its end at the end of that day, to a new clock time" do
+      both.each do |record|
+        record.update_columns(recurrence_rule: cut.sub("20270420T035959Z", "20270419T140000Z"))
+
+        an_hour_later = { utc_start_time: "2027-04-05T15:00:00Z", utc_end_time: "2027-04-05T16:00:00Z" }
+
+        saved = save_all(record, fields: an_hour_later, keep_series_repeat: "1")
+
+        expect(saved.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270405T110000\n" \
+                                            "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270420T035959Z\n" \
+                                            "EXDATE:20270412T150000Z")
+      end
+    end
+
+    it "takes the posted repeat when the person changed it" do
+      both.each do |record|
+        posted = "#{rule};UNTIL=20270503T035959Z"
+
+        saved = save_all(record, fields: { recurrence_rule: posted }, keep_series_times: "1")
+
+        expect(saved.recurrence_rule).to eq(posted)
+      end
+    end
+
+  end
+
+  describe "saving from a page that still shows a series, after the entry was made a single one" do
+    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    # Monday 5 April 2027, 10:00 Toronto time. The page still holds the weekly series and offers 19 April.
+    let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+    let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
+    let(:event) { create(:event, space: space, created_by: admin, title: "Kept", **times) }
+    let(:unavailability) { create(:staff_unavailability, user: admin, title: "Kept", **times) }
+    let(:own_day) { "2027-04-05T14:00:00Z" }
+    let(:later_day) { "2027-04-19T14:00:00Z" }
+
+    def later(hour)
+      { utc_start_time: "2027-04-19T#{hour}:00:00Z", utc_end_time: "2027-04-19T#{hour + 1}:00:00Z" }
+    end
+
+    def save(record, fields: {}, **params)
+      sent = { title: "Renamed", recurrence_rule: rule, **later(14), **fields }
+      if record.is_a?(Event)
+        patch admin_event_path(record), params: { event: event_params[:event].merge(sent), **params }, headers: turbo
+      else
+        patch staff_unavailability_path(record), params: { staff_unavailability: sent, **params }, headers: turbo
+      end
+    end
+
+    def stored(record) = record.class.find(record.id)
+
+    def as_left_alone = { keep_series_times: "1", keep_series_repeat: "1" }
+
+    it "leaves it a single entry on its own day for All events" do
+      [event, unavailability].each do |record|
+        save(record, update_scope: "all", start_date: later_day, **as_left_alone)
+
+        expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: nil, **times)
+      end
+    end
+
+    it "moves it to a new clock time on its own day for All events" do
+      [event, unavailability].each do |record|
+        save(record, fields: later(15), update_scope: "all", start_date: later_day, keep_series_repeat: "1")
+
+        expect(stored(record)).to have_attributes(recurrence_rule: nil, start_time: Time.utc(2027, 4, 5, 15),
+                                                  end_time: Time.utc(2027, 4, 5, 16))
+      end
+    end
+
+    it "refuses This event only for a day it does not have, and writes nothing" do
+      [event, unavailability].each do |record|
+        save(record, update_scope: "this", start_date: later_day, **as_left_alone)
+
+        expect_refusal(gone)
+        expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
+      end
+      expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
+    end
+
+    it "does not bring the repeat back when This event only names the day it has" do
+      [event, unavailability].each do |record|
+        save(record, fields: { utc_start_time: own_day }, update_scope: "this", start_date: own_day, **as_left_alone)
+
+        expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: nil, **times)
+      end
+    end
+
+    # A dialog opened on a single entry posts "this" (the choice it starts with), its own start and no marks.
+    it "saves from a dialog opened on the single entry, which may make it repeat" do
+      [event, unavailability].each do |record|
+        save(record, fields: { utc_start_time: own_day, utc_end_time: "2027-04-05T15:00:00Z" },
+                     update_scope: "this", start_date: own_day)
+
+        expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: rule)
+      end
+    end
+
+    it "saves an all-day entry from a dialog opened on it" do
+      day = { start_time: Time.utc(2027, 4, 5, 4), end_time: Time.utc(2027, 4, 6, 4) }
+      event.update!(day)
+      unavailability.update!(day)
+      sent = { utc_start_time: "2027-04-05T04:00:00Z", utc_end_time: "2027-04-06T04:00:00Z", recurrence_rule: "" }
+
+      [event, unavailability].each do |record|
+        save(record, fields: sent, update_scope: "this", start_date: "2027-04-05T04:00:00Z")
+
+        expect(stored(record)).to have_attributes(title: "Renamed", **day)
+      end
+    end
+
+    it "refuses a save from a dialog opened before the entry was moved" do
+      [event, unavailability].each do |record|
+        record.update!(start_time: record.start_time + 1.hour, end_time: record.end_time + 1.hour)
+
+        save(record, update_scope: "this", start_date: own_day, keep_series_times: "1")
+
+        expect_refusal(gone)
+        expect(stored(record).title).to eq("Kept")
+      end
+    end
+
+    it "asks under the row lock whether the entry is still on the day opened" do
+      [event, unavailability].each do |record|
+        stale = stored(record)
+        record.update!(start_time: record.start_time + 1.hour, end_time: record.end_time + 1.hour)
+        allow(record.class).to receive(:find).and_return(stale)
+
+        save(record, update_scope: "this", start_date: own_day, keep_series_times: "1")
+
+        expect_refusal(gone)
+        allow(record.class).to receive(:find).and_call_original
+        expect(stored(record).title).to eq("Kept")
+      end
+    end
+
+    it "does not split a series that was made a single entry while the request ran" do
+      [event, unavailability].each do |record|
+        record.update!(recurrence_rule: rule)
+        stale = stored(record)
+        record.update!(recurrence_rule: nil)
+        allow(record.class).to receive(:find).and_return(stale)
+
+        save(record, fields: { utc_start_time: own_day }, update_scope: "this", start_date: own_day)
+
+        expect_refusal(gone)
+        allow(record.class).to receive(:find).and_call_original
+        expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil)
+      end
+      expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
+    end
+
+    it "refuses a day that is no time" do
+      [event, unavailability].each do |record|
+        save(record, update_scope: "this", start_date: "someday")
+
+        expect_refusal(I18n.t("admin_events.start_date_required"))
+        expect(stored(record).title).to eq("Kept")
+      end
+    end
+  end
+
   describe "cutting a series that changed after the request read it" do
     it "works from the stored rule, so the later cut is not written over it, and records the editor" do
       stale = Event.find(series.id)

@@ -1,7 +1,7 @@
 import { RRule } from "rrule";
 import { Modal } from "bootstrap";
 
-import { storedRule } from "./recurrence";
+import { repeatShown, storedRule } from "./recurrence";
 import {
   fieldValue,
   instantFromCalendar,
@@ -23,10 +23,20 @@ export function timesShown() {
 const byId = (id) => document.getElementById(id);
 const eventForm = () => document.querySelector("#eventModal form");
 
+// The repeat fields of the dialog, as recurrence.js reads them.
+export const repeatFields = () => ({
+  frequency: /** @type {HTMLSelectElement} */ (byId("recurrence_frequency")),
+  days: /** @type {HTMLInputElement[]} */ ([
+    ...document.querySelectorAll("#eventModal .dayCheckbox"),
+  ]),
+  until: /** @type {HTMLInputElement} */ (byId("recurrence_until")),
+});
+
 // Reset modal to clean state
 function resetModalState() {
   const form = eventForm();
   delete byId("keep_series_times").dataset.filled;
+  delete byId("keep_series_repeat").dataset.filled;
 
   // Save button back in its own container, labelled for a new draft
   positionSaveButton(false, false);
@@ -290,6 +300,7 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
     document.getElementById(`day_${day}`).checked = weekly;
   });
   document.querySelector("#recurrence_until").value = untilDate;
+  byId("keep_series_repeat").dataset.filled = repeatShown(repeatFields());
 }
 
 function openEventForEditing(eventImpl) {

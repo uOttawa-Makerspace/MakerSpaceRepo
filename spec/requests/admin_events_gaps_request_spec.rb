@@ -181,8 +181,8 @@ RSpec.describe "Admin events gaps",
       Admin::EventsController#update
       Admin::EventsController#dialog_fields
       Admin::EventsController#event_params
-      Admin::EventsController#keep_dialog_times?
-      Admin::EventsController#series_rule
+      CalendarDialog#keep_dialog_times?
+      CalendarDialog#series_repeat
       Admin::EventsController#update_this_occurrence
       CalendarDialog#save_or_refuse
       Admin::EventsController#staff_ids

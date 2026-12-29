@@ -334,6 +334,26 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "'Update all events' from a page opened before the series was cut" do
+    it "keeps the cut", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      leave_out(weekly, at(4, 20, 9))
+      cut = weekly.reload.recurrence_rule
+
+      open_custom_values
+      fill_in "title", with: "Renamed"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      expect_saved_in_place
+      expect(weekly.reload).to have_attributes(title: "Renamed", recurrence_rule: cut)
+    end
+  end
+
   describe "the drafts menu with a repeating draft" do
     before do
       series("Draft series", at(4, 12, 10), at(4, 12, 11), "FREQ=DAILY;COUNT=4", event_type: "meeting", draft: true)
