@@ -9,7 +9,7 @@
     "typecheck:js": "node bin/js-typecheck",
     "test:js": "vitest run",
     "test:js:coverage": "vitest run --coverage",
-    "dup:js": "jscpd -c .jscpd.json"
+    "dup:js": "jscpd -c .jscpd.json --exit-code 1 --fail-on-empty"
   },
   "lint-staged": {
     "**/*": "prettier --write --ignore-unknown"
