@@ -4,7 +4,7 @@ document.addEventListener("turbo:load", () => {
   let repoSelect = document.getElementById("repo-select");
   if (requestedAsSelect && repoSelect) {
     requestedAsSelect.addEventListener("change", function (evt) {
-      if (evt.target.value === "student") {
+      if ((evt.target as HTMLSelectElement).value === "student") {
         repoSelect.hidden = false;
         repoSelect.removeAttribute("disabled");
       } else {

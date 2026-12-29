@@ -1,8 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 
 // A request the controller aborted itself is not a failure: it answers nothing.
-/** @returns {null} */
-function ignoreAbort(error) {
+function ignoreAbort(error: Error): null {
   if (error.name !== "AbortError") throw error;
   return null;
 }
@@ -14,9 +13,16 @@ function ignoreAbort(error) {
 export default class extends Controller {
   static targets = ["messages", "form", "send"];
   static values = { url: String, interval: { type: Number, default: 60000 } };
+  declare readonly messagesTarget: HTMLElement;
+  declare readonly formTarget: HTMLFormElement;
+  declare readonly sendTarget: HTMLButtonElement;
+  declare readonly urlValue: string;
+  declare readonly intervalValue: number;
+  declare requests: AbortController;
+  declare timer: ReturnType<typeof setInterval>;
 
   connect() {
-    const { intervalValue } = /** @type {any} */ (this);
+    const { intervalValue } = this;
     this.requests = new AbortController();
     this.timer = setInterval(() => this.refresh(), intervalValue);
   }
@@ -30,13 +36,12 @@ export default class extends Controller {
   }
 
   sending() {
-    /** @type {any} */ (this).sendTarget.disabled = true;
+    this.sendTarget.disabled = true;
   }
 
   // A refused message stays in the field, so it can be sent again.
-  /** @param {CustomEvent} event */
-  sent(event) {
-    const { sendTarget, formTarget } = /** @type {any} */ (this);
+  sent(event: CustomEvent<{ success: boolean }>) {
+    const { sendTarget, formTarget } = this;
     sendTarget.disabled = false;
     if (event.detail.success) formTarget.reset();
     this.refresh();
@@ -51,9 +56,8 @@ export default class extends Controller {
   }
 
   // The messages the server answers, or null when it refused the request.
-  /** @param {AbortSignal} signal */
-  async messagesHtml(signal) {
-    const { urlValue } = /** @type {any} */ (this);
+  async messagesHtml(signal: AbortSignal) {
+    const { urlValue } = this;
     const response = await fetch(urlValue, {
       headers: { Accept: "text/html" },
       signal,
@@ -62,9 +66,8 @@ export default class extends Controller {
   }
 
   // Keeps the reader at the newest message when they were already there.
-  /** @param {string} html */
-  show(html) {
-    const container = /** @type {any} */ (this).messagesTarget;
+  show(html: string) {
+    const container = this.messagesTarget;
     const atEnd =
       container.scrollTop + container.clientHeight === container.scrollHeight;
     if (html.trim() !== "") container.innerHTML = html;

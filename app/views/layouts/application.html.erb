@@ -24,10 +24,8 @@
     
     <%# Namespaced and controller-specific JS entrypoints %>
     <% namespaced_entry = controller_path.tr('/', '_') %>
-    <% if Rails.root.join("app/javascript/entrypoints/#{controller_name}.js").exist? %>
-      <%= vite_javascript_tag controller_name, 'data-turbo-track': 'reload' %>
-    <% elsif Rails.root.join("app/javascript/entrypoints/#{namespaced_entry}.js").exist? %>
-      <%= vite_javascript_tag namespaced_entry, 'data-turbo-track': 'reload' %>
+    <% if (page_script = entry_script(controller_name) || entry_script(namespaced_entry)) %>
+      <%= vite_javascript_tag page_script, 'data-turbo-track': 'reload' %>
     <% end %>
 
     <%# Favicons %>

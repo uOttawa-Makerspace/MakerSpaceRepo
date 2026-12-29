@@ -4,11 +4,15 @@ const consumer = createConsumer();
 
 document.addEventListener("DOMContentLoaded", () => {
   const consoleEl = document.getElementById("tap-box-console");
-  const consoleBody = document.getElementById("console-body");
-  const statusBadge = document.getElementById("connection-status");
-  const filterType = document.getElementById("filter-event-type");
-  const filterSearch = document.getElementById("filter-search");
-  const btnClear = document.getElementById("btn-clear-console");
+  const consoleBody = document.getElementById("console-body")!;
+  const statusBadge = document.getElementById("connection-status")!;
+  const filterType = document.getElementById(
+    "filter-event-type",
+  ) as HTMLSelectElement;
+  const filterSearch = document.getElementById(
+    "filter-search",
+  ) as HTMLInputElement;
+  const btnClear = document.getElementById("btn-clear-console")!;
 
   // Page guard — only run on the console page
   if (!consoleEl) return;
@@ -37,7 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const emptyState = document.getElementById("empty-state");
           if (emptyState) emptyState.remove();
 
-          applyFiltersToRow(node);
+          applyFiltersToRow(node as HTMLElement);
 
           // Auto-scroll to TOP so the newest row is visible
           const nearTop = consoleEl.scrollTop < 100;
@@ -45,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           // Trim oldest rows from the BOTTOM
           while (consoleBody.children.length > 1000) {
-            consoleBody.removeChild(consoleBody.lastElementChild);
+            consoleBody.removeChild(consoleBody.lastElementChild!);
           }
         }
       }
@@ -56,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Start at the top (newest rows) on initial load
   consoleEl.scrollTop = 0;
 
-  function applyFiltersToRow(row) {
+  function applyFiltersToRow(row: HTMLElement) {
     const typeVal = filterType.value;
     const searchVal = filterSearch.value.toLowerCase().trim();
     let visible = true;

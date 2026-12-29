@@ -177,6 +177,17 @@ When a recorded case is fixed, stylelint itself still passes and leaves the file
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.
 
+### TypeScript
+
+The scripts under `app/javascript` are moving from JavaScript to TypeScript one file at a time; both load side by side. Vite, Vitest and Stryker read `.ts` themselves. The tests under `spec/javascript` stay JavaScript.
+
+- `yarn typecheck:js` checks every `.ts` file with `strict` on and allows no error there (`tsconfig.strict.json`). The JavaScript files are checked as before, against `config/js-typecheck-baseline.txt`. A file leaves the baseline when it is renamed: fix its errors, then run `bin/js-typecheck --update`.
+- ESLint cannot read types without a parser the app does not have, so `eslint.config.mjs` blanks them out with Node's `stripTypeScriptTypes` first (Node prints that the function is experimental). Lines and columns stay as written. Autofix does not work on `.ts` files. Syntax that needs compiling (`enum`, `namespace` with code, constructor parameter properties) is refused, by ESLint and by `tsc` (`erasableSyntaxOnly`).
+- Import a type with `import type`. A field with no value is written with `declare` (`declare readonly nameTarget: HTMLInputElement;`): without it the class makes its own field, which hides what Stimulus defines for a target or a value.
+- No `any`. A suppressed error is `// @ts-expect-error` followed by the reason (`spec/config/typescript_spec.rb`).
+- Names a script's tag or an inline view script puts on the page are declared in `app/javascript/types/globals.d.ts`, packages without types in `app/javascript/types/vendor.d.ts`.
+- Views and layouts load an entrypoint with `entry_script_tag 'name'`, which finds `name.ts` or `name.js`. An `import` needs no change when the imported file is renamed: Vite and `tsc` find `name.ts` for `./name.js` too.
+
 ### A stopped migration
 
 The gem `strong_migrations` (`config/initializers/strong_migrations.rb`) stops a migration that code still running or put back would not survive (a removed or renamed column, for one), with `StrongMigrations::UnsafeMigration` and a message that says what to do instead. It checks the migrations newer than `start_after` in that file, when they go up. It sets no lock or statement timeout.

@@ -13,9 +13,9 @@ registerControllers(
   application,
   import.meta.glob(
     [
-      "./**/*_controller.js",
-      "!./**/*calendar_controller.js",
-      "!./datatable_controller.js",
+      "./**/*_controller.{js,ts}",
+      "!./**/*calendar_controller.{js,ts}",
+      "!./datatable_controller.{js,ts}",
     ],
     { eager: true },
   ),
@@ -23,7 +23,7 @@ registerControllers(
 registerOnDemand(
   application,
   import.meta.glob([
-    "./**/*calendar_controller.js",
-    "./datatable_controller.js",
+    "./**/*calendar_controller.{js,ts}",
+    "./datatable_controller.{js,ts}",
   ]),
 );

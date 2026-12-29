@@ -20,7 +20,7 @@ Shared reviewer agents live in `.claude/agents/` (code, security and style, alwa
 ## Stack
 
 - Rails 8.1, Ruby 4.0, PostgreSQL 17, Solid Queue (jobs and recurring tasks in `config/recurring.yml`), Solid Cache, Solid Cable.
-- Front end: Vite (`vite_ruby`), Stimulus and Turbo, plain JavaScript. New colours go through the `--mr-color-*` purpose tokens (`app/javascript/stylesheets/tokens/`), never hex literals in a stylesheet.
+- Front end: Vite (`vite_ruby`), Stimulus and Turbo. Scripts are moving from JavaScript to TypeScript: write a new one in `.ts` (see "TypeScript" in `doc/maintenance.md`); the tests under `spec/javascript` stay JavaScript. New colours go through the `--mr-color-*` purpose tokens (`app/javascript/stylesheets/tokens/`), never hex literals in a stylesheet.
 - Tests: RSpec (request, model, job, system specs with Capybara/Selenium), Vitest for JavaScript unit tests.
 - Deployed with Docker Compose (`docker-compose.production.yml`): a `web` container and a `worker` container that runs Solid Queue.
 

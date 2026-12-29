@@ -5,7 +5,7 @@
 # runs on every non-GET request:
 #
 # - Request specs: every POST/PATCH/PUT/DELETE gets an X-CSRF-Token header (what
-#   Turbo and src/csrf.js send) holding the CURRENT session's token. When the
+#   Turbo and src/csrf.ts send) holding the CURRENT session's token. When the
 #   session has none yet (a fresh session, or one just reset by sign-in or
 #   sign-out), the helper first GETs a page, which stores one in the session,
 #   exactly as a browser holds the page it submits from.

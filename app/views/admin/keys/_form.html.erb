@@ -14,7 +14,7 @@
           <%= f.label :number, number_label, class: 'form-label' %>
           <%= f.text_field :number, class: 'form-control', required: true %>
         </div>
-        <%# A regular key belongs to a space; any other type has its own keycode. keys.js swaps them on a type change. %>
+        <%# A regular key belongs to a space; any other type has its own keycode. keys.ts swaps them on a type change. %>
         <div class="mb-3" style="display: <%= @key.key_type_regular? ? 'block' : 'none' %>;">
           <%= f.label :space_id, for: 'space-select', class: 'form-label' %>
           <%= f.select :space_id, @space_select, { prompt: t('admin_pages.keys.choose_space') }, { class: 'form-control', id: 'space-select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { label: t('common.names.space') } } %>
@@ -31,7 +31,7 @@
           <%= f.label :supervisor_id, supervisor_label, for: 'supervisor-select', class: 'form-label' %>
           <%= f.select :supervisor_id, User.admin_options, { prompt: t('admin_pages.keys.choose_supervisor') }, { class: 'form-control', id: 'supervisor-select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { label: t('common.names.supervisor') } } %>
         </div>
-        <%# Hidden for a key in inventory; keys.js shows and hides it on a status change. %>
+        <%# Hidden for a key in inventory; keys.ts shows and hides it on a status change. %>
         <div class="mb-5" id="notes-container" style="display: <%= @key.status_inventory? ? 'none' : 'block' %>;">
           <%= f.trix_label :additional_info, t('admin_pages.keys.notes_optional'), class: 'form-label' %>
           <%= f.trix_editor :additional_info, class: 'form-control' %>

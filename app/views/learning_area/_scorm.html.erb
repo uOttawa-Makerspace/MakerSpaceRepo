@@ -6,7 +6,7 @@
 
 <% if learning_module.scorm_ready? %>
     <div class="mb-3">
-        <%= vite_javascript_tag 'learning_modules_scorm', 'data-turbo-track': 'reload' %>
+        <%= entry_script_tag 'learning_modules_scorm', 'data-turbo-track': 'reload' %>
 
         <% if learning_module.shortcut_name.present? %>
             <div class="input-group mb-3">

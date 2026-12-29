@@ -1,5 +1,19 @@
+import type TomSelect from "tom-select";
 import { reportFailure, requestJson } from "./request_error";
 import { remoteUserSearch } from "./remote_user_search";
+
+// A user as the server's user searches answer it.
+interface User {
+  id: number;
+  username: string;
+  name: string;
+}
+// A user offered or picked, whose id is the username.
+interface UserItem {
+  id: string;
+  name?: string;
+}
+type Escape = (text: unknown) => string;
 
 // The picker settings shared by several selects or needing code, by the name a
 // select gives in data-tom-select-preset-value (see the tom-select controller).
@@ -11,10 +25,15 @@ import { remoteUserSearch } from "./remote_user_search";
 // mapper makes. A failed or non-JSON answer shows an error toast and answers the
 // list with no options, so the picker never keeps waiting. With `clearFirst`,
 // the results of the last search are dropped before the new ones are shown.
-function remoteSearch(path, mapper, minLength, { clearFirst = false } = {}) {
+function remoteSearch(
+  path: string,
+  mapper: (user: User) => object,
+  minLength: number,
+  { clearFirst = false } = {},
+) {
   return remoteUserSearch({
     minLength,
-    request: (query) =>
+    request: (query: string) =>
       requestJson(
         `${path}?${new URLSearchParams({ search: query })}`,
         undefined,
@@ -22,7 +41,7 @@ function remoteSearch(path, mapper, minLength, { clearFirst = false } = {}) {
           requireBody: true,
         },
       ),
-    offer(data, query, picker) {
+    offer(data: { users: User[] }, query: string, picker: TomSelect) {
       if (clearFirst) picker.clearOptions();
       return data.users.map(mapper);
     },
@@ -32,7 +51,7 @@ function remoteSearch(path, mapper, minLength, { clearFirst = false } = {}) {
 
 // A link to the user's profile that opens in a new tab without opening the
 // picker's list. The texts are set as text, so they need no escaping.
-function profileLink(className, text, username) {
+function profileLink(className: string, text: string, username: string) {
   const link = document.createElement("a");
   link.className = className;
   link.innerText = text;
@@ -44,15 +63,15 @@ function profileLink(className, text, username) {
 
 // The name a picked or offered user is shown by: their username when they have
 // no name.
-function shownName(item) {
+function shownName(item: UserItem) {
   return item.name || item.id;
 }
 
-function userSearchItem(item) {
+function userSearchItem(item: UserItem) {
   return profileLink("ts-item", shownName(item), item.id);
 }
 
-function userSearchOption(item) {
+function userSearchOption(item: UserItem) {
   const div = document.createElement("div");
   div.className = "ts-option";
   const strong = document.createElement("strong");
@@ -64,12 +83,12 @@ function userSearchOption(item) {
 // The users a server search answers, as the options of a picker that submits
 // the username or the id.
 // The username is kept beside the name so a user can be found by either.
-const byUsername = (user) => ({
+const byUsername = (user: User) => ({
   id: user.username,
   name: user.name,
   username: user.username,
 });
-const byId = (user) => ({
+const byId = (user: User) => ({
   id: user.id,
   name: user.name,
   username: user.username,
@@ -77,7 +96,7 @@ const byId = (user) => ({
 
 // The user search of the staff dashboard, the print failed form and the
 // repository page: users by username, from the second character.
-function userSearch(el) {
+function userSearch(el: HTMLSelectElement) {
   return {
     // https://github.com/orchidjs/tom-select/issues/78#issuecomment-837319408
     // Disable local search
@@ -107,10 +126,10 @@ function newStaff() {
     closeAfterSelect: false,
     ...remoteSearch("/repositories/populate_users", byUsername, 2),
     render: {
-      item: (item, escape) => `<div class="ts-item">
+      item: (item: UserItem, escape: Escape) => `<div class="ts-item">
           <a class="ms-1" href="/${escape(item.id)}">${escape(item.name)}</a>
         </div>`,
-      option: (item, escape) => `<div class="ts-option">
+      option: (item: UserItem, escape: Escape) => `<div class="ts-option">
           <strong>${escape(item.name)}</strong>
           <small class="text-muted ms-2">@${escape(item.id)}</small>
         </div>`,
@@ -143,7 +162,10 @@ function teamCaptain() {
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
-      (user) => ({ id: user.id, username: `${user.name} (${user.username})` }),
+      (user: User) => ({
+        id: user.id,
+        username: `${user.name} (${user.username})`,
+      }),
       2,
     ),
   };
@@ -182,7 +204,7 @@ function repositoryUser() {
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
-      ({ id, username }) => ({ id, username }),
+      ({ id, username }: User) => ({ id, username }),
       2,
     ),
   };
@@ -203,20 +225,25 @@ function volunteerUser() {
 }
 
 // A project proposal's semester, blank when it has none.
-function proposalSemester(data, escape) {
+function proposalSemester(data: { semester?: string }, escape: Escape) {
   return `<small class="text-muted">${escape(data.semester || "")}</small>`;
+}
+
+interface Proposal {
+  text: string;
+  semester?: string;
 }
 
 // A project proposal with its semester under its title.
 function projectProposal() {
   return {
     render: {
-      option: (data, escape) => `<div>
+      option: (data: Proposal, escape: Escape) => `<div>
             <span>${escape(data.text)}</span>
             <br />
             ${proposalSemester(data, escape)}
             </div>`,
-      item: (data, escape) => `<span>
+      item: (data: Proposal, escape: Escape) => `<span>
             ${escape(data.text)}
             <br />
             ${proposalSemester(data, escape)}
@@ -225,7 +252,10 @@ function projectProposal() {
   };
 }
 
-function lockerText(data, escape) {
+function lockerText(
+  data: { text: string; size: string; staffOnly?: string },
+  escape: Escape,
+) {
   const staffOnly = data.staffOnly == "true" ? " - Staff only" : "";
   return `<div>Locker ${escape(data.text)} - Size ${escape(data.size)}${staffOnly}</div>`;
 }
@@ -236,7 +266,7 @@ function preferredLocker() {
 }
 
 // A summary of a locker size and its product variant (the option's data-data).
-function variantOption(data, escape) {
+function variantOption(data: { text: string; data?: string }, escape: Escape) {
   const variant = (data.data && JSON.parse(data.data)) || {};
   return `<div>
                     <span>${escape(data.text)}</span> <br />
@@ -251,7 +281,7 @@ function lockerVariant() {
   return { render: { option: variantOption } };
 }
 
-const PRESETS = {
+const PRESETS: Record<string, (el: HTMLSelectElement) => object> = {
   "repository-user": repositoryUser,
   "volunteer-user": volunteerUser,
   "project-proposal": projectProposal,
@@ -266,9 +296,12 @@ const PRESETS = {
 };
 
 // The preset's settings for the select; none when the select names no preset.
-export function tomSelectPreset(name, el) {
+export function tomSelectPreset(
+  name: string | null | undefined,
+  el: Element,
+): object {
   if (!name) return {};
   if (!Object.hasOwn(PRESETS, name))
     throw new Error(`Unknown tom-select preset "${name}"`);
-  return PRESETS[name](el);
+  return PRESETS[name](el as HTMLSelectElement);
 }
