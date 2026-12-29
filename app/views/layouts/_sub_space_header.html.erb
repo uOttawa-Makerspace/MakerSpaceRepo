@@ -14,7 +14,7 @@
               <%= link_to(subspaces.last.name, sub_space_booking_index_path(room: subspaces.last.id), class: 'nav-link px-xl-1 px-xxl-2 text-nowrap') %>
             </li>
           <% else %>
-            <%= render NavMenuComponent.new(id: "dropdownSpace-#{space.id}", label: space.name, href: nil, bar: :area) do |menu| %>
+            <%= render NavMenuComponent.new(id: "dropdownSpace-#{space.id}", label: space.name, bar: :area) do |menu| %>
               <% subspaces.each do |subspace| %>
                 <% menu.with_link subspace.name, sub_space_booking_index_path(room: subspace.id) %>
               <% end %>

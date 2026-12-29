@@ -10,7 +10,7 @@
 # label: the text of the link that opens the menu. menu.with_picture gives, in its place, a picture with a name
 #        beside it; the class navbar-username writes the name as typed, not in the bar's capitals.
 # id:    the link's id, which names the list for a screen reader.
-# href:  where the link goes without the script, or nil.
+# href:  where the link goes without the script.
 # align: :start or :end, the side of the link the list lines up with.
 # bar:   :main, the bar at the top, or :area, the bar of one area below it, which has less room.
 # An unknown align or bar raises.

@@ -63,12 +63,6 @@ RSpec.describe NavMenuComponent, type: :component do
     expect(page).to have_no_css("i, b", visible: :all)
   end
 
-  it "leaves the address out when it has none" do
-    menu(href: nil)
-
-    expect(toggle["href"]).to be_nil
-  end
-
   { start: false, end: true }.each do |align, lined_up_with_end|
     it "lines the list up with the #{align} of the link" do
       menu(align: align)

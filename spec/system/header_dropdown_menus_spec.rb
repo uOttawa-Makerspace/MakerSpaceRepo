@@ -114,6 +114,17 @@ RSpec.describe "Header dropdown menus", type: :system, skip_bullet: true do
     toggles.flat_map { |toggle| faults_of(open_and_measure(toggle)) }
   end
 
+  it "opens the MakerRoom space menu from the keyboard" do
+    log_in_as(create(:user, :regular_user), to: sub_space_booking_index_path)
+    wait_for_app_js
+
+    find("#site-header nav.navbar-staff .navbar-brand").send_keys(:tab)
+    expect(page).to have_css("nav.navbar-staff [data-bs-toggle='dropdown']:focus", text: /Lab/i)
+    find("nav.navbar-staff [data-bs-toggle='dropdown']:focus").send_keys(:enter)
+
+    expect(page).to have_css("nav.navbar-staff .dropdown-menu.show a", text: "Quiet room")
+  end
+
   %i[guest member volunteer staff admin].each do |role|
     [1280, 1920].each do |width|
       %w[en fr].each do |locale|
