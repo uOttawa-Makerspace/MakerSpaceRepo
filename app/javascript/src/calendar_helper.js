@@ -265,6 +265,10 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
 }
 
 function openEventForEditing(eventImpl) {
+  const dialog = byId("eventModal");
+  // Opening, open or closing. A key pressed twice reaches the entry again
+  // before the dialog has taken the focus.
+  if (dialog.dataset.shown) return;
   const event = eventImpl._def;
   const props = event.extendedProps;
   // Only edit events with an eventType
@@ -292,7 +296,7 @@ function openEventForEditing(eventImpl) {
   showPublication(recordPath, props.draft, mode.publishable);
   showDeletion(recordPath, props, deletionStart(eventImpl));
 
-  new Modal(byId("eventModal")).show();
+  Modal.getOrCreateInstance(dialog).show();
 }
 
 // The form sends a PATCH to the record.

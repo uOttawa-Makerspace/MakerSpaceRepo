@@ -1,0 +1,154 @@
+import { isHexColour } from "./calendar_background";
+import { newTomSelect } from "./tom_select.js";
+
+// The "Assigned Staff" field of one opening of the event dialog, from "show" to
+// "hidden": the ranked list and the picker. Both end with the opening, so an
+// answer that comes later has nothing to draw.
+
+const PICKER_OPTIONS = {
+  plugins: ["remove_button", "restore_on_backspace"],
+  render: { option: renderOption },
+  onItemAdd: function () {
+    this.setTextboxValue("");
+  },
+  valueField: "value",
+  labelField: "text",
+  searchField: ["text"],
+  create: false,
+};
+
+function renderOption(data, escape) {
+  const color = isHexColour(data.color) ? data.color : "#000";
+  const unavailableDates = (data.unavailableDates || "")
+    .split(",")
+    .filter(Boolean);
+  const firstDate = unavailableDates[0]
+    ? new Date(unavailableDates[0]).toLocaleDateString(undefined, {
+        timeZone: "America/Toronto",
+      })
+    : null;
+  const moreDates =
+    unavailableDates.length > 1 ? `+${unavailableDates.length - 1}` : "";
+
+  return `<div style="color: ${color}">
+                    ${escape(data.text)} 
+                    ${firstDate ? `<span style='color:red;'> (Unavailable ${firstDate}${moreDates})</span>` : ""}
+                  </div>`;
+}
+
+function newOption(text, value) {
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = text;
+  return option;
+}
+
+const selectedValues = (select) =>
+  Array.from(select.selectedOptions, (option) => option.value);
+
+function optionOf(person, chosen) {
+  const option = newOption(person.name, person.id);
+  option.dataset.color = person.color;
+  option.dataset.unavailableDates = String(person.unavailableStarts);
+  option.selected = chosen.includes(option.value);
+  return option;
+}
+
+// The space's staff as the server ranks them, null when it gives no answer.
+async function rankedStaff(query) {
+  try {
+    const response = await fetch(`/admin/calendar/staff_conflicts?${query}`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(`staff ranking ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+export class EventStaff {
+  #select;
+  #listed; // the space's staff as the page lists them
+  #ranked; // the same, as the latest answer ranks them
+  #asked = 0; // the number of the latest question
+  #picker;
+
+  constructor(select) {
+    this.#select = select;
+    this.#listed = JSON.parse(select.dataset.staff || "[]");
+    this.#ranked = this.#listed;
+    this.#draw();
+  }
+
+  // Asks which of the space's staff are unavailable, redraws the list with the
+  // answer and tells `onAnswer` whether there was one. Only the latest question
+  // counts, and none once the opening has ended.
+  async rank(query, onAnswer) {
+    const question = ++this.#asked;
+    delete this.#select.dataset.ranked;
+    const ranked = await rankedStaff(query);
+    if (question !== this.#asked) return;
+    // without an answer the list must not keep the labels of an earlier one
+    this.#ranked = ranked ?? this.#listed;
+    this.#draw();
+    // the list shows the latest answer; the value names what it was asked
+    if (ranked) this.#select.dataset.ranked = query.toString();
+    onAnswer(ranked !== null);
+  }
+
+  // Every name an automatic title of this event may hold.
+  get names() {
+    return this.#listed.map((person) => person.name);
+  }
+
+  end() {
+    this.#asked += 1;
+    this.#dropPicker();
+    delete this.#select.dataset.ranked;
+  }
+
+  // Writes the options and draws the picker, with `chosen` chosen.
+  #draw(chosen = selectedValues(this.#select)) {
+    this.#writeOptions(chosen);
+    if (this.#picker) this.#redrawPicker();
+    else this.#startPicker();
+  }
+
+  #writeOptions(chosen) {
+    const select = this.#select;
+    const options = this.#ranked.map((person) => optionOf(person, chosen));
+    if (options.length === 0) {
+      options.push(newOption("No staff yet", ""));
+    }
+    select.replaceChildren(...options);
+  }
+
+  #startPicker() {
+    this.#picker = newTomSelect(this.#select, PICKER_OPTIONS);
+  }
+
+  #redrawPicker() {
+    this.#picker.sync();
+    this.#picker.clearOptions();
+    this.#picker.addOption(
+      Array.from(this.#select.options)
+        // the line for nobody is the placeholder, not a choice
+        .filter((option) => option.value)
+        .map((option) => ({
+          value: option.value,
+          text: option.textContent,
+          color: option.dataset.color,
+          unavailableDates: option.dataset.unavailableDates,
+        })),
+    );
+    // an answer can arrive while the list is open: draw it again
+    this.#picker.refreshOptions(false);
+  }
+
+  #dropPicker() {
+    this.#picker.destroy();
+    this.#picker = null;
+  }
+}

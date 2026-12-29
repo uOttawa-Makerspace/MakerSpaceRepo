@@ -22,15 +22,12 @@ vi.mock("tom-select", () => ({
       this.added = [];
       this.destroyed = false;
       this.handlers = {};
-      this.synced = 0;
       tomInstances.push(this);
     }
     on(name, fn) {
       this.handlers[name] = fn;
     }
-    sync() {
-      this.synced += 1;
-    }
+    sync() {}
     clearOptions() {
       this.added = [];
     }
@@ -83,6 +80,13 @@ async function load(staff = staffList, response = answer(ranking)) {
   await settle();
 }
 
+// The page with the dialog opened: its staff field lives from "show" to "hidden".
+async function open(...page) {
+  await load(...page);
+  fire($("eventModal"), "show.bs.modal");
+  await settle();
+}
+
 async function setTimes(start, end) {
   $("start_time_field").value = start;
   $("end_time_field").value = end;
@@ -123,8 +127,7 @@ describe("loading", () => {
   });
 
   it("filters the staff picker as the text is typed, so a late filter cannot take the focus back", async () => {
-    await load();
-    fire($("eventModal"), "show.bs.modal");
+    await open();
     expect(tomInstances[0].config.refreshThrottle).toBe(0);
     expect(tomInstances[0].config.plugins).toContain("remove_button");
   });
@@ -144,7 +147,7 @@ describe("a page restored from the Turbo cache", () => {
 
 describe("the staff ranking", () => {
   it("asks the server for the instants of the Toronto times, the rule and the space", async () => {
-    await load();
+    await open();
     $("recurrence_frequency").value = "DAILY";
     $("start_time_field").value = "2027-03-17T10:00";
     $("end_time_field").value = "2027-03-17T11:00";
@@ -163,7 +166,7 @@ describe("the staff ranking", () => {
   });
 
   it("lists the staff in the server's order, available first, with their unavailable dates", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T14:00", "2027-03-17T14:30");
 
     expect(optionNames()).toEqual(["Bob", "Ada"]);
@@ -176,7 +179,7 @@ describe("the staff ranking", () => {
   });
 
   it("asks again when the repeat changes", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T14:00", "2027-03-17T14:30");
     const asked = fetch.mock.calls.length;
     $("recurrence_until").value = "2027-03-31";
@@ -186,13 +189,14 @@ describe("the staff ranking", () => {
   });
 
   it("does not ask for an event that ends before it starts", async () => {
-    await load();
+    await open();
+    fetch.mockClear();
     await setTimes("2027-03-17T11:00", "2027-03-17T10:00");
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("draws only the latest answer", async () => {
-    await load();
+    await open();
     let answerFirst;
     const first = new Promise((resolve) => (answerFirst = resolve));
     fetch
@@ -212,7 +216,7 @@ describe("the staff ranking", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    await load(staffList, answer([], { ok: false, status: 500 }));
+    await open(staffList, answer([], { ok: false, status: 500 }));
     await setTimes("2027-03-17T14:00", "2027-03-17T14:30");
 
     expect($("staff_load_error").classList.contains("d-none")).toBe(false);
@@ -230,7 +234,7 @@ describe("the staff ranking", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    await load();
+    await open();
     await setTimes("2027-03-17T14:00", "2027-03-17T14:30");
     expect(unavailableDates("Ada")).toBe("2027-03-17T18:00:00Z");
 
@@ -249,7 +253,7 @@ describe("the staff ranking", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    await load();
+    await open();
     fetch.mockImplementation(async () => {
       throw new Error("offline");
     });
@@ -261,7 +265,7 @@ describe("the staff ranking", () => {
 
 describe("staff options", () => {
   it("keeps the staff that were selected when the list is rebuilt", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     [...$("staff_select").options].find(
       (o) => o.textContent === "Ada",
@@ -273,15 +277,14 @@ describe("staff options", () => {
   });
 
   it("shows 'No staff yet' when the space has no staff", async () => {
-    await load([], answer([]));
+    await open([], answer([]));
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     expect(optionNames()).toEqual(["No staff yet"]);
     expect($("staff_select").options[0].value).toBe("");
   });
 
-  it("starts the picker on the first change and re-fills it afterwards", async () => {
-    await load();
-    await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
+  it("starts the picker once and re-fills it afterwards", async () => {
+    await open();
     expect(tomInstances).toHaveLength(1);
     await setTimes("2027-03-17T10:00", "2027-03-17T12:00");
     expect(tomInstances).toHaveLength(1);
@@ -289,7 +292,7 @@ describe("staff options", () => {
   });
 
   it("renders an option with the first unavailable date and a count of the rest", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     const render = tomInstances[0].config.render.option;
     const escape = (s) => String(s);
@@ -308,12 +311,12 @@ describe("staff options", () => {
       "Unavailable",
     );
     expect(render({ text: "Bob", unavailableDates: "" }, escape)).toContain(
-      "#000",
+      "color: #000",
     );
   });
 
   it("renders an option that carries no unavailable dates", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     const render = tomInstances[0].config.render.option;
     const html = render({ text: "Ada", color: "#f00" }, (s) => String(s));
@@ -322,7 +325,7 @@ describe("staff options", () => {
   });
 
   it("uses a staff colour in the option style only when it is a hex colour", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     const render = tomInstances[0].config.render.option;
     const escape = (s) => String(s);
@@ -336,7 +339,7 @@ describe("staff options", () => {
   });
 
   it("shows the first unavailable date as a Toronto date", async () => {
-    await load();
+    await open();
     await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
     const render = tomInstances[0].config.render.option;
     // 02:30 UTC on the 18th is 22:30 on the 17th in Toronto
@@ -349,7 +352,7 @@ describe("staff options", () => {
   });
 
   it("marks the list ranked only once the latest answer is drawn", async () => {
-    await load();
+    await open();
     let answerLater;
     fetch.mockImplementationOnce(
       () => new Promise((resolve) => (answerLater = resolve)),
@@ -429,14 +432,13 @@ describe("form behaviour", () => {
 
 describe("submit", () => {
   async function ready() {
-    await load();
-    fire($("eventModal"), "show.bs.modal");
+    await open();
     $("start_time_field").value = "2027-03-17T10:00";
     $("end_time_field").value = "2027-03-17T11:00";
   }
   const submit = () => fire($("eventForm"), "submit", { cancelable: true });
 
-  it("writes the UTC instants of the Toronto times, syncs the picker and builds the rule", async () => {
+  it("writes the UTC instants of the Toronto times and builds the rule", async () => {
     await ready();
     $("recurrence_frequency").value = "WEEKLY";
     $("day_MO").checked = true;
@@ -444,7 +446,13 @@ describe("submit", () => {
     expect($("utc_start_time").value).toBe("2027-03-17T14:00:00.000Z");
     expect($("utc_end_time").value).toBe("2027-03-17T15:00:00.000Z");
     expect($("recurrence_rule_field").value).toContain("FREQ=WEEKLY");
-    expect(tomInstances[0].synced).toBeGreaterThan(0);
+  });
+
+  it("asks for no ranking", async () => {
+    await ready();
+    fetch.mockClear();
+    submit();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("asks to keep the series' own times only when the times are as the dialog filled them", async () => {
@@ -519,7 +527,20 @@ describe("submit", () => {
     expect(modal.dataset.shown).toBeUndefined();
   });
 
-  it("marks the event window ready once shown and clears it on a confirmed close", async () => {
+  it("refuses a second opening until it is hidden", async () => {
+    await open();
+    const again = () =>
+      fire($("eventModal"), "show.bs.modal", { cancelable: true });
+
+    expect(again()).toBe(false);
+    expect(tomInstances).toHaveLength(1);
+
+    fire($("eventModal"), "hidden.bs.modal");
+    expect(again()).toBe(true);
+    expect(tomInstances).toHaveLength(2);
+  });
+
+  it("marks the event window ready once shown, and as closing until it is hidden", async () => {
     await load();
     const modal = $("eventModal");
     fire(modal, "shown.bs.modal");
@@ -537,6 +558,8 @@ describe("submit", () => {
       vi.fn(() => true),
     );
     modal.dispatchEvent(new Event("hide.bs.modal", { cancelable: true }));
+    expect(modal.dataset.shown).toBe("closing");
+    fire(modal, "hidden.bs.modal");
     expect(modal.dataset.shown).toBeUndefined();
   });
 });

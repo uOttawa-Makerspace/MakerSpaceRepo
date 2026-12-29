@@ -83,6 +83,7 @@ describe("all day", () => {
 
   it("keeps an all day entry at midnight when the start date changes", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("all_day_checkbox").checked = true;
     $("start_time_field").value = "2027-03-20T15:00";
     fire($("start_time_field"), "change");
@@ -202,6 +203,7 @@ describe("staff picker", () => {
   it("replaces the picker when the modal opens again", async () => {
     await load(ada());
     fire($("eventModal"), "show.bs.modal");
+    fire($("eventModal"), "hidden.bs.modal");
     fire($("eventModal"), "show.bs.modal");
     expect(tomInstances).toHaveLength(2);
     expect(tomInstances[0].destroyed).toBe(true);
