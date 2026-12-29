@@ -177,6 +177,14 @@ When a recorded case is fixed, stylelint itself still passes and leaves the file
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.
 
+### A stopped migration
+
+The gem `strong_migrations` (`config/initializers/strong_migrations.rb`) stops a migration that code still running or put back would not survive (a removed or renamed column, for one), with `StrongMigrations::UnsafeMigration` and a message that says what to do instead. It checks the migrations newer than `start_after` in that file, when they go up. It sets no lock or statement timeout.
+
+- It shows on a developer's machine (`db:migrate`) and on the pull request (the `schema` job below, which is not a required check), so look there before merging. On a deploy it is a migration that raises: the new `web` restarts in a loop and the site is down (see "Releasing to production"). Put the old image back, then fix the migration.
+- Removing or renaming a column takes more than one release, and `safety_assured` needs its reason: see "Code that does not know the new structure" in `doc/agents/data-safety.md`, which also lists what is not caught.
+- On a deploy that runs a migration, `web` may log `[strong_migrations] DANGER: No lock timeout set`. It is only a notice: no session-wide lock timeout is set; a migration that caps its own waits still shows it.
+
 ### Schema checks
 
 Two checks look at the database's structure. Neither looks at stored rows: what a migration does to data is still rehearsed on a copy of a backup.

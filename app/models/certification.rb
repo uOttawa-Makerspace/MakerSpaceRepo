@@ -31,9 +31,14 @@ class Certification < ApplicationRecord
   TRAINER_REMOVED_REASON = "Removed by the trainer"
 
   # Takes the certification out of use without deleting it, recording who did it and why; the row
-  # and its history stay. Deactivated certifications are left out of every default query.
+  # and its history stay. Deactivated certifications are left out of every default query. The row is read
+  # again under its lock: one already taken out of use (a demotion a moment before) keeps the reason it has,
+  # which a restore looks for. True when the certification is out of use.
   def deactivate(staff, reason = TRAINER_REMOVED_REASON)
-    update(active: false, demotion_reason: reason, demotion_staff: staff)
+    transaction do
+      lock_with_member!
+      !active || update(active: false, demotion_reason: reason, demotion_staff: staff)
+    end
   end
 
   # Applies a staff change (active, demotion_reason) and the matching flag on the user as one write:
@@ -44,10 +49,7 @@ class Certification < ApplicationRecord
   # is recorded in the user's change history with `by`; a change of the reason alone is not.
   def update_standing!(attributes, by:)
     transaction do
-      # The member's row first (the house order of locks), then this one. Both are read again, so a flag added or a
-      # demotion or restore sent at the same moment is seen.
-      user.lock!(User::GUARD_LOCK_MODE)
-      lock!
+      lock_with_member!
       other_flags = flag_message_without_demotion
       assign_attributes(attributes)
       self.demotion_staff = by unless active
@@ -332,6 +334,13 @@ class Certification < ApplicationRecord
   end
 
   private
+
+  # The member's row first (the house order of locks), then this one. Both are read again, so a flag added or a
+  # demotion or restore sent at the same moment is seen. An old row may name no member.
+  def lock_with_member!
+    user&.lock!(User::GUARD_LOCK_MODE)
+    lock!
+  end
 
   def record_standing_change(by)
     action = active ? :certification_restored : :certification_demoted

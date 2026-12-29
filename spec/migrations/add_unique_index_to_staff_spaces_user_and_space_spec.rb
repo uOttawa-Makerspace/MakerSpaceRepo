@@ -21,8 +21,7 @@ RSpec.describe AddUniqueIndexToStaffSpacesUserAndSpace do
     StaffSpace.where(user_id: [user.id, other_user.id]).delete_all
     space.destroy
     other_space.destroy
-    user.destroy
-    other_user.destroy
+    User.unscoped.where(id: [user.id, other_user.id]).delete_all
     migrate(:up) unless found
   end
 

@@ -24,18 +24,93 @@ RSpec.describe StaffNeededCalendar, type: :model do
     end
 
     it "accepts only the roles nil, blank and open_hours (makeroom was removed in chunk 20a)" do
-      expect(described_class.new(space: space, calendar_url: "u", role: "x")).not_to be_valid
-      expect(described_class.new(space: space, calendar_url: "u", role: "makeroom")).not_to be_valid
+      expect(described_class.new(space: space, calendar_url: "https://x.test/u.ics", role: "x")).not_to be_valid
+      expect(described_class.new(space: space, calendar_url: "https://x.test/u.ics", role: "makeroom")).not_to be_valid
       [nil, "", "open_hours"].each do |role|
-        expect(described_class.new(space: space, calendar_url: "u", role: role)).to be_valid
+        expect(described_class.new(space: space, calendar_url: "https://x.test/u.ics", role: role)).to be_valid
       end
+    end
+  end
+
+  describe "calendar link", mutant_expression: ["StaffNeededCalendar*", "CalendarLinkValidator*"] do
+    def calendar(link, **attributes) = described_class.new(calendar_url: link, **attributes)
+
+    it "accepts an http, https or webcal link, and no link" do
+      ["http://x.test/a.ics", "https://x.test/a.ics", "webcal://x.test/a.ics", ""].each do |link|
+        expect(calendar(link)).to be_valid, link
+      end
+    end
+
+    it "refuses a link that cannot be fetched" do
+      ["htps://x.test/a.ics", "x.test/a.ics", "https:/x.test/a.ics", "https://x.test:8080/a.ics"].each do |link|
+        record = calendar(link)
+        expect(record).not_to be_valid, link
+        expect(record.errors[:calendar_url]).to eq(["must be an http or https link"])
+      end
+    end
+
+    it "does not check a link the space already held" do
+      expect(calendar("x.test/a.ics", link_already_stored: true)).to be_valid
+    end
+
+    it "keeps an older row with such a link editable until the link changes" do
+      old = described_class.create!(calendar_url: "https://x.test/a.ics")
+      old.update_columns(calendar_url: "x.test/a.ics")
+
+      expect(old.reload.update(name: "Renamed")).to be(true)
+      expect(old.update(calendar_url: "x.test/b.ics")).to be(false)
+    end
+  end
+
+  describe ".replace_for_space!" do
+    let(:space) { create(:space) }
+
+    def stored(of = space) = described_class.where(space: of).order(:id).pluck(:calendar_url)
+
+    # A row as it was saved before links were checked.
+    def held(link, of: space)
+      described_class.create!(space: of, calendar_url: "").update_columns(calendar_url: link)
+    end
+
+    def replace(*links) = described_class.replace_for_space!(space.id, links.map { |link| { calendar_url: link } })
+
+    it "puts the rows given in place of the space's, and leaves those of other spaces" do
+      other = create(:space)
+      held("https://x.test/old.ics")
+      held("https://x.test/other.ics", of: other)
+
+      replace("https://x.test/new.ics")
+
+      expect(stored).to eq(["https://x.test/new.ics"])
+      expect(stored(other)).to eq(["https://x.test/other.ics"])
+    end
+
+    it "keeps a link the space already held, with blanks around either or sent twice" do
+      held("  x.test/a.ics")
+      held("x.test/b.ics ")
+
+      replace("x.test/a.ics ", " x.test/b.ics", "x.test/a.ics")
+
+      expect(stored).to eq(["x.test/a.ics ", " x.test/b.ics", "x.test/a.ics"])
+    end
+
+    it "refuses a value that is not text as it refuses any other link" do
+      expect { replace(7) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+
+    it "keeps the old rows when a new link is refused, another space's link included" do
+      held("https://x.test/old.ics")
+      held("x.test/other.ics", of: create(:space))
+
+      expect { replace("https://x.test/new.ics", "x.test/other.ics") }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(stored).to eq(["https://x.test/old.ics"])
     end
   end
 
   describe "color" do
     let(:space) { create(:space) }
 
-    def calendar(color) = described_class.new(space: space, calendar_url: "u", color: color)
+    def calendar(color) = described_class.new(space: space, calendar_url: "https://x.test/u.ics", color: color)
 
     it "accepts a #rrggbb value, a blank value and no value" do
       ["#3788d8", "", nil].each { |color| expect(calendar(color)).to be_valid }
@@ -52,7 +127,7 @@ RSpec.describe StaffNeededCalendar, type: :model do
     end
 
     it "keeps an older row with a stored value editable until its colour changes" do
-      old = described_class.create!(space: space, calendar_url: "u")
+      old = described_class.create!(space: space, calendar_url: "https://x.test/u.ics")
       old.update_columns(color: "teal")
       expect(old.reload.update(name: "Renamed")).to be(true)
       expect(old.update(color: "navy")).to be(false)

@@ -64,7 +64,7 @@
                       <small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small>
                     </td>
                     <td>
-                      <%= staff_user_link(booking.display_user, class: 'text-decoration-none fw-bold text-primary') %><br>
+                      <%= staff_user_link(booking.display_user, class: 'text-decoration-none fw-bold', link_class: 'text-primary') %><br>
                       <small class="text-body-secondary"><%= booking.display_user&.email %></small>
                     </td>
                     <td>
@@ -140,7 +140,7 @@
                       <%= render BadgeComponent.new(booking.sub_space.display_name, kind: :neutral) %>
                     </td>
                     <td><strong class="text-body-emphasis"><%= booking.name %></strong></td>
-                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
+                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none', link_class: 'text-primary') %></td>
                     <td>
                       <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
                       <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
@@ -201,7 +201,7 @@
                       <strong class="text-body-emphasis"><%= booking.name %></strong><br>
                       <small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small>
                     </td>
-                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
+                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none', link_class: 'text-primary') %></td>
                     <td>
                       <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
                       <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
@@ -347,7 +347,7 @@
                       <strong class="text-body-emphasis"><%= booking.name %></strong><br>
                       <small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small>
                     </td>
-                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
+                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none', link_class: 'text-primary') %></td>
                     <td>
                       <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
                       <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
@@ -397,7 +397,7 @@
                       <strong class="text-body-emphasis"><%= booking.name %></strong><br>
                       <small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small>
                     </td>
-                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
+                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none', link_class: 'text-primary') %></td>
                     <td>
                       <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
                       <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
@@ -447,7 +447,7 @@
                       <strong class="text-body-emphasis"><%= booking.name %></strong><br>
                       <small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small>
                     </td>
-                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
+                    <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none', link_class: 'text-primary') %></td>
                     <td>
                       <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
                       <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>

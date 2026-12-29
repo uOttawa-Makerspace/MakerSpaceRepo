@@ -122,11 +122,14 @@ class User < ApplicationRecord
   # Associations
   # ============================================
   
+  # An account is hidden, never destroyed (refuse_destroy), so no association here says what a destroy would take
+  # with it.
+  # rubocop:disable Rails/HasManyOrHasOneDependent -- an account is never destroyed
   belongs_to :space, optional: true
   
-  has_one :rfid, dependent: :restrict_with_error
-  has_one :key_request, class_name: 'KeyRequest', dependent: :destroy
-  has_one :key_certification, dependent: :destroy
+  has_one :rfid
+  has_one :key_request, class_name: 'KeyRequest'
+  has_one :key_certification
   # The avatar is shown as a small circle in the page header and as a larger picture elsewhere (profile, settings,
   # home page); each is a variant made from the upload (see ImageVariants), so a page never loads the full-size file.
   has_one_attached :avatar do |attachable|
@@ -134,22 +137,20 @@ class User < ApplicationRecord
     attachable.variant :portrait, ImageVariants.webp(880, 880)
   end
   
-  has_many :upvotes, dependent: :destroy
-  has_many :comments, dependent: :destroy
-  has_many :owned_repositories, class_name: 'Repository', dependent: :destroy
+  has_many :upvotes
+  has_many :comments
+  has_many :owned_repositories, class_name: 'Repository'
   has_many :likes
   # Visit, certification, training and printer session history is never deleted with the account: deleting an
   # account only hides the user (see #soft_delete!), and reports read this history for deleted users too.
   has_many :certifications, class_name: 'Certification'
-  # No dependent: :destroy here or on the history above: a hard delete of a user who has history
-  # is refused by the foreign keys, on purpose.
   has_many :demotion_staff,
            class_name: 'Certification',
            foreign_key: 'demotion_staff_id'
   has_many :lab_sessions
   has_many :tap_box_logs # history: see the note above :certifications
   has_many :project_proposals
-  has_many :project_joins, dependent: :destroy
+  has_many :project_joins
   has_many :printer_sessions # history: see the note above :certifications
 
   # The printer sessions this user has in use, oldest first, with their printer loaded (the staff dashboard's
@@ -169,12 +170,12 @@ class User < ApplicationRecord
   has_many :exams
   has_many :exam_responses, through: :exams
   has_many :volunteer_task_requests
-  # Who cancelled an order is kept: a user who cancelled orders cannot be hard-deleted (a user is soft-deleted).
+  # Who cancelled an order is kept.
   has_many :cancelled_orders, class_name: "Order", foreign_key: :cancelled_by_id, inverse_of: :cancelled_by,
                               dependent: :restrict_with_error
-  has_many :cc_moneys, dependent: :destroy
-  has_many :programs, dependent: :destroy
-  has_many :orders, dependent: :destroy
+  has_many :cc_moneys
+  has_many :programs
+  has_many :orders
   # Items of cancelled orders are not the user's (they give no access).
   has_many :order_items, -> { merge(Order.standing) }, through: :orders
 
@@ -183,25 +184,25 @@ class User < ApplicationRecord
     cart = orders.last
     cart if cart&.in_progress?
   end
-  has_many :project_kits, dependent: :destroy
+  has_many :project_kits
   has_many :learning_module_tracks
   has_many :shadowing_hours
-  has_many :staff_spaces, dependent: :destroy
-  has_many :staff_availabilities, dependent: :destroy
-  has_many :job_orders, dependent: :destroy
+  has_many :staff_spaces
+  has_many :staff_availabilities
+  has_many :job_orders
   has_many :job_order_statuses
-  has_many :coupon_codes, dependent: :destroy
-  has_many :key_transactions, dependent: :destroy
+  has_many :coupon_codes
+  has_many :key_transactions
   has_many :keys, class_name: 'Key'
-  has_many :team_memberships, dependent: :destroy
+  has_many :team_memberships
   has_many :teams, through: :team_memberships
-  has_many :space_manager_joins, dependent: :destroy
+  has_many :space_manager_joins
   has_many :supervised_spaces, through: :space_manager_joins, source: :space
   has_many :spaces, through: :staff_spaces
   # Booking access requests this user made, the ones this user (as staff) approved, and the ones
   # this user answered (approved, declined or revoked).
   has_many :user_booking_approvals, inverse_of: :user
-  # The change history of this account (record_change!). Kept for good: an account with history is never destroyed.
+  # The change history of this account (record_change!). Kept for good.
   has_many :admin_changes, foreign_key: :subject_id, inverse_of: :subject, dependent: :restrict_with_exception
   has_many :approved_booking_requests, class_name: 'UserBookingApproval', foreign_key: :staff_id, inverse_of: :staff
   has_many :decided_booking_requests, class_name: 'UserBookingApproval', foreign_key: :decided_by_id,
@@ -209,16 +210,17 @@ class User < ApplicationRecord
   has_many :printer_issues, inverse_of: :reporter
   has_many :locker_rentals, foreign_key: 'rented_by'
   has_many :staff_unavailabilities
-  has_many :staff_external_unavailabilities, dependent: :destroy
+  has_many :staff_external_unavailabilities
   has_many :walk_in_safety_sheets
-  has_many :memberships, dependent: :destroy
+  has_many :memberships
   # History, read by the admin user inspection: see the note above :certifications.
   has_many :sub_space_bookings
   has_many :help_requests, class_name: 'Help'
   
   has_and_belongs_to_many :repositories
-  # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
+  # Shift is retired: its join rows stay with the account.
   has_and_belongs_to_many :shifts
+  # rubocop:enable Rails/HasManyOrHasOneDependent
   
   accepts_nested_attributes_for :repositories
 
@@ -347,6 +349,8 @@ class User < ApplicationRecord
   normalizes :name, with: ->(name) { name.squish }
 
   before_validation :translate_faculty
+  # Before any association's own callback, so a refused destroy leaves everything as it was.
+  before_destroy :refuse_destroy, prepend: true
 
   # ============================================
   # Scopes
@@ -388,7 +392,7 @@ class User < ApplicationRecord
   # the granted request, or nil when the user already holds access on record (nothing changes).
   # The caller sends the mail after this returns, i.e. after the transaction has committed.
   def approve_booking_access(by:, request_id: nil)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       request = approvable_booking_request(request_id)
       next if booking_access_on_record?(request)
 
@@ -404,7 +408,7 @@ class User < ApplicationRecord
   # along with every other approved request of the user (access is one flag per user), so none
   # still lists the user as approved. Returns the approval; raises when it was already answered no.
   def deny_booking_access(approval, by:, reason: nil)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       approval.reload.deny!(by: by, reason: reason)
       revoke_booking_access(by: by, reason: reason) if approval.revoked?
       if approval.saved_change_to_status?
@@ -420,7 +424,7 @@ class User < ApplicationRecord
   # unsaved and carries the reason. The user row is locked so two submits at once cannot
   # both save a pending request.
   def request_booking_access(comments:, identity:)
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       request = user_booking_approvals.build(date: Time.current, comments: comments, identity: identity)
       if booking_approval?
         request.errors.add(:base, :already_has_access)
@@ -625,7 +629,13 @@ class User < ApplicationRecord
     where(deactivated_at: nil).where("users.locked IS NOT TRUE OR users.locked_until < ?", Time.current)
   }
 
+  # The lock of every write that takes turns on a member's row. FOR UPDATE would also wait for, and be waited for
+  # by, a foreign key check of a row that only refers to the member (guarding_last_admin! says when that deadlocks).
   GUARD_LOCK_MODE = "FOR NO KEY UPDATE"
+
+  # The order several members' rows are locked in (see guarding_last_admin!): admin rows first, then the others,
+  # each by id.
+  scope :in_lock_order, -> { order(Arel.sql("(users.role = 'admin') IS TRUE DESC"), :id) }
 
   # Runs the block (a demotion, admin lock, soft delete or deactivation of `affected_ids`) only if
   # at least one usable admin remains outside them; otherwise raises LastAdminError
@@ -652,7 +662,8 @@ class User < ApplicationRecord
   # the same mode.
   #
   # Global lock order, for every caller: admin rows, then the target rows, each
-  # ORDER BY id. change_roles! follows it, so two of them cannot deadlock.
+  # ORDER BY id (the in_lock_order scope). change_roles! follows it, so two of them
+  # cannot deadlock.
   #
   # Known, intentional gap: the automatic failed-login lockout (record_failed_attempt!)
   # does NOT go through here. It is a timed 5-minute lock bounded by the login rate
@@ -727,13 +738,14 @@ class User < ApplicationRecord
   # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
   # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
   # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist. `by` is the admin, recorded
-  # in the change history. Each staff row is locked while its spaces change; the users are taken in id order, as
-  # change_roles! does, so two admins saving the same staff members in different orders wait instead of deadlocking.
+  # in the change history. The rows are locked first, in the order every change of several members uses
+  # (in_lock_order), so two admins saving the same staff members wait instead of deadlocking, and each role is read
+  # under its lock.
   def self.assign_spaces_to!(space_ids_by_user_id, by: nil)
+    chosen = space_ids_by_user_id.transform_keys(&:to_i)
     transaction do
-      space_ids_by_user_id.sort_by { |user_id, _| user_id.to_i }.each do |user_id, space_ids|
-        user = find_by(id: user_id)
-        user.assign_spaces!(clean_space_ids(space_ids), by: by) if user&.staff?
+      where(id: chosen.keys).in_lock_order.lock(GUARD_LOCK_MODE).each do |user|
+        user.assign_spaces!(clean_space_ids(chosen.fetch(user.id)), by: by) if user.staff?
       end
     end
   end
@@ -1141,7 +1153,7 @@ class User < ApplicationRecord
   # validation did) or :stale when the token is not for this account as it is now.
   def apply_email_change(token)
     claimed_id, new_email, old_email, version = self.class.email_change_claim(token)
-    with_lock { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
+    with_lock(GUARD_LOCK_MODE) { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
   rescue ActiveRecord::RecordNotUnique
     :refused
   end
@@ -1323,7 +1335,7 @@ class User < ApplicationRecord
   # them (older data) is still confirmed. Locks and re-reads the row, so of two confirmations at the same
   # moment only one returns the user (the caller mails it); the other returns nil.
   def confirm_email!
-    with_lock do
+    with_lock(GUARD_LOCK_MODE) do
       unless confirmed?
         self.confirmed = true
         save!(validate: false)
@@ -1513,7 +1525,7 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space. The spaces added and removed are recorded in the change
   # history with `by`, the admin (nothing when none changed); so are those of add_spaces!.
   def assign_spaces!(space_ids, by: nil)
-    recording_space_changes(by) do
+    recording_space_changes(by, space_ids) do
       add_listed_spaces!(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
     end
@@ -1522,7 +1534,7 @@ class User < ApplicationRecord
   # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
   # adding nothing, when a chosen space does not exist.
   def add_spaces!(space_ids, by: nil)
-    recording_space_changes(by) { add_listed_spaces!(space_ids) }
+    recording_space_changes(by, space_ids) { add_listed_spaces!(space_ids) }
   end
 
   def internal?
@@ -1695,6 +1707,13 @@ class User < ApplicationRecord
 
   private
 
+  # An account is never destroyed: its orders, memberships, keys and other history belong to it. It is hidden
+  # instead (soft_delete!, through User.delete_account!).
+  def refuse_destroy
+    errors.add(:base, :never_destroyed)
+    throw :abort
+  end
+
   def serialize_computed_values(hash, cc_balance)
     hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")
     hash["wallet"] = cc_balance || get_total_cc if hash.key?("wallet")
@@ -1729,14 +1748,22 @@ class User < ApplicationRecord
   # Runs the block in a transaction and records the spaces it added and removed, if any. The user row is locked
   # first, so two admins changing the same member's spaces run one after the other and each records only its own
   # change.
-  def recording_space_changes(by)
+  def recording_space_changes(by, space_ids)
     transaction do
-      locked_row.pick(:id)
+      locked_row.load
+      hold_spaces(space_ids)
       before = StaffSpace.where(user_id: id).pluck(:space_id)
       yield
       after = StaffSpace.where(user_id: id).pluck(:space_id)
       record_space_changes(by, added: after - before, removed: before - after)
     end
+  end
+
+  # The spaces this change may touch (those chosen and those assigned now), held before any assignment row is:
+  # deleting a space holds the space and then its assignments, so taking them in the other order could deadlock.
+  # FOR KEY SHARE, which a new assignment takes anyway: only a deletion is waited for.
+  def hold_spaces(space_ids)
+    Space.where(id: space_ids).or(Space.where(id: staff_spaces.select(:space_id))).lock("FOR KEY SHARE").load
   end
 
   # Each space as id and name, as it is named now: the history shows the name it had when it changed.

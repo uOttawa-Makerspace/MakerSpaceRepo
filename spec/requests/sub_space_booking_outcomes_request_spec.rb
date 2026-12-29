@@ -221,7 +221,8 @@ RSpec.describe "Sub space booking outcomes",
     end
   end
 
-  describe "publish", mutant_expression: "SubSpaceBookingController#publish" do
+  describe "publish",
+           mutant_expression: ["SubSpaceBookingController#publish", "SubSpaceBookingController#visibility_notice"] do
     it "sends the admin back to the admin tab" do
       log_in!(admin)
       row = booking(@approved_status)
@@ -229,6 +230,70 @@ RSpec.describe "Sub space booking outcomes",
 
       expect(response).to redirect_to(admin_tab)
       expect(row.reload.public).to be(true)
+    end
+
+    it "says why, and does not say it was made public, when the booking does not save" do
+      log_in!(admin)
+      row = booking(@approved_status)
+      row.update_column(:name, "")
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "true" }
+
+      expect(response).to redirect_to(admin_tab)
+      expect(flash[:alert]).to eq("Name This field is required.")
+      expect(flash[:notice]).to be_nil
+      expect(row.reload.public).to be(false)
+    end
+
+    it "reads a blank value as none sent, which asks for the other visibility" do
+      log_in!(admin)
+      row = booking(@approved_status)
+
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "" }
+      expect(row.reload.public).to be(true)
+      expect(flash[:notice]).to eq("Booking made public successfully.")
+
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: "" }
+      expect(row.reload.public).to be(false)
+      expect(flash[:notice]).to eq("Booking made private successfully.")
+    end
+
+    it "keeps a booking private that is asked to be, as a JSON false too" do
+      log_in!(admin)
+      row = booking(@approved_status)
+      put sub_space_booking_publish_path(sub_space_booking_id: row.id), params: { public: false }, as: :json
+
+      expect(row.reload.public).to be(false)
+    end
+  end
+
+  describe "a deleted booker's name in the admin lists" do
+    it "has no link colour, as it is not a link" do
+      gone = create(:user, :regular_user, name: "Gone Booker", booking_approval: true)
+      [@pending_status, @approved_status, @declined_status].each_with_index do |status, index|
+        booking(status, owner: gone, day: index + 1)
+        booking(status, owner: gone, day: index + 1,
+                        start_time: DateTime.parse("2020-04-0#{index + 1} 10:00"),
+                        end_time: DateTime.parse("2020-04-0#{index + 1} 11:00"))
+      end
+      User.where(id: gone.id).update_all(deleted: true)
+      log_in!(admin)
+
+      get sub_space_booking_index_path
+
+      names = Nokogiri::HTML(response.body).css("#booking-admin-tab td span")
+                      .select { |span| span.text == "Gone Booker (deleted account)" }
+      expect(names.size).to eq(6)
+      expect(names.flat_map(&:classes)).not_to include("text-primary")
+    end
+
+    it "keeps the link colour on a live booker's name" do
+      booking(@approved_status)
+      log_in!(admin)
+
+      get sub_space_booking_index_path
+
+      link = Nokogiri::HTML(response.body).at_css("#booking-admin-tab a[href='#{user_path(booker.username)}']")
+      expect(link.classes).to include("text-decoration-none", "text-primary")
     end
   end
 

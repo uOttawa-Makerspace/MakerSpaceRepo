@@ -38,7 +38,7 @@ class Membership
       # simultaneous purchases share one row. A pending membership has no dates: they are set when it is paid. A
       # reused row is touched: buying again is checkout activity, so it is not expired while the member uses it.
       def claim_pending(user, tier_id)
-        user.with_lock do
+        user.with_lock(User::GUARD_LOCK_MODE) do
           existing = served_pending(user.id, tier_id)
           existing&.touch
           existing || user.memberships.create!(membership_tier_id: tier_id)

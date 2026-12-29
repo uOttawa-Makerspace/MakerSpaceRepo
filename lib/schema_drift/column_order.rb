@@ -19,7 +19,8 @@ module SchemaDrift
     end
 
     def self.reorder(lines, names)
-      moved = lines.grep(COLUMN).sort_by.with_index { |line, at| [ names.index(line[COLUMN, 1]) || names.size, at ] }
+      known, others = lines.grep(COLUMN).partition { |line| names.include?(line[COLUMN, 1]) }
+      moved = known.sort_by { |line| names.index(line[COLUMN, 1]) } + others
       lines.map { |line| line.match?(COLUMN) ? moved.shift : line }.join
     end
   end

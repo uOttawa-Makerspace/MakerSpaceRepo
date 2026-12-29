@@ -254,10 +254,7 @@ en:
               deactivated: "is deactivated"
               deleted: "is deleted"
         key:
-          attributes:
-            base:
-              restrict_dependent_destroy:
-                has_many: "This key has transactions and cannot be deleted. Revoke it if someone holds it, then mark it as lost, broken or unrecoverable instead."
+          never_destroyed: "A key is kept for its history and cannot be deleted."
         locker:
           attributes:
             base:

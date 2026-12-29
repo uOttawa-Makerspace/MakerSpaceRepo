@@ -19,12 +19,16 @@ module DisplayUserHelper
 
   # A link to the profile; a deleted account's profile is for admins only, so it is plain text
   # (in a span carrying the same class, when one is given, so it looks like the live links).
-  def staff_user_link(user, attribute: :name, **options)
+  # link_class is for what only a link may look like, such as the link colour; the plain name does not get it.
+  def staff_user_link(user, attribute: :name, link_class: nil, **options)
     return if user.nil?
 
     label = staff_user_name(user, attribute: attribute)
-    return link_to(label, user_path(user.username), **options) unless user.deleted?
-
-    options[:class] ? content_tag(:span, label, class: options[:class]) : label
+    if user.deleted?
+      options[:class] ? content_tag(:span, label, class: options[:class]) : label
+    else
+      classes = class_names(options[:class], link_class).presence
+      link_to(label, user_path(user.username), **options, class: classes)
+    end
   end
 end

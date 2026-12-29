@@ -17,9 +17,10 @@ require_relative "../lib/rubocop_offense_counts"
 ROOT = File.expand_path("..", __dir__)
 BASELINE = File.join(ROOT, "config", "ruby-lint-baseline.txt")
 
-# RuboCop exits with 1 when it finds offences and 2 when it, or one of its cops, crashed.
+# RuboCop exits with 1 when it finds offences and 2 when it, or one of its cops, crashed. A checkout inside another
+# one (a worktree) takes no excludes from the outer one, which would leave it no file to inspect.
 def rubocop_report
-  out, err, status = Open3.capture3("bundle", "exec", "rubocop", "--format", "json", chdir: ROOT)
+  out, err, status = Open3.capture3("bundle", "exec", "rubocop", "--ignore-parent-exclusion", "--format", "json", chdir: ROOT)
   json = out[/\{.*\}/m]
   abort("ruby-lint: rubocop did not run\n#{err}#{out}") unless json && [0, 1].include?(status.exitstatus)
 

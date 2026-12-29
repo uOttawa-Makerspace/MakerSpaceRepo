@@ -66,7 +66,7 @@ class VolunteerTaskRequest < ApplicationRecord
   # again). Decided under the member's row lock, as pay_award does, so two asks at the same moment store one.
   # Returns the new request, unsaved with its errors when it could not be saved, or nil when there already is one.
   def self.file_for(user, volunteer_task)
-    user.with_lock do
+    user.with_lock(User::GUARD_LOCK_MODE) do
       asked = where(user: user, volunteer_task: volunteer_task, approval: [nil, true])
       new(user: user, volunteer_task: volunteer_task).tap(&:save) unless asked.exists?
     end

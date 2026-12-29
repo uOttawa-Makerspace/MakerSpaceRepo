@@ -194,39 +194,20 @@ class Admin::SpacesController < AdminAreaController
     end
 
     space_id = params[:space_id]
-    calendar_urls = Array(params[:staff_needed_calendar])
-    calendar_names = Array(params[:staff_needed_calendar_name])
-    calendar_colors = Array(params[:staff_needed_calendar_color])
-    calendar_roles = Array(params[:staff_needed_calendar_role])
-
-    open_hours_count = calendar_roles.count { |r| r == "open_hours" }
+    open_hours_count = Array(params[:staff_needed_calendar_role]).count("open_hours")
     if open_hours_count > 1
       flash[:alert] = t("admin_area.spaces.flash.one_open_hours")
       return redirect_back(fallback_location: root_path)
     end
 
     begin
-      StaffNeededCalendar.transaction do
-        StaffNeededCalendar.where(space_id: space_id).destroy_all
-
-        calendar_urls.each_with_index do |url, i|
-          next if url.blank?
-
-          StaffNeededCalendar.create!(
-            name: calendar_names[i],
-            color: calendar_colors[i],
-            role: calendar_roles[i].presence,
-            space_id: space_id,
-            calendar_url: url
-          )
-        end
-      end
+      StaffNeededCalendar.replace_for_space!(space_id, submitted_calendars)
     rescue ActiveRecord::RecordInvalid => e
       flash[:alert] = validation_message(e.record, "failed_saves.calendars")
       return redirect_back(fallback_location: root_path)
     end
 
-    ImportedCalendar.forget_failures(calendar_urls)
+    ImportedCalendar.forget_failures(Array(params[:staff_needed_calendar]))
     ImportedCalendarRefreshJob.perform_later(space_id: space_id)
     flash[:notice] = t("admin_area.spaces.flash.calendars_updated")
     redirect_back(fallback_location: root_path)
@@ -250,6 +231,16 @@ class Admin::SpacesController < AdminAreaController
   end
 
   private
+
+  # The calendar rows of the space page's form that have a link, in the order submitted.
+  def submitted_calendars
+    urls, names, colors, roles =
+      %i[staff_needed_calendar staff_needed_calendar_name staff_needed_calendar_color staff_needed_calendar_role]
+        .map { |field| Array(params[field]) }
+    urls.zip(names, colors, roles).filter_map do |url, name, color, role|
+      { calendar_url: url, name: name, color: color, role: role.presence } if url.present?
+    end
+  end
 
   # A second admin's confirmation deletes the space; otherwise this admin's request is recorded, unless the space
   # has history it must not lose, which is said at once (so nobody waits for a second admin to be told). A request

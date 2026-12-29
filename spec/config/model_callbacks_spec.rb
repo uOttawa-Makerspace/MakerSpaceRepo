@@ -166,9 +166,9 @@ RSpec.describe "Model callbacks" do
   # conditions reads Rails' private @if/@unless: if a Rails upgrade changes them, this fails instead of the check
   # below passing with nothing to check.
   it "reads the conditions of a callback that has one" do
-    coupon = found.find { |entry| entry["model"] == "CouponCode" && entry["method"] == "refuse_deletion_once_claimed" }
+    rental = found.find { |entry| entry["model"] == "LockerRental" && entry["method"] == "set_cancellation_date" }
 
-    expect(coupon["conditions"]).to eq(["unless destroyed_by_association"])
+    expect(rental["conditions"]).to eq(["if cancelled?"])
   end
 
   it "says, for every conditional callback, whether the side-effects spec takes it" do

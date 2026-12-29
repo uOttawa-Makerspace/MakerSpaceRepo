@@ -8,6 +8,10 @@ Read this before you write or change a spec, or when a spec fails. The "Tests" s
 - A fix comes with a spec that fails without it. Check that it does: revert the fix, run the spec, see it fail, put the fix back.
 - A pin that starts failing means behaviour changed. Do not edit seeds, factories or shared fixtures to make it pass again; either the change is wrong or the pin needs a deliberate, explained update.
 
+## Migrations
+
+Run a migration with `.migrate(:up)` and `.migrate(:down)`, not `.new.up`, `.new.down` or `public_send`: only `migrate` tells `strong_migrations` which way it goes, so otherwise it checks a newer migration's `down`, which a real rollback does not.
+
 ## Roles: one spec per role that matters
 
 For every action you add, or whose gate, model predicate, params or response you change, cover:

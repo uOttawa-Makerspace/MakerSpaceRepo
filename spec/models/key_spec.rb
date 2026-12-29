@@ -11,7 +11,7 @@ RSpec.describe Key, type: :model do
     end
 
     context "has_many" do
-      it { should have_many(:key_transactions).dependent(:restrict_with_error) }
+      it { should have_many(:key_transactions) }
     end
   end
 
@@ -204,27 +204,30 @@ RSpec.describe Key, type: :model do
     end
   end
 
-  describe "deletion" do
+  describe "destroying a key", mutant_expression: "Key#refuse_destroy" do
     let(:holder) { create(:user, :staff) }
     let!(:key) { create(:key, :regular_key_type, :inventory_status, space: create(:space)) }
+    let(:refusal) { "A key is kept for its history and cannot be deleted." }
 
-    it "is refused while the key has a transaction, even a returned one, and keeps both" do
-      create(:key_transaction, :returned, key: key, user: holder)
-
-      expect { key.destroy }.not_to(change { [Key.count, KeyTransaction.count] })
-      expect(key.errors.full_messages).to match([start_with("This key has transactions and cannot be deleted.")])
+    it "is refused for a key that was never handed out" do
+      expect(key.destroy).to be(false)
+      expect(key.errors.full_messages).to eq([refusal])
+      expect { key.destroy! }.to raise_error(ActiveRecord::RecordNotDestroyed)
+      expect(described_class.exists?(key.id)).to be(true)
     end
 
-    it "sees a transaction saved after the key's transactions were loaded" do
-      key.key_transactions.to_a
-      create(:key_transaction, key_id: key.id, user: holder)
+    it "is refused for a key with transactions, which all stay" do
+      transaction = create(:key_transaction, :returned, key: key, user: holder)
 
       expect(key.destroy).to be(false)
-      expect(key.errors.full_messages).to match([start_with("This key has transactions and cannot be deleted.")])
+      expect(key.errors.full_messages).to eq([refusal])
+      expect(KeyTransaction.exists?(transaction.id)).to be(true)
     end
 
-    it "deletes a key that was never handed out" do
-      expect { key.destroy }.to change(Key, :count).by(-1)
+    it "says so in French" do
+      message = I18n.with_locale(:fr) { key.destroy || key.errors.full_messages.join }
+
+      expect(message).to eq("Une clé est conservée pour son historique et ne peut pas être supprimée.")
     end
   end
 

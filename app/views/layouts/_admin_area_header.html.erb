@@ -13,6 +13,10 @@
         <%= link_to t('admin.membership_tiers'), admin_memberships_path, class: 'dropdown-item' %>
         <%= link_to t('admin.integration_health'), admin_integration_health_path, class: 'dropdown-item' %>
         <%= link_to t('admin.recorded_errors'), admin_recorded_errors_path, class: 'dropdown-item' %>
+        <% if current_user.admin? %>
+          <%= link_to t('table_names.users'), admin_users_path, class: 'dropdown-item' %>
+          <%= link_to t('admin_changes.title'), admin_admin_changes_path, class: 'dropdown-item' %>
+        <% end %>
       </div>
     </li>
 

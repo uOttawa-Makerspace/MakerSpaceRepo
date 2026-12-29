@@ -8,7 +8,7 @@ require "rails_helper"
 RSpec.describe "Staff dashboard import_excel",
   type: :request,
   mutant_expression: ["StaffDashboardController#import_excel", "StaffDashboardController#read_spreadsheet",
-                      "StaffDashboardController#listed_labels"] do
+                      "StaffDashboardController#listed_labels", "StaffDashboardController#sign_in_listed_users"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:space) { create(:space) }
@@ -262,7 +262,7 @@ RSpec.describe "Staff dashboard import_excel",
 
     it "does not hide a bug while signing a listed user in: the error page is shown and no notice is set" do
       create(:user, :regular_user, username: "willfail")
-      allow(LabSession).to receive(:sign_in).and_raise(NoMethodError, "undefined method 'x'")
+      allow(LabSession).to receive(:create!).and_raise(NoMethodError, "undefined method 'x'")
 
       import([["willfail"]])
 
@@ -272,7 +272,7 @@ RSpec.describe "Staff dashboard import_excel",
 
     it "shows a reference and no exception text when signing in fails in the database" do
       create(:user, :regular_user, username: "willfail")
-      allow(LabSession).to receive(:sign_in).and_raise(ActiveRecord::StatementInvalid, "secret sql detail")
+      allow(LabSession).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, "secret sql detail")
       allow(Rails.error).to receive(:report)
 
       import([["willfail"]])
