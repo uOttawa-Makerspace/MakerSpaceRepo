@@ -67,21 +67,28 @@ RSpec.describe Space, "rows written under concurrency", type: :model do
     def park_deletion(paused, resume)
       allow_any_instance_of(described_class).to receive(:blocking_records).and_wrap_original do |original|
         original.call.tap do
-          paused << true
+          paused << database_session
           ThreadPause.park(resume)
         end
       end
     end
 
-    def race_against_deletion(&change)
+    # The thread that deletes the space, parked with the space held, and the id of its database session.
+    def hold_deletion(resume)
       paused = Queue.new
-      resume = Queue.new
       park_deletion(paused, resume)
       deleting = in_thread { described_class.find(space.id).destroy! }
-      ThreadPause.await(paused, "the deletion")
+      [deleting, ThreadPause.await(paused, "the deletion")]
+    end
+
+    def race_against_deletion(&change)
+      resume = Queue.new
+      deleting, session = hold_deletion(resume)
       changing = in_thread(&change)
-      release_once_waited_for(resume, Queue.new)
-      [deleting.value, changing.value]
+      met = release_once_waited_for(session, resume, Queue.new)
+      results = [deleting.value, changing.value]
+      expect(met).to be(true)
+      results
     end
 
     it "deletes the space, and refuses the move for the one put into it" do
