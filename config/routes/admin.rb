@@ -197,6 +197,7 @@ namespace :admin do
   resources :events, only: [:create, :update] do
     collection do
       get 'json/:id', to: 'events#json', as: :json
+      get 'drafts/:id', to: 'events#drafts', as: :drafts
       patch :publish
       delete :delete_drafts
       post :copy

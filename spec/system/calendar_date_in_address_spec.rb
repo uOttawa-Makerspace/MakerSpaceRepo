@@ -24,6 +24,12 @@ RSpec.describe "The date in a calendar's address", type: :system do
     (today + (count * 7)).beginning_of_week(:sunday)
   end
 
+  # A draft of the week of 23 March 2025, without which the publish menu offers nothing to confirm.
+  def draft_in_the_week_of_23_march
+    start = Time.zone.local(2025, 3, 25, 10)
+    create(:event, :draft, space: space, start_time: start, end_time: start + 1.hour)
+  end
+
   def expect_week_of(day)
     expect(page).to have_css("#calendar .fc-timegrid-col[data-date='#{day.iso8601}']", visible: :all)
   end
@@ -135,6 +141,7 @@ RSpec.describe "The date in a calendar's address", type: :system do
   end
 
   it "comes back to the week after publishing its drafts", js: true, skip_bullet: true do
+    draft_in_the_week_of_23_march
     log_in_as(admin, to: admin_calendar_index_path(date: "2025-03-18"))
     admin_calendar_is_shown(Date.new(2025, 3, 18))
     press("next")
@@ -148,6 +155,7 @@ RSpec.describe "The date in a calendar's address", type: :system do
   end
 
   it "leaves the calendar on one Back after its drafts are published", js: true, skip_bullet: true do
+    draft_in_the_week_of_23_march
     # a page with no live connection: one would log an error as the browser puts it aside
     log_in_as(admin, to: admin_announcements_path)
     visit admin_calendar_index_path(date: "2025-03-18")

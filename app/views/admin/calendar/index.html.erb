@@ -18,7 +18,8 @@
     controller: "admin-calendar",
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
     admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
-    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id)
+    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id),
+    admin_calendar_drafts_url_value: drafts_admin_events_path(id: @space_id)
   }) if @space_id %>>
 <section id="calendar_container" data-admin-calendar-target="container">
     <div class="row">
@@ -30,25 +31,27 @@
             <%= render "sidebar" if @space_id %>
             <div class="my-4">
                 <%= form_with url: "/admin/events/publish", method: :patch, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
-                    <button id="publish_drafts_button" type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="publishDrafts">
+                    <button id="publish_drafts_button" type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="publishDrafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="publish">
                         <%= t("calendar_texts.publish_drafts.time_grid_week") %>
                     </button>
                     <%= hidden_field_tag :space_id, @space_id %>
                     <%= hidden_field_tag :view_start_date, nil, class: "view_start_date", data: { admin_calendar_target: "viewStart" } %>
                     <%= hidden_field_tag :view_end_date, nil, class: "view_end_date", data: { admin_calendar_target: "viewEnd" } %>
-                    <div class="dropdown-menu">
-                        <%= submit_tag t("admin.calendar_page.confirm_publish"), class: "dropdown-item py-2" %>
+                    <div class="dropdown-menu w-100">
+                        <p class="dropdown-item-text mb-1" role="status" data-question></p>
+                        <%= submit_tag t("admin.calendar_page.confirm_publish"), class: "dropdown-item py-2", hidden: true %>
                     </div>
                 <% end %>
                 <%= form_with url: "/admin/events/delete_drafts", method: :delete, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
-                    <button id="delete_drafts_button" type="button" class="btn btn-danger dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="deleteDrafts">
+                    <button id="delete_drafts_button" type="button" class="btn btn-danger dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="deleteDrafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="delete">
                         <%= t("calendar_texts.delete_drafts.time_grid_week") %>
                     </button>
                     <%= hidden_field_tag :space_id, @space_id %>
                     <%= hidden_field_tag :view_start_date, nil, class: "view_start_date", data: { admin_calendar_target: "viewStart" } %>
                     <%= hidden_field_tag :view_end_date, nil, class: "view_end_date", data: { admin_calendar_target: "viewEnd" } %>
-                    <div class="dropdown-menu">
-                        <%= submit_tag t("admin.calendar_page.confirm_delete"), class: "dropdown-item py-2" %>
+                    <div class="dropdown-menu w-100">
+                        <p class="dropdown-item-text mb-1" role="status" data-question></p>
+                        <%= submit_tag t("admin.calendar_page.confirm_delete"), class: "dropdown-item py-2", hidden: true %>
                     </div>
                 <% end %>
                 <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#copyEventsModal">

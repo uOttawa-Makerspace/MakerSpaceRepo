@@ -110,10 +110,16 @@ const { default: AdminCalendar } =
 const box = (target, id, value, action, { checked = true, color } = {}) =>
   `<input type="checkbox" id="${id}" value="${value}" ${checked ? "checked" : ""} ${color ? `data-color="${color}"` : ""} data-admin-calendar-target="${target}" data-action="admin-calendar#${action}">`;
 
+// A drafts button with its menu, as the page draws it.
+const draftsForm = (kind) => `<form>
+  <button type="button" id="${kind}" data-admin-calendar-target="${kind}Drafts" data-action="show.bs.dropdown->admin-calendar#countDrafts hide.bs.dropdown->admin-calendar#forgetQuestion" data-admin-calendar-kind-param="${kind}"></button>
+  <input type="hidden" name="view_start_date" value="2027-03-14T00:00:00"><input type="hidden" name="view_end_date" value="2027-03-21T00:00:00">
+  <p data-question></p><input type="submit" hidden></form>`;
+
 function page({ hidden = {}, lang = "en" } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
-<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7">
+<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7">
   <section id="calendar_container" data-admin-calendar-target="container" style="display:none">
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
@@ -128,8 +134,8 @@ function page({ hidden = {}, lang = "en" } = {}) {
     ${box("eventType", "checkbox-shift", "shift", "toggleEventType", { checked: shown("hidden_events", "shift") })}
     ${box("eventType", "checkbox-training", "training", "toggleEventType")}
     ${box("importedCalendar", "checkbox-cal1", "cal1", "toggleImportedCalendar")}
-    <button id="publish" data-admin-calendar-target="publishDrafts"></button>
-    <button id="delete" data-admin-calendar-target="deleteDrafts"></button>
+    ${draftsForm("publish")}
+    ${draftsForm("delete")}
     <input class="view_start_date" data-admin-calendar-target="viewStart"><input class="view_end_date" data-admin-calendar-target="viewEnd">
     <div id="calendar" data-admin-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </section>
@@ -228,6 +234,9 @@ const imported = [
   },
 ];
 
+// What the drafts address answers: the ids of the drafts each button would act on.
+let drafts;
+
 let fetchMock;
 function stubFetch({ ok = true } = {}) {
   fetchMock = vi.fn(async (url) => {
@@ -235,11 +244,14 @@ function stubFetch({ ok = true } = {}) {
       ? events
       : url.includes("unavailabilities_json")
         ? staff
-        : imported;
+        : url.startsWith("/admin/events/drafts/")
+          ? drafts
+          : imported;
     return {
       ok,
       status: ok ? 200 : 500,
       json: async () => structuredClone(body),
+      text: async () => JSON.stringify(body),
     };
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -290,6 +302,7 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
   globalThis.requestAnimationFrame = (fn) => fn();
+  drafts = { publish: [], delete: [] };
   stubFetch();
 });
 
@@ -832,5 +845,323 @@ describe("calendar options", () => {
     expect(document.querySelector("[data-user-id]").textContent).toBe(
       `${(1.5).toLocaleString()} hrs`,
     );
+  });
+});
+
+describe("the question of a drafts button", () => {
+  const question = (kind) => $(kind).form.querySelector("[data-question]");
+  const confirm = (kind) =>
+    /** @type {HTMLInputElement} */ (
+      $(kind).form.querySelector("[type=submit]")
+    );
+  async function open(kind) {
+    $(kind).dispatchEvent(new Event("show.bs.dropdown", { bubbles: true }));
+    await settle();
+  }
+  // Draws an element for a row, as FullCalendar does.
+  function draw(
+    calendar,
+    id,
+    {
+      source = "events",
+      isMirror = false,
+      into = $("calendar"),
+      draft = true,
+    } = {},
+  ) {
+    const el = document.createElement("a");
+    into.append(el);
+    calendar.options.eventDidMount({
+      el,
+      isMirror,
+      event: {
+        id,
+        title: id,
+        source: { id: source },
+        extendedProps: { draft },
+      },
+    });
+    return el;
+  }
+
+  it("asks the server about the dates the form will send, offering nothing until it answers", async () => {
+    await boot();
+    fetchMock.mockClear();
+    drafts.publish = ["event-1"];
+    $("publish").dispatchEvent(
+      new Event("show.bs.dropdown", { bubbles: true }),
+    );
+    await Promise.resolve();
+
+    expect(question("publish").textContent).toBe("Counting drafts…");
+    expect(confirm("publish").hidden).toBe(true);
+    await settle();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/admin/events/drafts/7?view_start_date=2027-03-14T00%3A00%3A00&view_end_date=2027-03-21T00%3A00%3A00",
+    ]);
+  });
+
+  it("says how many drafts there are and offers to go on, with no word about any off screen", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1");
+    draw(calendar, "event-2");
+    drafts.publish = ["event-1", "event-2"];
+    await open("publish");
+
+    expect(question("publish").textContent).toBe("Publish 2 drafts?");
+    expect(confirm("publish").hidden).toBe(false);
+  });
+
+  it("uses the singular and the drafts of its own button", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1");
+    drafts.publish = ["event-1", "event-2"];
+    drafts.delete = ["event-1"];
+    await open("delete");
+
+    expect(question("delete").textContent).toBe("Delete 1 draft?");
+    expect(confirm("delete").hidden).toBe(false);
+  });
+
+  it("counts as not on screen each draft the calendar has no element for", async () => {
+    const calendar = await boot();
+    // a repeating draft drawn twice, one removed again, and elements that are not the draft itself
+    draw(calendar, "event-1");
+    draw(calendar, "event-1");
+    draw(calendar, "event-2").remove();
+    draw(calendar, "event-3", { source: "imported" });
+    draw(calendar, "event-4", { isMirror: true });
+    draw(calendar, "event-5", { into: document.body });
+    drafts.publish = ["event-1", "event-2", "event-3", "event-4", "event-5"];
+    drafts.delete = ["event-1", "event-2"];
+
+    await open("publish");
+    expect(question("publish").textContent).toBe(
+      "Publish 5 drafts? 4 drafts are not on screen and are included.",
+    );
+    await open("delete");
+    expect(question("delete").textContent).toBe(
+      "Delete 2 drafts? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("counts as not on screen a draft drawn as published, taken back since", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1", { draft: false });
+    drafts.publish = ["event-1"];
+    await open("publish");
+
+    expect(question("publish").textContent).toBe(
+      "Publish 1 draft? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("says there is nothing to act on instead of asking", async () => {
+    await boot();
+    await open("publish");
+    await open("delete");
+
+    expect(question("publish").textContent).toBe(
+      "No drafts start in the dates shown. To publish a repeating draft, go to the date it starts on.",
+    );
+    expect(question("delete").textContent).toBe(
+      "No drafts to delete start in the dates shown. Repeating drafts cannot be deleted here.",
+    );
+    expect(confirm("publish").hidden).toBe(true);
+    expect(confirm("delete").hidden).toBe(true);
+  });
+
+  it("asks in French, with its plural forms", async () => {
+    const calendar = await boot({ lang: "fr" });
+    draw(calendar, "event-3");
+    drafts.publish = ["event-1"];
+    drafts.delete = ["event-1", "event-2", "event-3"];
+
+    await open("publish");
+    expect(question("publish").textContent).toBe(
+      "Publier 1 brouillon? 1 brouillon n'est pas à l'écran et sera inclus.",
+    );
+    await open("delete");
+    expect(question("delete").textContent).toBe(
+      "Supprimer 3 brouillons? 2 brouillons ne sont pas à l'écran et seront inclus.",
+    );
+    drafts.publish = [];
+    drafts.delete = [];
+    await open("publish");
+    expect(question("publish").textContent).toBe(
+      "Aucun brouillon ne commence aux dates affichées. Pour publier un brouillon récurrent, allez à la date où il commence.",
+    );
+    await open("delete");
+    expect(question("delete").textContent).toBe(
+      "Aucun brouillon à supprimer ne commence aux dates affichées. Les brouillons récurrents ne peuvent pas être supprimés ici.",
+    );
+  });
+
+  it("offers nothing when the count cannot be had", async () => {
+    await boot();
+    stubFetch({ ok: false });
+    await open("publish");
+
+    expect(question("publish").textContent).toBe(
+      "The drafts could not be counted. Close this menu and try again.",
+    );
+    expect(confirm("publish").hidden).toBe(true);
+  });
+
+  it("takes back an earlier offer while it counts again", async () => {
+    await boot();
+    drafts.publish = ["event-1"];
+    await open("publish");
+    expect(confirm("publish").hidden).toBe(false);
+    stubFetch({ ok: false });
+    await open("publish");
+
+    expect(confirm("publish").hidden).toBe(true);
+  });
+
+  // Asks twice, the first answer arriving after the second.
+  async function openTwiceAnsweringFirstLast(firstAnswer) {
+    let answerFirst;
+    const answers = fetchMock.getMockImplementation();
+    fetchMock.mockImplementationOnce(
+      (url) =>
+        new Promise((resolve, reject) => {
+          answerFirst = () => firstAnswer({ url, answers, resolve, reject });
+        }),
+    );
+    await open("publish");
+    drafts.publish = ["event-1"];
+    await open("publish");
+    drafts.publish = [];
+    await answerFirst();
+    await settle();
+  }
+
+  it("drops an answer that arrives after a newer question", async () => {
+    await boot();
+    await openTwiceAnsweringFirstLast(async ({ url, answers, resolve }) =>
+      resolve(await answers(url)),
+    );
+
+    expect(question("publish").textContent).toBe(
+      "Publish 1 draft? 1 draft is not on screen and is included.",
+    );
+    expect(confirm("publish").hidden).toBe(false);
+  });
+
+  it("drops a failure that arrives after a newer question", async () => {
+    await boot();
+    await openTwiceAnsweringFirstLast(({ reject }) =>
+      reject(new TypeError("connection lost")),
+    );
+
+    expect(question("publish").textContent).toBe(
+      "Publish 1 draft? 1 draft is not on screen and is included.",
+    );
+    expect(confirm("publish").hidden).toBe(false);
+  });
+
+  // Plays FullCalendar's part: its feeds start or finish loading.
+  async function loading(calendar, isLoading) {
+    calendar.options.loading?.(isLoading);
+    await settle();
+  }
+
+  it("says the number and offers to go on only once the calendar has loaded", async () => {
+    const calendar = await boot();
+    drafts.publish = ["event-1"];
+    await loading(calendar, true);
+    await open("publish");
+
+    expect(question("publish").textContent).toBe("Counting drafts…");
+    expect(confirm("publish").hidden).toBe(true);
+    draw(calendar, "event-1");
+    await loading(calendar, false);
+    expect(question("publish").textContent).toBe("Publish 1 draft?");
+    expect(confirm("publish").hidden).toBe(false);
+  });
+
+  it("writes the open menu again when what is drawn has been loaded again", async () => {
+    const calendar = await boot();
+    const el = draw(calendar, "event-1");
+    drafts.delete = ["event-1"];
+    await open("delete");
+    el.remove();
+    await loading(calendar, false);
+
+    expect(question("delete").textContent).toBe(
+      "Delete 1 draft? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("writes nothing more in a menu that has been closed", async () => {
+    const calendar = await boot();
+    drafts.publish = ["event-1"];
+    await loading(calendar, true);
+    await open("publish");
+    $("publish").dispatchEvent(
+      new Event("hide.bs.dropdown", { bubbles: true }),
+    );
+    await loading(calendar, false);
+
+    expect(question("publish").textContent).toBe("Counting drafts…");
+    expect(confirm("publish").hidden).toBe(true);
+  });
+
+  it("keeps the open menu when the other one closes", async () => {
+    const calendar = await boot();
+    drafts.delete = ["event-1"];
+    await loading(calendar, true);
+    await open("delete");
+    $("publish").dispatchEvent(
+      new Event("hide.bs.dropdown", { bubbles: true }),
+    );
+    await loading(calendar, false);
+
+    expect(question("delete").textContent).toBe(
+      "Delete 1 draft? 1 draft is not on screen and is included.",
+    );
+  });
+
+  it("keeps saying the count failed when the calendar finishes loading", async () => {
+    const calendar = await boot();
+    stubFetch({ ok: false });
+    await open("publish");
+    await loading(calendar, false);
+
+    expect(question("publish").textContent).toBe(
+      "The drafts could not be counted. Close this menu and try again.",
+    );
+    expect(confirm("publish").hidden).toBe(true);
+  });
+
+  it("counts again for the open menu after a dialog saved", async () => {
+    const calendar = await boot();
+    draw(calendar, "event-1");
+    drafts.delete = ["event-1"];
+    await open("delete");
+    let answer;
+    const answers = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url) =>
+      url.startsWith("/admin/events/drafts/")
+        ? new Promise((resolve) => (answer = () => resolve(answers(url))))
+        : answers(url),
+    );
+    drafts.delete = ["event-1", "event-2"];
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<span data-controller="calendar-saved" data-calendar-saved-admin-calendar-outlet="[data-controller~=admin-calendar]"></span>`,
+    );
+    await loading(calendar, true);
+    draw(calendar, "event-2");
+    await loading(calendar, false);
+    expect(question("delete").textContent).toBe("Counting drafts…");
+    expect(confirm("delete").hidden).toBe(true);
+    answer();
+    await settle();
+
+    expect(question("delete").textContent).toBe("Delete 2 drafts?");
+    expect(confirm("delete").hidden).toBe(false);
   });
 });

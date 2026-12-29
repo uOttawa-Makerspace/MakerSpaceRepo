@@ -8,8 +8,10 @@ import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import { applyEventBackground } from "../src/calendar_background.js";
 import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
+import { draftQuestion } from "../src/draft_question.js";
 import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
+import { requestJson } from "../src/request_error.js";
 
 // Titles and descriptions come from imported calendars, so they are text, never markup.
 const escapeHtml = (text) =>
@@ -58,6 +60,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   eventsUrlValue: string,
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
+  draftsUrlValue: string,
 }} */ (/** @type {unknown} */ (Controller));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -85,9 +88,13 @@ export default class extends TypedController {
     eventsUrl: String,
     unavailabilitiesUrl: String,
     importedUrl: String,
+    draftsUrl: String,
   };
 
   connect() {
+    // the open drafts menu, and whether a feed of the calendar is loading
+    this.menu = null;
+    this.loading = false;
     this.paintFilters();
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
@@ -179,11 +186,15 @@ export default class extends TypedController {
     );
   }
 
-  // The dialog saved or deleted: close it and ask the feeds again.
+  // The dialog saved or deleted: close it and ask the feeds again, and the
+  // server about the drafts of a menu opened meanwhile.
   saved() {
     closeSaved(this.dialogTarget);
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
+    if (!this.menu) return;
+    const { toggle: target, kind } = this.menu;
+    this.countDrafts({ target, params: { kind } });
   }
 
   toggleStaff({ target }) {
@@ -260,6 +271,7 @@ export default class extends TypedController {
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
+      loading: (isLoading) => this.setLoading(isLoading),
       eventsSet: (events) => this.showHours(events),
       eventSources: [...this.edited, this.importedSource()],
     };
@@ -275,8 +287,91 @@ export default class extends TypedController {
     );
   }
 
+  // Says, in the menu of a drafts button as it opens, how many drafts it will
+  // act on and how many of those are not on screen. The server is asked each
+  // time: the page may not hold every draft, or be up to date. An answer, or a
+  // failure, for a menu since closed or opened again is dropped.
+  async countDrafts({ target, params: { kind } }) {
+    const form = target.closest("form");
+    const menu = (this.menu = {
+      toggle: target,
+      kind,
+      ids: null,
+      question: form.querySelector("[data-question]"),
+      confirm: form.querySelector("[type=submit]"),
+    });
+    this.writeQuestion();
+    try {
+      const ids = (await this.draftsOf(form))[kind];
+      if (menu !== this.menu) return;
+      menu.ids = ids;
+      this.writeQuestion();
+    } catch (error) {
+      console.error(error);
+      if (menu !== this.menu) return;
+      this.menu = null;
+      menu.question.textContent = this.texts.draftQuestion.failed;
+    }
+  }
+
+  forgetQuestion({ target }) {
+    if (this.menu?.toggle === target) this.menu = null;
+  }
+
+  // While a feed loads, FullCalendar leaves the earlier events drawn, so what
+  // is on screen is not known until it has finished.
+  setLoading(isLoading) {
+    this.loading = isLoading;
+    // FullCalendar 6.1.20 calls this before it redraws, in the same call.
+    queueMicrotask(() => this.writeQuestion());
+  }
+
+  // The sentence of the open menu. The button that acts is offered only with a
+  // sentence that counts at least one draft.
+  writeQuestion() {
+    if (!this.menu) return;
+    const { kind, ids, question, confirm } = this.menu;
+    const words = this.texts.draftQuestion;
+    const known = ids !== null && !this.loading;
+    confirm.hidden = !known || ids.length === 0;
+    question.textContent = known
+      ? draftQuestion(
+          ids.length,
+          this.offScreen(ids),
+          { ...words[kind], hidden: words.hidden },
+          this.element.ownerDocument.documentElement.lang || undefined,
+        )
+      : words.counting;
+  }
+
+  // The drafts of the dates the form will send.
+  draftsOf(form) {
+    const range = new URLSearchParams(
+      ["view_start_date", "view_end_date"].map((name) => [
+        name,
+        form.querySelector(`[name=${name}]`).value,
+      ]),
+    );
+    return requestJson(
+      `${this.draftsUrlValue}?${range}`,
+      { headers: { Accept: "application/json" } },
+      { requireBody: true },
+    );
+  }
+
+  // How many of these events the calendar has drawn nothing for.
+  offScreen(ids) {
+    const drawn = new Set(
+      [...this.calendarTarget.querySelectorAll("[data-event-id]")].map(
+        (el) => /** @type {HTMLElement} */ (el).dataset.eventId,
+      ),
+    );
+    return ids.filter((id) => !drawn.has(id)).length;
+  }
+
   // Fades the event in, gives it a tooltip and the staff colours.
   decorate(info) {
+    this.markDrawn(info);
     requestAnimationFrame(() => info.el.classList.add("fade-in"));
     const { description } = info.event.extendedProps;
     new Tooltip(info.el, {
@@ -288,6 +383,18 @@ export default class extends TypedController {
     applyEventBackground(info.el, info.event.extendedProps.background);
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
+    }
+  }
+
+  // Names a draft on its element, which offScreen looks for. Only rows of the
+  // events feed: an imported calendar picks its own ids.
+  markDrawn({ el, event, isMirror }) {
+    if (
+      !isMirror &&
+      event.source?.id === "events" &&
+      event.extendedProps.draft
+    ) {
+      el.dataset.eventId = event.id;
     }
   }
 

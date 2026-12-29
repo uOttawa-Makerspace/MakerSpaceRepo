@@ -166,6 +166,7 @@ RSpec.describe "Admin events outcomes", type: :request do
   describe "deleting the drafts of the shown range",
     mutant_expression: %w[
       Admin::EventsController#delete_drafts Admin::EventsController#parse_view_range
+      Admin::EventsController#shown_starts
       Admin::EventsController#parse_view_time Admin::EventsController#view_range_action?
     ] do
     let(:from) { Time.utc(2027, 4, 1, 4) }
