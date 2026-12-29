@@ -16,6 +16,7 @@ export default defineConfig({
     coverage: {
       provider: "istanbul",
       include: ["app/javascript/**/*.{js,ts}"],
+      exclude: ["app/javascript/**/*.d.ts"],
       reportsDirectory: "coverage/js",
       reporter: ["text-summary", "json-summary", "html"],
       // the floor of the measured figures; raise them as coverage rises

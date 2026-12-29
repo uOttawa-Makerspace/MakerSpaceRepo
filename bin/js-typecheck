@@ -1,10 +1,14 @@
 #!/usr/bin/env node
-// Type-checks app/javascript with tsc (allowJs + checkJs, see tsconfig.json) and
-// fails only on errors that are not in the committed baseline.
+// Type-checks app/javascript with tsc. Two passes:
 //
-// An error is fingerprinted as file + TS code + message, with no line numbers,
-// so moving code around does not create "new" errors. The baseline keeps a count
-// per fingerprint; a fingerprint may only occur as often as it does there.
+//  - TypeScript files (tsconfig.strict.json: strict) must have no error at all.
+//  - Everything else (tsconfig.json: allowJs + checkJs, not strict) fails only
+//    on errors that are not in the committed baseline.
+//
+// A baselined error is fingerprinted as file + TS code + message, with no line
+// numbers, so moving code around does not create "new" errors. The baseline
+// keeps a count per fingerprint; a fingerprint may only occur as often as it
+// does there.
 //
 //   bin/js-typecheck           fail on new errors (what CI runs)
 //   bin/js-typecheck --update  rewrite the baseline from the current errors
@@ -17,26 +21,52 @@ const root = path.resolve(__dirname, "..");
 const baselinePath = path.join(root, "config", "js-typecheck-baseline.txt");
 const tsc = path.join(root, "node_modules", ".bin", "tsc");
 
-const run = spawnSync(tsc, ["-p", "tsconfig.json", "--pretty", "false"], {
-  cwd: root,
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
-});
-if (run.error) {
-  console.error(`could not run tsc: ${run.error.message}`);
-  process.exit(2);
+const ANY_ERROR = /^(?:\S.*?\(\d+,\d+\): )?error TS\d+: /;
+const APP_ERROR = /^(app\/javascript\/.+?)\(\d+,\d+\): error (TS\d+): (.*)$/;
+
+// Every error tsc reports in the app's own files for a project, as regex
+// matches: line, file, code, message. An error in a package is not ours to fix;
+// one anywhere else (a wrong option in the project file) means that the check
+// did not do its work.
+function typeErrors(project) {
+  const run = spawnSync(tsc, ["-p", project, "--pretty", "false"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (run.error) {
+    console.error(`could not run tsc: ${run.error.message}`);
+    process.exit(2);
+  }
+  const reported = run.stdout
+    .split("\n")
+    .filter((line) => ANY_ERROR.test(line));
+  const elsewhere = reported.filter(
+    (line) => !APP_ERROR.test(line) && !line.startsWith("node_modules/"),
+  );
+  if (elsewhere.length > 0 || (reported.length === 0 && run.status !== 0)) {
+    console.error(run.stdout || run.stderr);
+    process.exit(2);
+  }
+  return reported.map((line) => line.match(APP_ERROR)).filter(Boolean);
+}
+
+// the strict pass also reads the JavaScript a TypeScript file imports, whose
+// errors belong to the second pass
+const isTypeScript = ([, file]) => file.endsWith(".ts");
+const strict = typeErrors("tsconfig.strict.json").filter(isTypeScript);
+if (strict.length > 0) {
+  console.error("Type errors in TypeScript files (none are allowed):");
+  strict.forEach(([line]) => console.error(`  ${line}`));
+  process.exit(1);
 }
 
 const current = new Map();
-for (const line of run.stdout.split("\n")) {
-  const match = line.match(/^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/);
-  if (!match) continue;
-  const key = `${match[1]}\t${match[2]}\t${match[3]}`;
+for (const error of typeErrors("tsconfig.json")) {
+  if (isTypeScript(error)) continue;
+  const [, file, code, message] = error;
+  const key = `${file}\t${code}\t${message}`;
   current.set(key, (current.get(key) || 0) + 1);
-}
-if (current.size === 0 && run.status !== 0) {
-  console.error(run.stdout || run.stderr);
-  process.exit(2);
 }
 
 const format = (map) =>

@@ -1,6 +1,7 @@
 {
   "path": ["app/javascript"],
   "format": ["javascript"],
+  "formatsExts": { "javascript": ["js", "ts"] },
   "minTokens": 50,
   "ignore": [
     "**/node_modules/**",

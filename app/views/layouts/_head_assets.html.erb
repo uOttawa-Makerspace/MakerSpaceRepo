@@ -6,7 +6,7 @@
     The font preload is not tracked. It lets the browser fetch the regular Roboto face, at the URL the stylesheet's
     @font-face asks for, before it has parsed the stylesheet, so text is first drawn in Roboto. %>
 <link rel="preload" href="<%= vite_asset_path 'fonts/Roboto-VariableFont_wdth,wght.woff2' %>" as="font" type="font/woff2" crossorigin>
-<%= vite_javascript_tag 'application', 'data-turbo-track': 'reload' %>
+<%= entry_script_tag 'application', 'data-turbo-track': 'reload' %>
 <%= vite_stylesheet_tag 'application.scss', 'data-turbo-track': 'reload' %>
 <% unless accessibility_widget? %>
 <meta name="accessibility-widget" content="off" data-turbo-track="reload">

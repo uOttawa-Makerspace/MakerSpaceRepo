@@ -8,7 +8,7 @@ require "spec_helper"
 # build instead.
 #
 # An entrypoint is loaded when one of these holds:
-# - a view names it in a vite_javascript_tag
+# - a view names it in an entry_script_tag (or a vite_javascript_tag)
 # - a layout loads the entrypoint named after the request's controller_name
 # - another script imports it
 # A Stimulus controller is referenced when a view, helper or component uses its identifier in
@@ -21,7 +21,7 @@ RSpec.describe "JavaScript entrypoints and controllers" do
   views = Dir[File.join(root, "app/{views,helpers,components}/**/*")].select { |f| File.file?(f) }.map(&read).join("\n")
   scripts = Dir[File.join(js, "**/*.{js,ts}")].to_h { |f| [f, read.call(f)] }
   controller_names = Dir[File.join(root, "app/controllers/**/*_controller.rb")].map { |f| File.basename(f, "_controller.rb") }
-  explicit = views.scan(/vite_(?:javascript|typescript)_tag\s*\(?\s*['"]([\w\/.-]+)['"]/).flatten.map { |n| n.delete_suffix(".js") }
+  explicit = views.scan(/(?:entry_script|vite_javascript|vite_typescript)_tag\s*\(?\s*['"]([\w\/.-]+)['"]/).flatten.map { |n| n.delete_suffix(".js").delete_suffix(".ts") }
 
   it "has a loader for every entrypoint" do
     unloaded =

@@ -21,12 +21,12 @@ def changed_files(ref)
   out, status = Open3.capture2("git", "diff", "--name-only", "--diff-filter=AMR", "#{ref}...HEAD", "--", "app/javascript",
                                chdir: ROOT)
   abort "quality-stryker: git diff against #{ref} failed" unless status.success?
-  out.split("\n").grep(/\.js\z/).grep_v(/\.min\.js\z/)
+  out.split("\n").grep(/\.[jt]s\z/).grep_v(/\.(min\.js|d\.ts)\z/)
 end
 
 files = if ARGV.first == "--since"
           abort "usage: bin/quality-stryker --since REF" unless ARGV.size == 2
-          changed_files(ARGV[1]).tap { |f| abort "quality-stryker: no JavaScript file changed since #{ARGV[1]}" if f.empty? }
+          changed_files(ARGV[1]).tap { |f| abort "quality-stryker: no script changed since #{ARGV[1]}" if f.empty? }
         else
           ARGV
         end
