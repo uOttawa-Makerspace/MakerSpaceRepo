@@ -123,15 +123,21 @@ export default class extends TypedController {
           member.unavailabilities.map((row) => unavailabilityRow(member, row)),
         ),
         // those with a linked calendar that could not be read
-        unreadable: staff.filter((member) => member.unreadableCalendars),
+        unreadable: staff
+          .filter((member) => member.unreadableCalendars)
+          .map(({ id, name }) => ({ id, name })),
       }),
       ({ rows, unreadable }, range) => {
         showSigns(this.unreadableStaffTargets, unreadable);
         const hidden = unticked(this.staffTargets);
-        const kept = rows.filter(
-          (row) => !hidden.has(String(row.extendedProps.userId)),
+        const ticked = (id) => !hidden.has(String(id));
+        const kept = rows.filter((row) => ticked(row.extendedProps.userId));
+        if (!this.look) return kept;
+        return this.look.shape(
+          kept,
+          range,
+          unreadable.filter(({ id }) => ticked(id)),
         );
-        return this.look ? this.look.shape(kept, range) : kept;
       },
     );
   }

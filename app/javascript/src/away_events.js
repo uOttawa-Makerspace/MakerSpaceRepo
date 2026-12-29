@@ -12,8 +12,9 @@ export const isAway = (event) => Boolean(event.extendedProps.away);
 // The rows stay in the calendar, undrawn, so that the list can open one as a
 // click on it would. `shown` is what the week view shows (countAway). An all-day
 // piece is drawn as an event, which would take the keys meant for its button
-// (`interactive`).
-export function awayEvents(rows, shown) {
+// (`interactive`). Each piece carries `unreadable`, the people ({ id, name })
+// whose linked calendar could not be read, for its list to name.
+export function awayEvents(rows, shown, unreadable) {
   const { bar, allDay } = countAway(rows, shown);
   return [
     ...rows.map((row) => ({ ...row, display: "none" })),
@@ -21,13 +22,13 @@ export function awayEvents(rows, shown) {
       start: calendarValue(piece.start),
       end: calendarValue(piece.end),
       display: "background",
-      ...awayPiece(piece, shortness(piece)),
+      ...awayPiece({ ...piece, unreadable }, shortness(piece)),
     })),
     ...allDay.map((piece) => ({
       start: dateValue(piece.start),
       allDay: true,
       interactive: false,
-      ...awayPiece(piece),
+      ...awayPiece({ ...piece, unreadable }),
     })),
   ];
 }

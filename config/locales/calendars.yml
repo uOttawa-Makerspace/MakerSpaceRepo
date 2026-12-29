@@ -57,6 +57,10 @@ en:
       heading: "Away, %{start} to %{end}"
       heading_all_day: "Away all day"
       all_day: "All day"
+      # The last line of a list; "%{names}" are those whose linked calendar could not be read.
+      not_counted:
+        one: "Not counted: %{names}, who has a linked calendar that cannot be read."
+        other: "Not counted: %{names}, who have linked calendars that cannot be read."
     # On an event of the new look, where the names of its staff would be.
     nobody_assigned: "Unassigned"
     # The status line, when a feed of a calendar page could not be loaded.
@@ -118,6 +122,9 @@ fr:
       heading: "Absences, de %{start} à %{end}"
       heading_all_day: "Absences toute la journée"
       all_day: "Toute la journée"
+      not_counted:
+        one: "Hors décompte : %{names}, dont un calendrier lié ne peut pas être lu."
+        other: "Hors décompte : %{names}, dont des calendriers liés ne peuvent pas être lus."
     nobody_assigned: "Non assigné"
     load_failed:
       events: "Les événements n'ont pas pu être chargés. Essayez de recharger la page."

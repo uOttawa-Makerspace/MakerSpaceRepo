@@ -118,6 +118,16 @@ describe("the piece", () => {
     expect($(".away-swatch").style.backgroundColor).toBe("#0f0");
   });
 
+  it("is described by its last line only when it has one", () => {
+    expect(list().hasAttribute("aria-describedby")).toBe(false);
+
+    const note = "Not counted: Ann.";
+    const other = awayElement({ ...content, notCounted: note });
+    const described = other.querySelector(".away-list");
+    const id = described.getAttribute("aria-describedby");
+    expect(described.querySelector(`#${id}`).textContent).toBe(note);
+  });
+
   it("makes its rows as it opens, once", () => {
     const people = vi.fn(content.people);
     const other = awayElement({ ...content, people });

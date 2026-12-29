@@ -1423,6 +1423,47 @@ describe("the new look", () => {
     ]);
   });
 
+  it("ends each list with who may be missing from it, unless their box is unticked", async () => {
+    staff.push({
+      id: 9,
+      name: "Dana D.",
+      color: "#000",
+      unreadableCalendars: 1,
+      unavailabilities: [],
+    });
+    onTestFinished(() => staff.pop());
+    const calendar = await week();
+    const lines = () =>
+      pieces(calendar).map(
+        (piece) =>
+          button(calendar, piece)
+            .closest(".away")
+            .querySelector(".away-not-counted")?.textContent,
+      );
+    const line =
+      "Not counted: Dana D., who has a linked calendar that cannot be read.";
+    expect(lines()).toEqual([line, line, line, line]);
+    // each list is described by its own last line
+    const described = pieces(calendar).map((piece) => {
+      const list = button(calendar, piece)
+        .closest(".away")
+        .querySelector(".away-list");
+      const id = list.getAttribute("aria-describedby");
+      expect(list.querySelector(".away-not-counted").id).toBe(id);
+      return id;
+    });
+    expect(new Set(described).size).toBe(4);
+
+    $("checkbox-5").insertAdjacentHTML(
+      "afterend",
+      box("staff", "checkbox-9", 9, "toggleStaff", { checked: false }),
+    );
+    await click("checkbox-9");
+    $("checkbox-9").checked = false;
+    await click("checkbox-5");
+    expect(lines().filter(Boolean)).toEqual([]);
+  });
+
   it("does not count unticked staff", async () => {
     const calendar = await week({ hidden: { hidden_staff: ["6"] } });
 

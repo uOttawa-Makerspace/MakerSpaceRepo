@@ -197,4 +197,40 @@ RSpec.describe "The admin calendar and a linked calendar it cannot read", type: 
     expect(box_width).to eq(20)
     expect(page.evaluate_script("document.documentElement.scrollWidth")).to be <= 390
   end
+
+  context "with the new look" do
+    before { NewLook.new(:calendar).choose(admin, true) }
+
+    let(:line) { "Not counted: Dana Doe, who has a linked calendar that cannot be read." }
+
+    def open_the_list
+      tuesday.find(".away-button").send_keys(:enter)
+      expect(page).to have_css(".away-list:popover-open")
+    end
+
+    it "ends the away lists with who is not counted, from the keyboard" do
+      open_calendar
+      open_the_list
+
+      expect(page).to have_css(".away-list:popover-open .away-not-counted:last-child", text: line)
+      list = find(".away-list:popover-open")
+      expect(list).to have_css("##{list['aria-describedby']}", text: line)
+    end
+
+    %w[light dark].each do |theme|
+      it "passes the accessibility rules with the signs and an open list in the #{theme} theme" do
+        open_calendar
+        reload_in_theme(theme)
+        wait_for_admin_calendar_scripts
+        expect_signs(:visible)
+        open_the_list
+        expect(page).to have_css(".away-not-counted", text: line)
+        wait_for_page_settled
+
+        ["#checkbox_container", ".away-list:popover-open"].each do |part|
+          expect(page).to be_axe_clean.within(part).according_to(*AxeAudit::TAGS)
+        end
+      end
+    end
+  end
 end

@@ -62,11 +62,12 @@ export function newLook(page) {
         },
       },
     },
-    // The unavailabilities as the view shown draws them. A feed may answer after
-    // the page was left.
-    shape: (rows, range) =>
+    // The unavailabilities as the view shown draws them. `unreadable` are the
+    // people whose linked calendar could not be read. A feed may answer after the
+    // page was left.
+    shape: (rows, range, unreadable) =>
       page.calendar?.view.type === "timeGridWeek"
-        ? awayEvents(rows, shownIn(page.calendar, range))
+        ? awayEvents(rows, shownIn(page.calendar, range), unreadable)
         : rows,
     // A row picked in an away list: opened as a click on it would. While a feed
     // loads, the calendar can hold other rows than the list was made of. Only a

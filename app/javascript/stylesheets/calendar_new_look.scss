@@ -188,6 +188,14 @@
     background: transparent;
   }
 
+  .away-not-counted {
+    margin: 0.25rem 0 0;
+    padding: 0.25rem 0.25rem 0;
+    border-top: 1px solid var(--mr-color-border-control);
+    color: var(--mr-color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
   .away-heading {
     margin: 0 0.25rem 0.25rem;
     font-weight: 700;
