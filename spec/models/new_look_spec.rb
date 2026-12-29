@@ -149,6 +149,21 @@ RSpec.describe NewLook do
         .to eq(["Gina Never", "Tessa New", "Violet New", "Olaf Never"])
     end
 
+    it "puts who chose first before who chose later within the same second" do
+      second = Time.zone.local(2027, 3, 13, 12)
+      travel_to(second + 0.75, with_usec: true) { look.choose(gina, true) }
+      travel_to(second + 0.25, with_usec: true) { look.choose(olaf, true) }
+
+      expect(look.roster.map { |person| person.user.name })
+        .to start_with("Tessa New", "Violet New", "Olaf Never", "Gina Never")
+    end
+
+    it "lists somebody with an unknown choice after those who never chose" do
+      Setting.create!(key: "new_look/calendar/user/#{gina.id}", value: "maybe")
+
+      expect(look.roster.last(2).map { |person| person.user.name }).to eq(["Olaf Never", "Gina Never"])
+    end
+
     # many, and every other one switched, so that a sort that does not keep the order of equals would show
     it "keeps those of one state and one moment by name" do
       names = (1..60).map { |n| format("Zed %02d", n) }
