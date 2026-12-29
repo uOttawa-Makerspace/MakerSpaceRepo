@@ -70,6 +70,7 @@ afterEach(() => vi.useRealTimers());
 describe("all day", () => {
   it("restores a one hour entry when all day is switched off", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("start_time_field").value = "2027-03-17T10:30";
     $("all_day_checkbox").checked = true;
     fire($("all_day_checkbox"), "change");
@@ -93,6 +94,7 @@ describe("all day", () => {
 
   it("ticks the weekday of an all day weekly entry", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("recurrence_frequency").value = "WEEKLY";
     $("start_time_field").value = "2027-03-17T10:00"; // a Wednesday
     $("all_day_checkbox").checked = true;

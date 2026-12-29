@@ -188,6 +188,39 @@ describe("the staff ranking", () => {
     expect(fetch.mock.calls.length).toBe(asked + 1);
   });
 
+  it("asks again for the whole day, and for the hour that takes its place", async () => {
+    await open();
+    await setTimes("2027-03-17T14:00", "2027-03-17T15:00");
+    const tickAllDay = async (ticked) => {
+      $("all_day_checkbox").checked = ticked;
+      fire($("all_day_checkbox"), "change");
+      await settle();
+    };
+
+    await tickAllDay(true);
+    expect(askedFor().get("start")).toBe("2027-03-17T04:00:00.000Z");
+    expect(askedFor().get("end")).toBe("2027-03-18T04:00:00.000Z");
+
+    await tickAllDay(false);
+    expect(askedFor().get("end")).toBe("2027-03-17T05:00:00.000Z");
+  });
+
+  it("asks with the weekday of a new start for a weekly whole day", async () => {
+    await open();
+    await setTimes("2027-03-17T14:00", "2027-03-17T15:00");
+    $("recurrence_frequency").value = "WEEKLY";
+    $("all_day_checkbox").checked = true;
+    fire($("recurrence_frequency"), "change");
+
+    $("start_time_field").value = "2027-03-19T09:00";
+    fire($("start_time_field"), "change");
+    await settle();
+
+    const rule = askedFor().get("recurrence_rule");
+    expect(rule).toContain("BYDAY=FR");
+    expect(rule).toContain("20270319T000000");
+  });
+
   it("does not ask for an event that ends before it starts", async () => {
     await open();
     fetch.mockClear();
@@ -379,7 +412,7 @@ describe("form behaviour", () => {
   });
 
   it("makes an all-day entry midnight to midnight", async () => {
-    await load();
+    await open();
     $("start_time_field").value = "2027-03-17T10:30";
     $("all_day_checkbox").checked = true;
     fire($("all_day_checkbox"), "change");
