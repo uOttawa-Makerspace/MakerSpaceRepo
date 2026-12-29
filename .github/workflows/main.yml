@@ -481,7 +481,7 @@ jobs:
         id: notes
         if: steps.target.outputs.previous != '' && steps.target.outputs.shipped != ''
         continue-on-error: true
-        uses: mikepenz/release-changelog-builder-action@32e3c96f29a6532607f638797455e9e98cfc703d # v4.2.2
+        uses: mikepenz/release-changelog-builder-action@fd5e5bd95bc816fdb5da704f80acfdb18895aca6 # v6.6.0
         with:
           configuration: .github/release-changelog-config.json
           fromTag: ${{ steps.target.outputs.previous }}
