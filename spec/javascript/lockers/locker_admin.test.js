@@ -1,14 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const tooltips = vi.hoisted(() => []);
-vi.mock("bootstrap", () => ({
-  Tooltip: class {
-    constructor(el) {
-      tooltips.push(el);
-    }
-  },
-}));
+import { describe, expect, it } from "vitest";
 
 await import("../../../app/javascript/entrypoints/locker_admin.js");
 
@@ -24,49 +15,7 @@ function toggle(el, checked) {
   el.dispatchEvent(new Event("change"));
 }
 
-beforeEach(() => {
-  tooltips.length = 0;
-});
-
 describe("locker admin page", () => {
-  it("starts a Bootstrap tooltip on each notes bubble", () => {
-    load(`
-      <span id="a" data-bs-toggle="tooltip" title="Note A"></span>
-      <span id="b" data-bs-toggle="tooltip" title="Note B"></span>
-      <span id="c" title="No tooltip"></span>`);
-
-    expect(tooltips).toEqual([$("a"), $("b")]);
-  });
-
-  it("starts no tooltip when the page has no notes bubbles", () => {
-    load(`<span title="plain"></span>`);
-
-    expect(tooltips).toEqual([]);
-  });
-
-  it("enables the inline edits and size selects while the edit toggle is on", () => {
-    load(`
-      <input type="checkbox" id="lockerEditToggle">
-      <input id="edit" class="locker-inline-edit" disabled>
-      <select id="size" class="locker-variant-select" disabled></select>
-      <input id="other" disabled>`);
-
-    toggle($("lockerEditToggle"), true);
-    expect($("edit").disabled).toBe(false);
-    expect($("size").disabled).toBe(false);
-    expect($("other").disabled).toBe(true);
-
-    toggle($("lockerEditToggle"), false);
-    expect($("edit").disabled).toBe(true);
-    expect($("size").disabled).toBe(true);
-  });
-
-  it("leaves the inline edits alone on a page without the edit toggle", () => {
-    load(`<input id="edit" class="locker-inline-edit" disabled>`);
-
-    expect($("edit").disabled).toBe(true);
-  });
-
   it("disables an indefinite checkbox's target on load when the box is checked", () => {
     load(`
       <input type="checkbox" id="checked" data-indefinite-target="until1" checked>

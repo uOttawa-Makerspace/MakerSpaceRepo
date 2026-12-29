@@ -207,6 +207,55 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     end
   end
 
+  describe "the dialogs after inline editing was turned on and off" do
+    before do
+      check "Inline editing"
+      expect(page).to have_field("locker[audience]", disabled: false, count: 4)
+      uncheck "Inline editing"
+      expect(page).to have_field("locker[audience]", disabled: true, count: 4)
+    end
+
+    def choose_size(text)
+      find(".ts-wrapper .ts-control").click
+      find(".ts-wrapper .ts-dropdown .option", text: text).click
+    end
+
+    it "changes the size of the selected lockers" do
+      find("tr[data-locker-id='#{l1.id}'] td:first-child").click(:control)
+      open_modal "Bulk edit", "#lockerBulkEditModal"
+      within("#lockerBulkEditModal") do
+        choose_size "24x24"
+        click_button "Update Lockers"
+      end
+      expect_flash("Lockers updated")
+      expect(l1.reload.locker_size).to eq(size_large)
+      expect(l2.reload.locker_size).to eq(size_small)
+    end
+
+    it "creates a single locker with the chosen size" do
+      open_modal "Make a single locker", "#newLockerModal"
+      within("#newLockerModal") do
+        fill_in "locker_specifier", with: "55"
+        choose_size "24x24"
+        click_button "Create Locker"
+      end
+      expect_flash("Created locker #55")
+      expect(Locker.find_by(specifier: "55").locker_size).to eq(size_large)
+    end
+
+    it "creates a range of lockers with the chosen size" do
+      open_modal "Make a range of lockers", "#newRangeLockerModal"
+      fill_in "newLockerRangeStart", with: "8"
+      fill_in "newLockerRangeEnd", with: "9"
+      within("#newRangeLockerModal") do
+        choose_size "24x24"
+        find("input[type=submit]").click
+      end
+      expect_flash("Lockers created")
+      expect(Locker.where(specifier: %w[8 9]).map(&:locker_size)).to eq([size_large, size_large])
+    end
+  end
+
   describe "locker product link" do
     before do
       find("[data-bs-target='#collapseLockerOptions']").click
