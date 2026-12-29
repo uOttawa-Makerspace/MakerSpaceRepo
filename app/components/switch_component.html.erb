@@ -1,0 +1,6 @@
+<%= form_with url: url, method: :patch, html: html_attributes do |form| %>
+  <div class="form-check form-switch m-0">
+    <%= form.check_box name, id: nil, checked: checked, autocomplete: "off",
+          class: "form-check-input", aria: { label: label }, onchange: "this.form.requestSubmit()" %>
+  </div>
+<% end %>
