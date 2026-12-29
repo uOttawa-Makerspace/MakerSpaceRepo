@@ -170,6 +170,17 @@ describe("form helpers", () => {
     expect(hidden(".t")).toBe(false);
   });
 
+  // A browser that restores a form sets the picked radio without a change event.
+  it("enables what the radio already picked at load enables, and disables what it disables", () => {
+    document.body.innerHTML = `${radios(
+      ["a", 'data-enable-on-select="#x" data-disable-on-select="#y"'],
+      ["b", 'data-enable-on-select="#y" data-disable-on-select="#x"', true],
+    )}<fieldset id="x"></fieldset><fieldset id="y" disabled></fieldset>`;
+    load();
+    expect($("x").disabled).toBe(true);
+    expect($("y").disabled).toBe(false);
+  });
+
   it("data-disable-on-select disables its targets while checked", () => {
     document.body.innerHTML = `${field('data-disable-on-select="#x"')}<input id="x">`;
     load();

@@ -12,24 +12,32 @@ function setHidden(selector, hidden) {
 }
 
 // data-show shows what it names while its control is checked, data-hide hides
-// it. Each control also says so when the page loads, the unpicked ones first:
-// the picked one has the last word on an element that several name.
+// it.
 function bindVisibility() {
-  const options = /** @type {HTMLInputElement[]} */ ([
-    ...new Set([
-      ...document.querySelectorAll("[data-show]"),
-      ...document.querySelectorAll("[data-hide]"),
-    ]),
-  ]);
-  options.forEach((option) => {
+  /** @type {NodeListOf<HTMLInputElement>} */ (
+    document.querySelectorAll("[data-show], [data-hide]")
+  ).forEach((option) => {
     option.addEventListener("change", () => {
       setHidden(option.dataset.show, !option.checked);
       setHidden(option.dataset.hide, option.checked);
     });
   });
-  options
+}
+
+// Each control says what it says when the page loads, once all are listened
+// to: a browser that restores a form sends no change. The unpicked ones speak
+// first, so the picked one has the last word on an element that several name.
+function announceControls() {
+  const controls = /** @type {HTMLInputElement[]} */ ([
+    ...new Set(
+      ["show", "hide", "disable-on-select", "enable-on-select"].flatMap(
+        (rule) => [...document.querySelectorAll(`[data-${rule}]`)],
+      ),
+    ),
+  ]);
+  controls
     .sort((a, b) => Number(a.checked) - Number(b.checked))
-    .forEach((option) => option.dispatchEvent(new Event("change")));
+    .forEach((control) => control.dispatchEvent(new Event("change")));
 }
 
 document.addEventListener("turbo:load", function () {
@@ -58,4 +66,6 @@ document.addEventListener("turbo:load", function () {
           });
       });
     });
+
+  announceControls();
 });
