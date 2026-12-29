@@ -267,12 +267,8 @@ class Admin::EventsController < AdminAreaController
     new_event.google_calendar_id = nil
     new_event.updated_by = nil
     new_event.save!
-
-    event.event_assignments.each do |assignment|
-      new_event.event_assignments.create!(
-        assignment.attributes.except("id", "event_id", "created_at", "updated_at")
-      )
-    end
+    # `users` leaves out deleted accounts, who cannot be planned any more
+    new_event.assign_staff!(event.users.order("event_assignments.id").ids)
   end
 
   def shorten_event_series(notice, change)
