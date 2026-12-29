@@ -26,6 +26,7 @@ en:
       lock_user: Lock account
       unlock_user: Unlock account
       edit_profile: Edit profile
+      inspect_access: "Inspect access"
       add_flag: Add flag
       rfid_card_set: RFID card set
       unregister_rfid_card: Unregister RFID card
@@ -117,6 +118,7 @@ fr:
       lock_user: Verrouiller le compte
       unlock_user: Déverrouiller le compte
       edit_profile: Modifier le profil
+      inspect_access: "Inspecter l'accès"
       add_flag: Ajouter un drapeau
       rfid_card_set: Carte RFID configurée
       unregister_rfid_card: Désenregistrer une carte
