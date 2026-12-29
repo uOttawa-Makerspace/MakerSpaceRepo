@@ -305,6 +305,8 @@ fr:
           has_many: "Impossible de supprimer l'enregistrement car il reste des %{record}"
         blank: "Ce champ est requis."
         inclusion: "Sélection non valide."
+  calendar_dialog:
+    person_locked: "La personne d'une indisponibilité ne peut pas être changée : rien n'a été enregistré."
   admin_events:
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."

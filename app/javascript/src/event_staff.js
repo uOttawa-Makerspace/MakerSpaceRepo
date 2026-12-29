@@ -195,6 +195,13 @@ export class EventStaff {
   #startPicker() {
     this.#several = this.#select.multiple;
     this.#picker = newTomSelect(this.#select, PICKER_OPTIONS);
+    this.#describePicker();
+  }
+
+  // What describes the field describes the box the picker draws for it.
+  #describePicker() {
+    const by = this.#select.getAttribute("aria-describedby");
+    if (by) this.#picker.control_input.setAttribute("aria-describedby", by);
   }
 
   #redrawPicker() {

@@ -20,6 +20,54 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
                               utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" }.merge(overrides) }
   end
 
+  describe "the person of an unavailability that is there",
+    mutant_expression: "Staff::UnavailabilitiesController#refusal_of_change" do
+    let(:owner) { create(:user, :staff) }
+    let(:other) { create(:user, :staff) }
+    let!(:record) { create(:staff_unavailability, user: owner, title: "Old") }
+    let(:dialog) { { "Accept" => "text/vnd.turbo-stream.html" } }
+    let(:refusal) { "The person of an unavailability cannot be changed, so nothing was saved." }
+
+    before { sign_in_as(:admin) }
+
+    def save(user_id, **options)
+      patch staff_unavailability_path(record, **options), params: payload(title: "New", user_id: user_id),
+        headers: dialog
+    end
+
+    it "cannot be changed to somebody else" do
+      save(other.id)
+
+      expect(flash[:alert]).to eq(refusal)
+      expect(response.body).to include('target="calendar_dialog_alert"')
+      expect(record.reload).to have_attributes(user_id: owner.id, title: "Old")
+    end
+
+    it "is kept when the dialog names that person, or nobody at all" do
+      [{ user_id: owner.id }, {}].each do |person|
+        patch staff_unavailability_path(record), params: payload(title: "New #{person.size}", **person), headers: dialog
+
+        expect(record.reload).to have_attributes(user_id: owner.id, title: "New #{person.size}")
+      end
+    end
+
+    it "is refused in French on a French page" do
+      save(other.id, locale: "fr")
+
+      expect(flash[:alert]).to eq("La personne d'une indisponibilité ne peut pas être changée : " \
+                                  "rien n'a été enregistré.")
+    end
+
+    it "cannot be changed by its owner either" do
+      log_in!(owner)
+
+      save(other.id)
+
+      expect(flash[:alert]).to eq(refusal)
+      expect(record.reload.user_id).to eq(owner.id)
+    end
+  end
+
   describe "auth",
     mutant_expression: [
       "Staff::UnavailabilitiesController#index",

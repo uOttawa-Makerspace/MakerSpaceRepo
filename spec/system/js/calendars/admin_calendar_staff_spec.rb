@@ -179,6 +179,44 @@ RSpec.describe "Admin calendar: the people of an event", type: :system do
     end
   end
 
+  describe "the person of an unavailability that is there" do
+    it "is shown, cannot be changed, and the next new event takes people again", js: true, skip_bullet: true do
+      entry = create(:staff_unavailability, user: worker, title: "Class", start_time: Time.zone.local(2027, 3, 17, 13),
+                                            end_time: Time.zone.local(2027, 3, 17, 14))
+      open_admin_calendar
+
+      open_event("Wanda Worker - Class")
+
+      expect_chosen("Wanda Worker")
+      expect(page).to have_css("#staff_select_container .ts-wrapper.disabled")
+      expect(page).to have_css("#staff_select_container .lock-indicator", text: "The person cannot be changed")
+      expect(page).to have_css("#staff_select_container .ts-control input[aria-describedby='staff_select_lock_note']",
+                               visible: :all)
+      expect(page).to have_no_css("#staff_select_container .ts-control .remove")
+      expect(staff_field_colour).to eq(type_field_colour)
+      click_button "Update"
+      expect_flash("Unavailability updated successfully.")
+      expect_dialog_gone
+      expect(entry.reload.user_id).to eq(worker.id)
+
+      click_button "+ Add Event"
+      expect_dialog_shown
+      expect(page).to have_no_css("#staff_select_container .lock-indicator")
+      expect(page).to have_no_css("#staff_select_container .ts-wrapper.disabled")
+      pick("Ada Admin")
+      expect_chosen("Ada Admin")
+    end
+  end
+
+  # The locked person and the locked type are drawn alike.
+  def staff_field_colour = background_of("#staff_select_container .ts-control")
+
+  def type_field_colour = background_of("#event_type_select")
+
+  def background_of(css)
+    page.evaluate_script("getComputedStyle(document.querySelector('#{css}')).backgroundColor")
+  end
+
   describe "a new event after an unavailability was looked at" do
     it "can take several people", js: true, skip_bullet: true do
       create(:staff_unavailability, user: worker, title: "Class", start_time: Time.zone.local(2027, 3, 17, 13),

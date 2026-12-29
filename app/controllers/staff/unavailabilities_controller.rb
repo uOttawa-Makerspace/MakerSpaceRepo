@@ -28,10 +28,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
     @staff_unavailability = StaffUnavailability.find(params[:id])
     authorize_unavailability!(@staff_unavailability)
 
-    # Check if trying to change event type (not allowed for unavailabilities)
-    if staff_params[:event_type].present? && staff_params[:event_type] != "unavailability"
-      return dialog_done(alert: "Cannot change an unavailability to another event type.")
-    end
+    refusal = refusal_of_change
+    return dialog_done(alert: refusal) if refusal
 
     update_scope = @staff_unavailability.recurrence_rule.present? ? params[:update_scope] : "non-recurring"
 
@@ -139,6 +137,15 @@ class Staff::UnavailabilitiesController < StaffAreaController
     return unless current_user.admin? && params.key?(:staff_unavailability) && staff_params[:user_id] == ""
 
     dialog_done(alert: t("admin_events.person_required"))
+  end
+
+  # Why the posted form cannot be saved over the entry, whose type and person stay what they are; nil when it can.
+  def refusal_of_change
+    type = staff_params[:event_type]
+    return "Cannot change an unavailability to another event type." if type.present? && type != "unavailability"
+
+    person = staff_params[:user_id]
+    t("calendar_dialog.person_locked") if person.present? && person.to_i != @staff_unavailability.user_id
   end
 
   # Returns the user whose unavailability is being managed

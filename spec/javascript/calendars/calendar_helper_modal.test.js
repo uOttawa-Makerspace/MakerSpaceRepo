@@ -416,9 +416,20 @@ describe("eventClick", () => {
     expect(form().action).toContain("/staff/unavailabilities/31");
     expect($("event_type_select").value).toBe("unavailability");
     expect($("event_type_select").disabled).toBe(true);
-    expect(document.querySelector(".lock-indicator").textContent).toContain(
-      "cannot be changed",
+    const note = (id) =>
+      $(id).parentElement.querySelector(".lock-indicator").textContent;
+    expect(note("event_type_select")).toContain(
+      "Unavailability type cannot be changed",
     );
+    expect(note("staff_select")).toBe("The person cannot be changed");
+    for (const id of ["event_type_select", "staff_select"]) {
+      const lock = $(id).parentElement.querySelector(".lock-indicator");
+      expect($(id).getAttribute("aria-describedby")).toBe(lock.id);
+      expect(lock.querySelector("i.fa-lock").getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+    }
+    expect($("staff_select").disabled).toBe(true);
     expect(
       form().querySelector('input[name="staff_unavailability[event_type]"]')
         .value,
@@ -491,7 +502,9 @@ describe("eventClick", () => {
     );
     addEventClick();
     expect($("event_type_select").disabled).toBe(false);
+    expect($("staff_select").disabled).toBe(false);
     expect(document.querySelector(".lock-indicator")).toBeNull();
+    expect(document.querySelector("[aria-describedby]")).toBeNull();
     expect(
       form().querySelector('input[name="staff_unavailability[event_type]"]'),
     ).toBeNull();

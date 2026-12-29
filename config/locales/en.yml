@@ -275,6 +275,8 @@ en:
           has_many: "Cannot delete record because dependent %{record} exist"
         blank: "This field is required."
         inclusion: "Selection is not valid."
+  calendar_dialog:
+    person_locked: "The person of an unavailability cannot be changed, so nothing was saved."
   admin_events:
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."

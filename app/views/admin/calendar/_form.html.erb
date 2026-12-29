@@ -13,7 +13,8 @@
                         <%= select_tag "staff_select[]", nil, id: "staff_select", class: "form-select", multiple: true,
                               data: { staff: @modal_staff, unlisted_staff: t("admin.calendar_dialog.unlisted_staff"),
                                       select_person: t("admin.calendar_dialog.select_person"),
-                                      unreadable_calendar: t("admin.calendar_dialog.unreadable_calendar") } %>
+                                      unreadable_calendar: t("admin.calendar_dialog.unreadable_calendar"),
+                                      person_locked: t("admin.calendar_dialog.person_locked") } %>
                     </div>
 
                     <div class="form-check mb-3">
@@ -76,6 +77,7 @@
                             {include_blank: 'Select an event type'},
                             class: 'form-select',
                             id: 'event_type_select',
+                            data: { type_locked: t("admin.calendar_dialog.type_locked") },
                             required: true %>
                     </div>
 

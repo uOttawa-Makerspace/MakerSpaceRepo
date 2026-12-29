@@ -690,3 +690,13 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/staff_dashboard";
 @import "../stylesheets/staff_spaces";
 @import "../stylesheets/accessibility";
+
+// A locked person picker of the calendar dialog looks like a locked field, with nothing to take out.
+#staff_select_container .ts-wrapper.disabled {
+  .ts-control {
+    background-color: var(--bs-secondary-bg);
+  }
+  .remove {
+    display: none;
+  }
+}

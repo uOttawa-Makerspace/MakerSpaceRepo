@@ -37,14 +37,15 @@ function resetModalState() {
 
   // Event type unlocked, and its unavailability marks removed
   const eventTypeSelect = byId("event_type_select");
-  eventTypeSelect.disabled = false;
+  unlockField(eventTypeSelect);
   eventTypeSelect.value = "";
-  eventTypeSelect.parentElement.querySelector(".lock-indicator")?.remove();
   form
     .querySelector('input[name="staff_unavailability[event_type]"]')
     ?.remove();
 
-  byId("staff_select").innerHTML = "";
+  const staffSelect = /** @type {HTMLSelectElement} */ (byId("staff_select"));
+  unlockField(staffSelect);
+  staffSelect.innerHTML = "";
   [
     "recurrence_frequency",
     "recurrence_rule_field",
@@ -122,7 +123,10 @@ const FORM_MODES = {
     addressOf: (eventImpl) =>
       `/staff/unavailabilities/${eventImpl._def.extendedProps.recordId}`,
     editLabel: "Edit Unavailability",
-    showType: () => lockEventType(),
+    showType: () => {
+      lockEventType();
+      lockPerson();
+    },
     staffOf: (props) => [unavailableUser(props)],
     publishable: false,
   },
@@ -160,7 +164,6 @@ function toggleFormMode(type) {
 function lockEventType() {
   const eventTypeSelect = byId("event_type_select");
   eventTypeSelect.value = "unavailability";
-  eventTypeSelect.disabled = true;
 
   const hiddenTypeInput = document.createElement("input");
   hiddenTypeInput.type = "hidden";
@@ -169,10 +172,35 @@ function lockEventType() {
   hiddenTypeInput.value = "unavailability";
   eventForm().appendChild(hiddenTypeInput);
 
-  const lockIndicator = document.createElement("small");
-  lockIndicator.className = "lock-indicator text-muted d-block mt-1";
-  lockIndicator.textContent = "🔒 Unavailability type cannot be changed";
-  eventTypeSelect.parentElement.appendChild(lockIndicator);
+  lockField(eventTypeSelect, eventTypeSelect.dataset.typeLocked);
+}
+
+// An unavailability stays the person's it is: the field shows them and takes no other.
+function lockPerson() {
+  const staffSelect = /** @type {HTMLSelectElement} */ (byId("staff_select"));
+  lockField(staffSelect, staffSelect.dataset.personLocked);
+}
+
+// Disables a field of the dialog, with a note under it that says why and describes it.
+function lockField(field, why) {
+  field.disabled = true;
+
+  const note = document.createElement("small");
+  note.id = `${field.id}_lock_note`;
+  note.className = "lock-indicator text-muted d-block mt-1";
+  const icon = document.createElement("i");
+  icon.className = "fa-solid fa-lock me-1";
+  icon.setAttribute("aria-hidden", "true");
+  note.append(icon, why);
+
+  field.setAttribute("aria-describedby", note.id);
+  field.parentElement.appendChild(note);
+}
+
+function unlockField(field) {
+  field.disabled = false;
+  field.removeAttribute("aria-describedby");
+  field.parentElement.querySelector(".lock-indicator")?.remove();
 }
 
 // The event type select replaced by a copy without the listeners of an

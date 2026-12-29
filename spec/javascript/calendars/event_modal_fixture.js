@@ -10,7 +10,7 @@ export const EVENT_MODAL_HTML = `
   <div id="calendar_dialog_alert"></div>
   <form id="eventForm" action="/admin/events" method="post">
     <div id="staff_select_container" class="mb-3">
-      <select name="staff_select[]" id="staff_select" multiple></select>
+      <select name="staff_select[]" id="staff_select" multiple data-person-locked="The person cannot be changed"></select>
     </div>
     <input type="checkbox" id="all_day_checkbox">
     <input type="datetime-local" name="event[start_time]" id="start_time_field">
@@ -35,7 +35,7 @@ export const EVENT_MODAL_HTML = `
       </div>
     </div>
     <div class="mb-3">
-      <select name="event[event_type]" id="event_type_select">
+      <select name="event[event_type]" id="event_type_select" data-type-locked="Unavailability type cannot be changed">
         <option value="">Select an event type</option>
         <option value="shift">Shift</option>
         <option value="training">Training</option>
