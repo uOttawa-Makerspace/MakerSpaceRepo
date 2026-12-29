@@ -215,6 +215,11 @@
     }
   }
 
+  // A username keeps its own capitals, unlike the other links of the bar.
+  .navbar-username {
+    text-transform: none;
+  }
+
   // From 1600px the username is shown, cut short so a long one cannot push the
   // bar onto a second line.
   @media (min-width: 1600px) {

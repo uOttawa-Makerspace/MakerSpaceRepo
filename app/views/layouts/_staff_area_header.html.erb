@@ -12,15 +12,10 @@
     <li class="nav-item">
       <%= link_to 'My Training Sessions', staff_training_sessions_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
     </li>
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownWorkCalendar" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        Work Calendar
-      </a>
-      <div class="dropdown-menu" aria-labelledby="navbarDropdownWorkCalendar">
-        <%= link_to "My Unavailabilities", staff_unavailabilities_path, class: 'dropdown-item' %>
-        <%= link_to "My Work Schedule", staff_my_calendar_index_path, class: 'dropdown-item' %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownWorkCalendar', label: 'Work Calendar', bar: :area) do |menu| %>
+      <% menu.with_link "My Unavailabilities", staff_unavailabilities_path %>
+      <% menu.with_link "My Work Schedule", staff_my_calendar_index_path %>
+    <% end %>
     <li class="nav-item">
       <%= link_to 'Sign in kiosk', kiosk_index_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
     </li>

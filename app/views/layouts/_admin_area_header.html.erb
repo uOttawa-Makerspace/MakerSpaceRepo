@@ -3,23 +3,18 @@
                      brand_link: admin_settings_path,
                      menu_id: 'adminNavbarContent' } do %>
   <ul class="navbar-nav me-auto align-items-xl-center">
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownGeneral" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <%= t('admin.general') %>
-      </a>
-      <div class="dropdown-menu" aria-labelledby="navbarDropdownGeneral">
-        <%= link_to t('admin.settings'), admin_settings_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.uni_programs'), admin_uni_programs_index_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.membership_tiers'), admin_memberships_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.integration_health'), admin_integration_health_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.recorded_errors'), admin_recorded_errors_path, class: 'dropdown-item' %>
-        <% if current_user.admin? %>
-          <%= link_to t('table_names.users'), admin_users_path, class: 'dropdown-item' %>
-          <%= link_to t('admin_changes.title'), admin_admin_changes_path, class: 'dropdown-item' %>
-          <%= link_to t('new_features.title'), admin_new_features_path, class: 'dropdown-item' %>
-        <% end %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownGeneral', label: t('admin.general'), bar: :area) do |menu| %>
+      <% menu.with_link t('admin.settings'), admin_settings_path %>
+      <% menu.with_link t('admin.uni_programs'), admin_uni_programs_index_path %>
+      <% menu.with_link t('admin.membership_tiers'), admin_memberships_path %>
+      <% menu.with_link t('admin.integration_health'), admin_integration_health_path %>
+      <% menu.with_link t('admin.recorded_errors'), admin_recorded_errors_path %>
+      <% if current_user.admin? %>
+        <% menu.with_link t('table_names.users'), admin_users_path %>
+        <% menu.with_link t('admin_changes.title'), admin_admin_changes_path %>
+        <% menu.with_link t('new_features.title'), admin_new_features_path %>
+      <% end %>
+    <% end %>
 
     <li class="nav-item">
       <%= link_to t('admin.lockers'), lockers_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
@@ -43,56 +38,36 @@
       </li>
     <% end %>
 
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownPowerBI" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        PowerBI
-      </a>
-      <div class="dropdown-menu" aria-labelledby="navbarDropdownPowerBI">
-        <%= link_to 'Visitors', 'https://app.powerbi.com/groups/3df040eb-6bde-4bfa-ab91-91b27146e4b0/reports/0eed48b8-26d6-4b34-856e-6c7780a056d1/07d82f58c8990431a498?experience=power-bi&clientSideAuth=0', class: 'dropdown-item', target: :_blank, rel: 'noopener' %>
-        <%= link_to 'Certifications', 'https://app.powerbi.com/groups/3df040eb-6bde-4bfa-ab91-91b27146e4b0/reports/55c3f373-a6c4-4be2-bb85-ae5b0fd4e523/07d82f58c8990431a498?experience=power-bi&clientSideAuth=0', class: 'dropdown-item', target: :_blank, rel: 'noopener' %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownPowerBI', label: 'PowerBI', bar: :area) do |menu| %>
+      <% menu.with_link 'Visitors', 'https://app.powerbi.com/groups/3df040eb-6bde-4bfa-ab91-91b27146e4b0/reports/0eed48b8-26d6-4b34-856e-6c7780a056d1/07d82f58c8990431a498?experience=power-bi&clientSideAuth=0', target: :_blank, rel: 'noopener' %>
+      <% menu.with_link 'Certifications', 'https://app.powerbi.com/groups/3df040eb-6bde-4bfa-ab91-91b27146e4b0/reports/55c3f373-a6c4-4be2-bb85-ae5b0fd4e523/07d82f58c8990431a498?experience=power-bi&clientSideAuth=0', target: :_blank, rel: 'noopener' %>
+    <% end %>
 
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownTrainings" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <%= t('admin.trainings') %>
-      </a>
-      <div class="dropdown-menu" aria-labelledby="navbarDropdownTrainings">
-        <%= link_to t('admin.trainings'), admin_trainings_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.training_sessions'), admin_training_sessions_path, class: 'dropdown-item' %>
-        <div class="dropdown-divider"></div>
-        <%= link_to t('admin.skills'), admin_skills_path, class: 'dropdown-item' %>
-        <div class="dropdown-divider"></div>
-        <%= link_to t('admin.questions'), questions_path, class: 'dropdown-item' %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownTrainings', label: t('admin.trainings'), bar: :area) do |menu| %>
+      <% menu.with_link t('admin.trainings'), admin_trainings_path %>
+      <% menu.with_link t('admin.training_sessions'), admin_training_sessions_path %>
+      <% menu.with_divider %>
+      <% menu.with_link t('admin.skills'), admin_skills_path %>
+      <% menu.with_divider %>
+      <% menu.with_link t('admin.questions'), questions_path %>
+    <% end %>
 
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownSpaces" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <%= t('admin.spaces') %>
-      </a>
-      <div class="dropdown-menu" aria-labelledby="navbarDropdownSpaces">
-        <%= link_to t('admin.spaces'), admin_spaces_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.teams'), admin_teams_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.contact'), admin_contact_infos_path, class: 'dropdown-item' %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownSpaces', label: t('admin.spaces'), bar: :area) do |menu| %>
+      <% menu.with_link t('admin.spaces'), admin_spaces_path %>
+      <% menu.with_link t('admin.teams'), admin_teams_path %>
+      <% menu.with_link t('admin.contact'), admin_contact_infos_path %>
+    <% end %>
 
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownStaff" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <%= t('admin.staff_management') %>
-      </a>
-      <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdownStaff">
-        <%= link_to t('admin.roles'), manage_roles_admin_users_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.add_new_staff'), admin_add_new_staff_index_path, class: 'dropdown-item' %>
-        <div class="dropdown-divider"></div>
-        <%= link_to t('admin.calendar'), admin_calendar_index_path, class: 'dropdown-item' %>
-        <div class="dropdown-divider"></div>
-        <%= link_to t('admin.keys'), admin_keys_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.key_requests'), requests_admin_keys_path, class: 'dropdown-item' %>
-        <%= link_to t('admin.key_transactions'), admin_key_transactions_path, class: 'dropdown-item' %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'navbarDropdownStaff', label: t('admin.staff_management'), align: :end, bar: :area) do |menu| %>
+      <% menu.with_link t('admin.roles'), manage_roles_admin_users_path %>
+      <% menu.with_link t('admin.add_new_staff'), admin_add_new_staff_index_path %>
+      <% menu.with_divider %>
+      <% menu.with_link t('admin.calendar'), admin_calendar_index_path %>
+      <% menu.with_divider %>
+      <% menu.with_link t('admin.keys'), admin_keys_path %>
+      <% menu.with_link t('admin.key_requests'), requests_admin_keys_path %>
+      <% menu.with_link t('admin.key_transactions'), admin_key_transactions_path %>
+    <% end %>
 
     <li class="nav-item">
       <a class="nav-link px-xl-1 px-xxl-2 text-nowrap" href="https://wikijs.makerepo.com/" target="_blank" rel="noopener">Wikijs</a>
