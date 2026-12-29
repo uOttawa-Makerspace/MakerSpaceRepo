@@ -4,7 +4,7 @@ import "flatpickr";
 import { flatpickrOptions } from "../src/page_locale.js";
 import { csrfHeaders } from "../src/csrf";
 import { onPageLoad } from "../src/on_page";
-import { showToast } from "../src/toast";
+import { requestResult, resultError, showFailure } from "../src/request_error";
 
 onPageLoad("#addEventButton", () => {
   document
@@ -30,26 +30,28 @@ function updateColor(userId, color) {
     document.querySelector("[data-color-not-saved]")
   ).dataset.colorNotSaved;
 
-  fetch("/admin/calendar/update_color", {
-    method: "POST",
-    headers: csrfHeaders({
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    }),
-    body: JSON.stringify({
-      user_id: userId,
-      color: color,
-      format: "json",
-    }),
-  })
-    .then(async (res) => {
-      if (res.ok) return;
-      const body = await res.json().catch(() => ({}));
-      showToast(body.error ? `${notSaved} ${body.error}` : notSaved, {
-        type: "error",
-      });
+  requestResult(
+    "/admin/calendar/update_color",
+    {
+      method: "POST",
+      headers: csrfHeaders({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify({
+        user_id: userId,
+        color: color,
+        format: "json",
+      }),
+    },
+    "",
+  )
+    .then((result) => {
+      if (result.ok) return;
+      const reason = resultError(result, "").trim();
+      showFailure([notSaved, reason].filter(Boolean).join(" "));
     })
-    .catch(() => showToast(notSaved, { type: "error" }));
+    .catch(() => showFailure(notSaved));
 }
 
 /* For the event modal */

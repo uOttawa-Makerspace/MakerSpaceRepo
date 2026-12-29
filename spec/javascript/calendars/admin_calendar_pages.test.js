@@ -65,7 +65,9 @@ describe("admin calendar entrypoint", () => {
     };
 
     it("posts the colour and stays quiet when it is saved", async () => {
-      const fetchMock = await pickColor(Promise.resolve({ ok: true }));
+      const fetchMock = await pickColor(
+        Promise.resolve({ ok: true, text: () => Promise.resolve("") }),
+      );
 
       expect(fetchMock).toHaveBeenCalledWith(
         "/admin/calendar/update_color",
@@ -78,7 +80,7 @@ describe("admin calendar entrypoint", () => {
       await pickColor(
         Promise.resolve({
           ok: false,
-          json: () => Promise.resolve({ error: "<b>Why</b>" }),
+          text: () => Promise.resolve('{"error":"<b>Why</b>"}'),
         }),
       );
 
@@ -86,12 +88,38 @@ describe("admin calendar entrypoint", () => {
       expect(toasts()[0].textContent).toContain("Not saved. <b>Why</b>");
     });
 
+    it("adds the reference of the refusal, as every other failure does", async () => {
+      await pickColor(
+        Promise.resolve({
+          ok: false,
+          text: () => Promise.resolve('{"error":"Why.","reference":"ab12"}'),
+        }),
+      );
+
+      expect(toasts()[0].textContent).toContain("Not saved. Why. [ab12]");
+    });
+
     it("toasts the page text when the refusal has no readable reason", async () => {
       await pickColor(
-        Promise.resolve({ ok: false, json: () => Promise.reject(new Error()) }),
+        Promise.resolve({
+          ok: false,
+          text: () => Promise.resolve("<h1>500</h1>"),
+        }),
       );
 
       expect(toasts()[0].textContent).toContain("Not saved.");
+    });
+
+    it("quotes the request id of a refusal that gives no reason", async () => {
+      await pickColor(
+        Promise.resolve({
+          ok: false,
+          headers: new Headers({ "X-Request-Id": "0123456789ab" }),
+          text: () => Promise.resolve(""),
+        }),
+      );
+
+      expect(toasts()[0].textContent).toContain("Not saved. [01234567]");
     });
 
     it("toasts the page text when the request fails", async () => {
@@ -106,7 +134,9 @@ describe("admin calendar entrypoint", () => {
       <button id="refresh_calendar"></button>
       <section data-color-not-saved="Not saved."></section>
       <input class="staff_color_select" data-user="9" value="#00ff00">`;
-    const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve("") }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     document.dispatchEvent(new Event("turbo:load"));
 
