@@ -1,9 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { Modal } from "bootstrap";
 
-import { wallFromCalendar } from "../src/wall_time.js";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS, wallFromCalendar } from "../src/wall_time.js";
 
 // Stimulus defines the target and value accessors at runtime; this tells the
 // type checker.
