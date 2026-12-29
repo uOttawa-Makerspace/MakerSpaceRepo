@@ -1,27 +1,30 @@
 // FILE INPUT FORM
 document.addEventListener("DOMContentLoaded", () => {
-  const fileInputContainer = document.getElementById("file-input-container");
-  const newFileInputTemplate = document.getElementById("new-file-input");
-  const addFileButton = document.getElementById("add-file-button");
+  const fileInputContainer = document.getElementById("file-input-container")!;
+  const newFileInputTemplate = document.getElementById("new-file-input")!;
+  const addFileButton = document.getElementById("add-file-button")!;
   const required =
-    fileInputContainer.querySelector('input[type="file"]').required;
+    fileInputContainer.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!.required;
 
-  const rows = () => fileInputContainer.querySelectorAll(".upload-file-input");
+  const rows = () =>
+    fileInputContainer.querySelectorAll<HTMLElement>(".upload-file-input");
   // A required form always keeps its last file input.
   const keepsLastRow = () => required && rows().length === 1;
 
   function updateDeleteButtons() {
     const display = keepsLastRow() ? "none" : "inline-block";
     rows().forEach((row) => {
-      const deleteBtn = row.querySelector(".delete-file-button");
+      const deleteBtn = row.querySelector<HTMLElement>(".delete-file-button");
       if (deleteBtn) deleteBtn.style.display = display;
     });
   }
 
-  function addDeleteEvent(button) {
+  function addDeleteEvent(button: Element) {
     button.addEventListener("click", (e) => {
       if (keepsLastRow()) return;
-      e.target.closest(".upload-file-input").remove();
+      (e.target as Element).closest(".upload-file-input")!.remove();
       updateDeleteButtons();
     });
   }
@@ -32,16 +35,16 @@ document.addEventListener("DOMContentLoaded", () => {
     .forEach(addDeleteEvent);
 
   addFileButton.addEventListener("click", () => {
-    const clone = newFileInputTemplate.cloneNode(true);
+    const clone = newFileInputTemplate.cloneNode(true) as HTMLElement;
     clone.removeAttribute("id");
     clone.style.display = "flex";
 
-    const input = clone.querySelector('input[type="file"]');
+    const input = clone.querySelector<HTMLInputElement>('input[type="file"]')!;
     input.required = false;
     input.multiple = false;
     input.value = "";
 
-    const deleteBtn = clone.querySelector(".delete-file-button");
+    const deleteBtn = clone.querySelector(".delete-file-button")!;
     addDeleteEvent(deleteBtn);
 
     fileInputContainer.appendChild(clone);
@@ -53,7 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // HANDLE INITAL SERVICE SELECTION
 // A service group's accordion header, and its description, shown as chosen or not.
-function markHeader(header, selected) {
+function markHeader(header: Element, selected: boolean) {
   header.classList.toggle("text-primary", selected);
   header.classList.toggle("fw-bold", selected);
   const desc = header.querySelector("p");
@@ -62,7 +65,7 @@ function markHeader(header, selected) {
   desc.classList.toggle("text-muted", !selected);
 }
 
-function highlightGroup(serviceGroup) {
+function highlightGroup(serviceGroup: string | undefined) {
   const header = document.querySelector(
     `.accordion-button[data-service-group="${serviceGroup}"]`,
   );
@@ -70,24 +73,30 @@ function highlightGroup(serviceGroup) {
 }
 
 // A custom choice clears the other groups' custom names, keeping its own
-function clearOtherCustomNames(serviceGroup) {
-  document.querySelectorAll(".service-name-field").forEach((field) => {
-    if (field.dataset.serviceGroup !== serviceGroup) field.value = "";
-  });
+function clearOtherCustomNames(serviceGroup: string | undefined) {
+  document
+    .querySelectorAll<HTMLInputElement>(".service-name-field")
+    .forEach((field) => {
+      if (field.dataset.serviceGroup !== serviceGroup) field.value = "";
+    });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const accordionButtons = document.querySelectorAll(".accordion-button");
 
-  document.querySelectorAll(".service-radio").forEach((radio) => {
-    radio.addEventListener("change", () => {
-      const serviceGroup = radio.dataset.serviceGroup;
-      accordionButtons.forEach((btn) => markHeader(btn, false));
-      highlightGroup(serviceGroup);
-      if (radio.value === "custom") clearOtherCustomNames(serviceGroup);
+  document
+    .querySelectorAll<HTMLInputElement>(".service-radio")
+    .forEach((radio) => {
+      radio.addEventListener("change", () => {
+        const serviceGroup = radio.dataset.serviceGroup;
+        accordionButtons.forEach((btn) => markHeader(btn, false));
+        highlightGroup(serviceGroup);
+        if (radio.value === "custom") clearOtherCustomNames(serviceGroup);
+      });
     });
-  });
 
-  const checked = document.querySelector(".service-radio:checked");
+  const checked = document.querySelector<HTMLInputElement>(
+    ".service-radio:checked",
+  );
   if (checked) highlightGroup(checked.dataset.serviceGroup);
 });

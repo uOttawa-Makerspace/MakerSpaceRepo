@@ -17,9 +17,12 @@ document.addEventListener("turbo:load", function () {
   lightbox.addFilter("itemData", (itemData) => {
     return {
       // Sometimes src is a compressed thumbnail
-      src: itemData.element.dataset.src || itemData.element.src,
-      width: itemData.element.dataset.width,
-      height: itemData.element.dataset.height,
+      src:
+        itemData.element!.dataset.src ||
+        (itemData.element as HTMLImageElement).src,
+      // PhotoSwipe reads both through Number()
+      width: itemData.element!.dataset.width as unknown as number,
+      height: itemData.element!.dataset.height as unknown as number,
     };
   });
 

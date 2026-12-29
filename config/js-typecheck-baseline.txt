@@ -7,29 +7,10 @@
 2	app/javascript/entrypoints/badges.js	TS2345	Argument of type 'number' is not assignable to parameter of type 'string'.
 1	app/javascript/entrypoints/calendar.js	TS2339	Property 'dataset' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/calendar.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-2	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-2	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'from' does not exist on type 'Event'.
-3	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'to' does not exist on type 'Event'.
 1	app/javascript/entrypoints/cdel_reports.js	TS2339	Property 'date_format' does not exist on type 'Element'.
 1	app/javascript/entrypoints/exams.js	TS2554	Expected 0 arguments, but got 1.
 1	app/javascript/entrypoints/faqs.js	TS2339	Property 'checked' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/generate_acquired_badge.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'Element'.
-1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-2	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-3	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-2	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
-1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
-1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'required' does not exist on type 'Element'.
-1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Element'.
-1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Node'.
-2	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'value' does not exist on type 'Element'.
-1	app/javascript/entrypoints/learning_modules.js	TS2339	Property 'hidden' does not exist on type 'Element'.
-5	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-2	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'src' does not exist on type 'Element'.
-2	app/javascript/entrypoints/learning_modules_scorm.js	TS2345	Argument of type '{ dataCommitFormat: string; autocommit: boolean; autocommitSeconds: number; lmsCommitUrl: string; logLevel: string; httpService: ScormCommitService; }' is not assignable to parameter of type 'Settings'.
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
@@ -40,29 +21,17 @@
 1	app/javascript/entrypoints/lockers.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'difference' does not exist on type 'Set<string>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'intersection' does not exist on type 'Set<any>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
-2	app/javascript/entrypoints/printer_issues.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'style' does not exist on type 'Node'.
-2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'focus' does not exist on type 'Element'.
-2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'style' does not exist on type 'Element'.
-1	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'ChildNode'.
-2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'Element'.
-2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/questions.js	TS2322	Type 'string | ArrayBuffer' is not assignable to type 'string'.
-2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'innerHTML' does not exist on type 'Node'.
-1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
-2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
-1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
-1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'style' does not exist on type 'Node'.
 1	app/javascript/entrypoints/report_generator.js	TS2304	Cannot find name 'Chartkick'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
 1	app/javascript/entrypoints/users.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/users.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-4	app/javascript/entrypoints/videos.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'getAttribute' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2345	Argument of type 'Location' is not assignable to parameter of type 'string | URL'.
@@ -79,10 +48,6 @@
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 15	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Node'.
-1	app/javascript/src/direct_uploads.js	TS2339	Property 'attachment' does not exist on type 'Event'.
-5	app/javascript/src/direct_uploads.js	TS2339	Property 'detail' does not exist on type 'Event'.
-1	app/javascript/src/direct_uploads.js	TS2339	Property 'file' does not exist on type 'Event'.
-1	app/javascript/src/direct_uploads.js	TS2339	Property 'insertAdjacentHTML' does not exist on type 'EventTarget'.
 2	app/javascript/src/forms.js	TS2339	Property 'checked' does not exist on type 'Element'.
 2	app/javascript/src/forms.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 1	app/javascript/src/header.js	TS2339	Property 'focus' does not exist on type 'Element'.
@@ -92,5 +57,3 @@
 2	app/javascript/src/manage_calendar_events.js	TS2339	Property 'style' does not exist on type 'Element'.
 9	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'Element'.
 19	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/src/photo_gallery.js	TS2339	Property 'src' does not exist on type 'HTMLElement'.
-1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.

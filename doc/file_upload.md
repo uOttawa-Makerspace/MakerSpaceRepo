@@ -8,9 +8,9 @@ https://thoughtbot.com/blog/closing-the-trombone
 
 Active Storage came out and the paperclip guys themselves said that it's over. Thankfully we've already migrated the metadata over so we don't need to re-upload the files through Active Storage. The model remains however and I think that's annoying.
 
-# Using file_upload.js
+# Using file_upload.ts
 
-`file_upload.js` is a custom made file upload plugin, configurable through HTML attributes.
+`file_upload.ts` is a custom made file upload plugin, configurable through HTML attributes.
 
 The plugin attaches to a file input's `change` event handler and copies each file selected to an editable list of hidden file inputs.
 

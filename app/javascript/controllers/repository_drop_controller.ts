@@ -1,20 +1,22 @@
-import { AccessorController } from "../src/accessor_controller.js";
+import { Controller } from "@hotwired/stimulus";
 
 // Files dropped on the repository form outside its drop zones. The browser
 // never opens them in place of the form: gallery images go to the photos
 // uploader, files that are not images go to the project files uploader, and a
 // drop that fits neither is left out with a hint naming the drop areas. Drops
 // the drop zones or the description editor already took are left to them.
-export default class extends AccessorController {
+export default class extends Controller<HTMLElement> {
   static targets = ["photos", "files", "hint"];
 
-  /** @param {DragEvent} event */
-  allow(event) {
+  declare readonly photosTarget: HTMLInputElement;
+  declare readonly filesTarget: HTMLInputElement;
+  declare readonly hintTarget: HTMLElement;
+
+  allow(event: DragEvent) {
     if (carriesFiles(event)) event.preventDefault();
   }
 
-  /** @param {DragEvent} event */
-  drop(event) {
+  drop(event: DragEvent) {
     if (!carriesFiles(event)) return;
 
     const taken = event.defaultPrevented;
@@ -27,8 +29,7 @@ export default class extends AccessorController {
     if (uploader) handOver(uploader, files);
   }
 
-  /** @param {File[]} files */
-  uploaderFor(files) {
+  uploaderFor(files: File[]) {
     if (files.every((file) => accepts(this.photosTarget, file))) {
       return this.photosTarget;
     }
@@ -39,16 +40,11 @@ export default class extends AccessorController {
   }
 }
 
-/** @param {DragEvent} event */
-function carriesFiles(event) {
+function carriesFiles(event: DragEvent) {
   return Boolean(event.dataTransfer?.types.includes("Files"));
 }
 
-/**
- * @param {HTMLInputElement} input
- * @param {File} file
- */
-function accepts(input, file) {
+function accepts(input: HTMLInputElement, file: File) {
   return input.accept
     .split(",")
     .map((type) => type.trim())
@@ -56,11 +52,7 @@ function accepts(input, file) {
 }
 
 // The uploader takes the files as if they had been chosen in its own picker.
-/**
- * @param {HTMLInputElement} input
- * @param {File[]} files
- */
-function handOver(input, files) {
+function handOver(input: HTMLInputElement, files: File[]) {
   const transfer = new DataTransfer();
   files.forEach((file) => transfer.items.add(file));
   input.files = transfer.files;

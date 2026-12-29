@@ -12,20 +12,22 @@ function getNextCounter() {
 //
 // POSITION TRACKING
 //
-function updatePositions(container) {
+function updatePositions(container: Element) {
   container.querySelectorAll(VISIBLE_ITEMS).forEach((item, index) => {
-    const input = item.querySelector("[data-file-upload-position]");
-    if (input) input.value = index;
+    const input = item.querySelector<HTMLInputElement>(
+      "[data-file-upload-position]",
+    );
+    if (input) input.value = index as unknown as string;
   });
 }
 
 // Only a sortable pane is renumbered: an unsortable one keeps the positions
 // the server rendered.
-function isSortable(container) {
+function isSortable(container: Element) {
   return container.hasAttribute("data-file-upload-sortable");
 }
 
-function renumber(container) {
+function renumber(container: Element) {
   if (isSortable(container)) updatePositions(container);
 }
 
@@ -34,7 +36,7 @@ function renumber(container) {
 //
 // The pane may carry the drag handle's and delete button's words in the
 // reader's language.
-function dragHandle(container) {
+function dragHandle(container: HTMLElement) {
   const handle = document.createElement("span");
   handle.classList.add("file-upload-drag-handle");
   handle.innerHTML = "&#x2630;";
@@ -45,7 +47,7 @@ function dragHandle(container) {
 //
 // FILE TYPE CHECK
 //
-function isFileAccepted(file, accept) {
+function isFileAccepted(file: File, accept: string) {
   if (!accept) return true;
   return accept
     .split(",")
@@ -64,7 +66,7 @@ function isFileAccepted(file, accept) {
 
 // Thumbnail (decorative: the file name beside it names the item). A file the
 // browser cannot show is replaced by a placeholder.
-function thumbnail(file) {
+function thumbnail(file: File) {
   const img = document.createElement("img");
   img.alt = "";
   const objectURL = URL.createObjectURL(file);
@@ -79,7 +81,7 @@ function thumbnail(file) {
   return img;
 }
 
-function nameLabel(file) {
+function nameLabel(file: File) {
   const nameSpan = document.createElement("span");
   nameSpan.textContent = file.name;
   nameSpan.title = file.name;
@@ -87,7 +89,7 @@ function nameLabel(file) {
 }
 
 // Hidden <input type="file"> carrying the actual blob
-function hiddenFileField(file, name) {
+function hiddenFileField(file: File, name: string) {
   const fileInput = document.createElement("input");
   fileInput.type = "file";
   fileInput.hidden = true;
@@ -98,7 +100,7 @@ function hiddenFileField(file, name) {
   return fileInput;
 }
 
-function positionField(name) {
+function positionField(name: string) {
   const posInput = document.createElement("input");
   posInput.type = "hidden";
   posInput.name = name;
@@ -107,7 +109,7 @@ function positionField(name) {
   return posInput;
 }
 
-function deleteButton(preview, previewContainer) {
+function deleteButton(preview: Element, previewContainer: HTMLElement) {
   const deleteBtn = document.createElement("button");
   deleteBtn.textContent =
     previewContainer.dataset.fileUploadDeleteLabel || "Delete";
@@ -121,7 +123,12 @@ function deleteButton(preview, previewContainer) {
   return deleteBtn;
 }
 
-function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
+function appendFileToPreview(
+  file: File,
+  previewContainer: HTMLElement,
+  fieldPrefix: string,
+  fieldSuffix: string | undefined,
+) {
   const sortable = isSortable(previewContainer);
   const item = `${fieldPrefix}[${getNextCounter()}]`;
 
@@ -149,9 +156,13 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
 // ADD FILES (chosen or dropped), up to the input's limit counting the items
 // already shown
 //
-function addFiles(files, input, previewContainer) {
+function addFiles(
+  files: File[],
+  input: HTMLInputElement,
+  previewContainer: HTMLElement,
+) {
   const { fileUploadLimit, fileUploadPrefix, fileUploadSuffix } = input.dataset;
-  const limit = parseInt(fileUploadLimit, 10);
+  const limit = parseInt(fileUploadLimit as string, 10);
   const current = previewContainer.querySelectorAll(VISIBLE_ITEMS).length;
 
   files.forEach((file, i) => {
@@ -159,7 +170,7 @@ function addFiles(files, input, previewContainer) {
       appendFileToPreview(
         file,
         previewContainer,
-        fileUploadPrefix,
+        fileUploadPrefix!,
         fileUploadSuffix,
       );
     }
@@ -169,19 +180,19 @@ function addFiles(files, input, previewContainer) {
 //
 // FILE INPUT change HANDLER
 //
-function onFileUpload(evt) {
-  const input = evt.currentTarget;
-  const previewContainer = document.querySelector(
-    input.dataset.fileUploadPreviewSelector,
-  );
-  addFiles(Array.from(input.files), input, previewContainer);
-  input.value = null;
+function onFileUpload(evt: Event) {
+  const input = evt.currentTarget as HTMLInputElement;
+  const previewContainer = document.querySelector<HTMLElement>(
+    input.dataset.fileUploadPreviewSelector!,
+  )!;
+  addFiles(Array.from(input.files!), input, previewContainer);
+  input.value = null!;
 }
 
 //
 // SORTABLE (SortableJS)
 //
-function setupSortable(container) {
+function setupSortable(container: HTMLElement) {
   // Add drag handles to any pre-existing server-rendered items
   container.querySelectorAll(".file-upload-item-preview").forEach((item) => {
     if (!item.querySelector(".file-upload-drag-handle")) {
@@ -206,13 +217,21 @@ function setupSortable(container) {
 // DROP ZONE
 //
 // Drags that carry no files (text, links) are left to the browser
-function onFileDrag(dropZone, type, handler) {
+function onFileDrag(
+  dropZone: HTMLElement,
+  type: "dragenter" | "dragover" | "dragleave",
+  handler: (e: DragEvent) => void,
+) {
   dropZone.addEventListener(type, (e) => {
-    if (e.dataTransfer.types.includes("Files")) handler(e);
+    if (e.dataTransfer!.types.includes("Files")) handler(e);
   });
 }
 
-function setupDropZone(dropZone, fileInput, previewContainer) {
+function setupDropZone(
+  dropZone: HTMLElement,
+  fileInput: HTMLInputElement,
+  previewContainer: HTMLElement,
+) {
   // Entering a child of the zone fires another dragenter before the dragleave
   // of the zone, so the highlight is cleared only when every enter has left.
   let enterCount = 0;
@@ -225,7 +244,7 @@ function setupDropZone(dropZone, fileInput, previewContainer) {
 
   onFileDrag(dropZone, "dragover", (e) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
+    e.dataTransfer!.dropEffect = "copy";
   });
 
   onFileDrag(dropZone, "dragleave", () => {
@@ -234,13 +253,13 @@ function setupDropZone(dropZone, fileInput, previewContainer) {
   });
 
   dropZone.addEventListener("drop", (e) => {
-    if (!e.dataTransfer.files.length) return;
+    if (!e.dataTransfer!.files.length) return;
     e.preventDefault();
     e.stopPropagation();
     enterCount = 0;
     dropZone.classList.remove("file-upload-drop-active");
 
-    const accepted = Array.from(e.dataTransfer.files).filter((file) =>
+    const accepted = Array.from(e.dataTransfer!.files).filter((file) =>
       isFileAccepted(file, fileInput.accept),
     );
     addFiles(accepted, fileInput, previewContainer);
@@ -252,7 +271,7 @@ function setupDropZone(dropZone, fileInput, previewContainer) {
 //
 // Fallback to name if data-file-upload-prefix is missing; an empty result
 // means there is no prefix
-function fieldPrefix(target) {
+function fieldPrefix(target: HTMLInputElement) {
   return target.dataset.fileUploadPrefix || target.name.replace(/\[\]$/, "");
 }
 
@@ -263,27 +282,31 @@ const DEFAULT_SUFFIXES = [
 ];
 
 // Infer default suffix for nested attributes if not specified
-function applyDefaultSuffix(target, prefix) {
+function applyDefaultSuffix(target: HTMLInputElement, prefix: string) {
   if (target.dataset.fileUploadSuffix) return;
   const match = DEFAULT_SUFFIXES.find(([nested]) => prefix.includes(nested));
   if (match) target.dataset.fileUploadSuffix = match[1];
 }
 
 // Pre-existing items: hook up delete buttons
-function setupExistingDeletes(preview) {
-  preview.querySelectorAll(".file-upload-item-preview").forEach((box) => {
-    const deleteBtn = box.querySelector("[data-file-upload-item-delete]");
-    const destroyInput = box.querySelector("[data-file-upload-hidden-destroy]");
-    if (!deleteBtn || !destroyInput) return;
-    deleteBtn.addEventListener("click", () => {
-      box.hidden = true;
-      destroyInput.value = true;
-      renumber(preview);
+function setupExistingDeletes(preview: Element) {
+  preview
+    .querySelectorAll<HTMLElement>(".file-upload-item-preview")
+    .forEach((box) => {
+      const deleteBtn = box.querySelector("[data-file-upload-item-delete]");
+      const destroyInput = box.querySelector<HTMLInputElement>(
+        "[data-file-upload-hidden-destroy]",
+      );
+      if (!deleteBtn || !destroyInput) return;
+      deleteBtn.addEventListener("click", () => {
+        box.hidden = true;
+        destroyInput.value = true as unknown as string;
+        renumber(preview);
+      });
     });
-  });
 }
 
-function createFileInput(target) {
+function createFileInput(target: HTMLInputElement) {
   if (target.dataset.fileUploadInitialized) return;
   target.dataset.fileUploadInitialized = "true";
 
@@ -295,8 +318,8 @@ function createFileInput(target) {
 
   // Without its preview pane the input stays a plain file field: it keeps its
   // name, so the chosen files are still submitted with the form.
-  const preview = document.querySelector(
-    target.dataset.fileUploadPreviewSelector,
+  const preview = document.querySelector<HTMLElement>(
+    target.dataset.fileUploadPreviewSelector as string,
   );
   if (!preview) {
     console.warn(
@@ -311,7 +334,11 @@ function createFileInput(target) {
 
 // The input hands its files to hidden fields in the preview pane, so it
 // stops carrying a name itself.
-function enhance(target, prefix, preview) {
+function enhance(
+  target: HTMLInputElement,
+  prefix: string,
+  preview: HTMLElement,
+) {
   target.dataset.fileUploadPrefix = prefix;
   applyDefaultSuffix(target, prefix);
   target.removeAttribute("name");
@@ -323,7 +350,7 @@ function enhance(target, prefix, preview) {
   if (isSortable(preview)) setupSortable(preview);
 
   // Drop zone
-  const dropZone = target.closest(".file-upload-drop-zone");
+  const dropZone = target.closest<HTMLElement>(".file-upload-drop-zone");
   if (dropZone) setupDropZone(dropZone, target, preview);
 }
 
@@ -332,7 +359,9 @@ function enhance(target, prefix, preview) {
 //
 function init() {
   document
-    .querySelectorAll("input[type=file][data-file-upload-helper]")
+    .querySelectorAll<HTMLInputElement>(
+      "input[type=file][data-file-upload-helper]",
+    )
     .forEach((el) => createFileInput(el));
 }
 

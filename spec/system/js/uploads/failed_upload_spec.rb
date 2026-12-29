@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # A file that fails to upload, on the submit form of a proficient project
-# (app/javascript/src/direct_uploads.js).
+# (app/javascript/src/direct_uploads.ts).
 RSpec.describe "Failed direct upload", type: :system, skip_bullet: true do
   let(:project) { create(:proficient_project, title: "Bird house") }
   let(:member) { create(:user, :regular_user, locale: locale) }

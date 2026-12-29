@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Images pasted or dropped into an editor (app/javascript/src/direct_uploads.js). The help form has an editor that
+# Images pasted or dropped into an editor (app/javascript/src/direct_uploads.ts). The help form has an editor that
 # uploads them (rich_text_area); the comments box of a proficient project has one with nowhere to store them
 # (trix_editor).
 RSpec.describe "Images in an editor", type: :system, skip_bullet: true do

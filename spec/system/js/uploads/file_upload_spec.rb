@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/src/file_upload.js on the project proposal form.
+# Page script app/javascript/src/file_upload.ts on the project proposal form.
 RSpec.describe "File upload fields", type: :system, skip_bullet: true do
   let(:image) { Rails.root.join("spec/support/assets/test.png") }
 

@@ -27,18 +27,23 @@ const BEACON_LIMIT_BYTES = 60 * 1024;
 // GENERAL_COMMIT_FAILURE (391) for Scorm2004API, SCORM 1.2's General Exception
 // (101, it has no commit-specific code) for Scorm12API.
 export class ScormCommitService {
-  constructor({ commitFailureCode = 101 } = {}) {
+  declare success: { result: string; errorCode: number };
+  declare failure: { result: string; errorCode: number };
+
+  constructor({
+    commitFailureCode = 101,
+  }: { commitFailureCode?: number } = {}) {
     this.success = { result: "true", errorCode: 0 };
     this.failure = { result: "false", errorCode: commitFailureCode };
   }
 
   updateSettings() {}
 
-  processHttpRequest(url, params, immediate = false) {
+  processHttpRequest(url: string, params: object, immediate = false) {
     return immediate ? this.terminate(url, params) : this.post(url, params);
   }
 
-  post(url, params) {
+  post(url: string, params: object) {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url, false);
     const headers = csrfHeaders({
@@ -65,7 +70,7 @@ export class ScormCommitService {
     return this.failure;
   }
 
-  terminate(url, params) {
+  terminate(url: string, params: object) {
     const body = new Blob(
       [JSON.stringify({ ...params, [csrfParam()]: csrfToken() })],
       {
@@ -82,7 +87,7 @@ export class ScormCommitService {
   // THROWS for a payload the browser refuses (a SecurityError for a Blob type that
   // is not CORS-safelisted, in some browsers). Both mean "not queued": the caller
   // falls back to the synchronous XHR.
-  queueBeacon(url, body) {
+  queueBeacon(url: string, body: Blob) {
     try {
       return navigator.sendBeacon(url, body);
     } catch {

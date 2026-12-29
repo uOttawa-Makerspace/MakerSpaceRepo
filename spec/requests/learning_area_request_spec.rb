@@ -1363,7 +1363,7 @@ RSpec.describe "Learning area", type: :request,
       expect(track.scorm_state).to eq(state)
     end
 
-    # The terminate commit is a beacon (src/scorm_commit_service.js): an
+    # The terminate commit is a beacon (src/scorm_commit_service.ts): an
     # application/json body that cannot carry headers, so no X-CSRF-Token. The route
     # asks for JSON, which is the legacy JSON exemption; what protects it is the
     # media type (CORS preflight). scorm-again's own beacon is text/plain, which

@@ -1,20 +1,30 @@
 import DataTable from "datatables.net-bs5";
+import type { Api, InternalSettings } from "datatables.net-bs5";
 import { onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
 
 // Hides rows submitted more than the computed number of days ago. Registered
 // once per admin page visit; it reads the current value on every redraw.
-function submittedWithinComputedDays(settings, _data, dataIndex) {
-  const daysField = document.getElementById("computed_days");
+function submittedWithinComputedDays(
+  settings: InternalSettings,
+  _data: unknown,
+  dataIndex: number,
+) {
+  const daysField = document.getElementById(
+    "computed_days",
+  ) as HTMLInputElement | null;
   if (!daysField) return true;
 
   // The submitted cell is localised text; its data-sort attribute holds the
   // machine-readable timestamp. Keep rows whose timestamp cannot be read.
   const cell = new DataTable.Api(settings).cell(dataIndex, 4).node();
-  const date = new Date(cell?.dataset.sort);
+  const date = new Date(cell?.dataset.sort as string);
   if (Number.isNaN(date.getTime())) return true;
 
-  const diffDays = Math.floor((new Date() - date) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.floor(
+    ((new Date() as unknown as number) - (date as unknown as number)) /
+      (1000 * 60 * 60 * 24),
+  );
   return diffDays <= parseInt(daysField.value);
 }
 
@@ -27,24 +37,32 @@ function removeDateFilter() {
 // data-sort-default, so orders sit at their real dates whatever their ids
 // (imported print orders have higher ids than newer orders). A table without
 // that header opens on its fourth column, newest first.
-export function defaultOrder(table) {
-  const headers = [...table.querySelectorAll("thead th")];
+export function defaultOrder(table: Element): [number, "asc" | "desc"][] {
+  const headers = [...table.querySelectorAll<HTMLElement>("thead th")];
   const index = headers.findIndex((th) => th.dataset.sortDefault);
   if (index === -1) return [[3, "desc"]];
-  return [[index, headers[index].dataset.sortDefault]];
+  return [[index, headers[index].dataset.sortDefault as "asc" | "desc"]];
 }
 
 // The admin page's checkbox filters, in the order their tags are shown: the
 // column each searches, whether as a regular expression, and how the joined
 // values become the search term.
-const CHECKBOX_FILTERS = [
+interface CheckboxFilter {
+  name: string;
+  column: number;
+  regex: boolean;
+  term?: (values: string) => string;
+}
+
+const CHECKBOX_FILTERS: CheckboxFilter[] = [
   { name: "job_type_filter", column: 5, regex: true },
   {
     name: "job_status_filter",
     column: 6,
     regex: true,
     // The column shows a status waiting for payment without its suffix.
-    term: (values) => values.replace(/\(Waiting for Payment\)/g, "").trim(),
+    term: (values: string) =>
+      values.replace(/\(Waiting for Payment\)/g, "").trim(),
   },
   { name: "assigned_to_filter", column: 7, regex: false },
 ];
@@ -57,28 +75,34 @@ function daysSinceMostRecentSemesterStart() {
   const startMonth = SEMESTER_START_MONTHS.find(
     (month) => month <= today.getMonth(),
   );
-  const start = new Date(today.getFullYear(), startMonth, 1);
-  return Math.floor((today - start) / (1000 * 60 * 60 * 24));
+  const start = new Date(today.getFullYear(), startMonth!, 1);
+  return Math.floor(
+    ((today as unknown as number) - (start as unknown as number)) /
+      (1000 * 60 * 60 * 24),
+  );
 }
 
-function computedDaysFor(range) {
+function computedDaysFor(range: string) {
   if (range === "all") return "1000000"; // good enough :-)
   if (range === "semester") return daysSinceMostRecentSemesterStart();
   return range;
 }
 
-function setComputedDays(radio) {
-  document.getElementById("computed_days").value = computedDaysFor(radio.value);
+function setComputedDays(radio: HTMLInputElement) {
+  (document.getElementById("computed_days") as HTMLInputElement).value =
+    computedDaysFor(radio.value) as string;
 }
 
 function selectedDateRangeLabel() {
   const selectedRadio = document.querySelector(
     'input[name="date_range"]:checked',
   );
-  return selectedRadio ? selectedRadio.parentElement.textContent.trim() : null;
+  return selectedRadio
+    ? selectedRadio.parentElement!.textContent!.trim()
+    : null;
 }
 
-function filterTag(value) {
+function filterTag(value: string | null) {
   const badge = document.createElement("span");
   badge.className = "badge bg-secondary me-1";
   badge.textContent = value === "Assign" ? "Unassigned" : value;
@@ -87,7 +111,11 @@ function filterTag(value) {
 
 // Tags every active filter but the all time range, and hides the summary when
 // nothing is filtered.
-function updateFilterDisplay(activeFiltersContainer, filterTags, values) {
+function updateFilterDisplay(
+  activeFiltersContainer: HTMLElement,
+  filterTags: HTMLElement,
+  values: string[],
+) {
   const labelText = selectedDateRangeLabel();
   const hasFilters = labelText !== "All time" || values.length > 0;
 
@@ -100,21 +128,23 @@ function updateFilterDisplay(activeFiltersContainer, filterTags, values) {
     .forEach((value) => filterTags.appendChild(filterTag(value)));
 }
 
-function checkedValues(checkboxes) {
+function checkedValues(checkboxes: NodeListOf<HTMLInputElement>) {
   return Array.from(checkboxes)
     .filter((cb) => cb.checked)
     .map((cb) => cb.value);
 }
 
-function setUpAdminFilters(dt) {
+function setUpAdminFilters(dt: Api) {
   DataTable.ext.search.push(submittedWithinComputedDays);
 
   const filters = CHECKBOX_FILTERS.map((filter) => ({
     ...filter,
-    checkboxes: document.querySelectorAll(`input[name='${filter.name}[]']`),
+    checkboxes: document.querySelectorAll<HTMLInputElement>(
+      `input[name='${filter.name}[]']`,
+    ),
   }));
-  const activeFiltersContainer = document.getElementById("active-filters");
-  const filterTags = document.getElementById("filter-tags");
+  const activeFiltersContainer = document.getElementById("active-filters")!;
+  const filterTags = document.getElementById("filter-tags")!;
 
   function applyFilters() {
     const selected = filters.flatMap(
@@ -128,15 +158,17 @@ function setUpAdminFilters(dt) {
     updateFilterDisplay(activeFiltersContainer, filterTags, selected);
   }
 
-  document.getElementById("date_range").addEventListener("change", (e) => {
-    setComputedDays(e.target);
+  document.getElementById("date_range")!.addEventListener("change", (e) => {
+    setComputedDays(e.target as HTMLInputElement);
     applyFilters();
   });
   filters.forEach(({ checkboxes }) =>
     checkboxes.forEach((cb) => cb.addEventListener("change", applyFilters)),
   );
-  document.getElementById("clear-filters").addEventListener("click", () => {
-    const defaultDateRadio = document.getElementById("default_date");
+  document.getElementById("clear-filters")!.addEventListener("click", () => {
+    const defaultDateRadio = document.getElementById(
+      "default_date",
+    ) as HTMLInputElement;
     defaultDateRadio.checked = true;
     setComputedDays(defaultDateRadio);
     filters.forEach(({ checkboxes }) =>

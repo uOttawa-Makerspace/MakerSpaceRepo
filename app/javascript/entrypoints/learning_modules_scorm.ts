@@ -2,7 +2,9 @@ import { Scorm12API, Scorm2004API } from "scorm-again";
 import { ScormCommitService } from "../src/scorm_commit_service";
 
 function initScorm() {
-  const iframes = document.querySelectorAll("iframe[data-learning-module-id]");
+  const iframes = document.querySelectorAll<HTMLIFrameElement>(
+    "iframe[data-learning-module-id]",
+  );
   if (!iframes.length) return;
 
   iframes.forEach((iframe) => {
@@ -22,9 +24,9 @@ function initScorm() {
       autocommit: true,
       autocommitSeconds: 15,
       lmsCommitUrl: `/learning_area/${learningModuleId}/scorm_commit`,
-      // Every commit is JSON (see src/scorm_commit_service.js); the final one is a
+      // Every commit is JSON (see src/scorm_commit_service.ts); the final one is a
       // beacon, or a synchronous XHR when it is too big for one.
-      logLevel: "WARN", // Change to "DEBUG" if you need verbose LMS logs in console
+      logLevel: "WARN" as const, // Change to "DEBUG" if you need verbose LMS logs in console
     };
 
     // Initialize both SCORM 1.2 and 2004 so any package works

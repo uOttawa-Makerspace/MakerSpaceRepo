@@ -29,7 +29,7 @@ module ApplicationHelper
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.ts), and the texts of the page widgets (tables, pickers, date
   # pickers; see app/javascript/src/page_locale.ts) and what a form says while its files upload and why
-  # the editor refuses a pasted file (see app/javascript/src/direct_uploads.js). Rendered as data
+  # the editor refuses a pasted file (see app/javascript/src/direct_uploads.ts). Rendered as data
   # attributes of the layout's <html> element.
   def request_text_attributes
     {

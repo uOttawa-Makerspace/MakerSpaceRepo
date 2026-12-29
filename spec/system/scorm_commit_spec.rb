@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# SCORM commits from the learning-module page (learning_modules_scorm.js with
-# src/scorm_commit_service.js), in a real browser with forgery protection on:
+# SCORM commits from the learning-module page (learning_modules_scorm.ts with
+# src/scorm_commit_service.ts), in a real browser with forgery protection on:
 # every commit is an application/json body. Regular commits are a synchronous XHR
 # with X-CSRF-Token. The terminate commit is a beacon (JSON; scorm-again's own is
 # text/plain, which Rails dropped) unless the whole CMI (suspend_data alone can be

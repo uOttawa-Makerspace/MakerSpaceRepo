@@ -2,7 +2,7 @@
 // and pauses any YouTube embed when the user slides away from it.
 
 let ytAPIReady = false;
-const ytPlayers = {}; // keyed by iframe id
+const ytPlayers: Record<string, YT.Player> = {}; // keyed by iframe id
 
 // ── YouTube iFrame API bootstrap ──────────────────────────────────
 function loadYouTubeAPI() {
@@ -15,7 +15,7 @@ function loadYouTubeAPI() {
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
   const first = document.getElementsByTagName("script")[0];
-  first.parentNode.insertBefore(tag, first);
+  first.parentNode!.insertBefore(tag, first);
 }
 
 // Global callback the YT script looks for
@@ -33,7 +33,7 @@ function wrapExistingIframes() {
 }
 
 // ── Pause helper ──────────────────────────────────────────────────
-export function pauseAllYTPlayersIn(slide) {
+export function pauseAllYTPlayersIn(slide: Element | null | undefined) {
   if (!slide) return;
   slide.querySelectorAll("iframe.youtube-embed").forEach((iframe) => {
     const player = ytPlayers[iframe.id];
@@ -45,7 +45,7 @@ export function pauseAllYTPlayersIn(slide) {
 
 // ── Carousel + thumbnail init ─────────────────────────────────────
 function initCarouselThumbnails() {
-  const carousels = document.querySelectorAll(".carousel.slide");
+  const carousels = document.querySelectorAll<HTMLElement>(".carousel.slide");
   if (!carousels.length) return;
 
   loadYouTubeAPI();
