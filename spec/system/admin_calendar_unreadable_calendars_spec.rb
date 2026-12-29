@@ -73,6 +73,23 @@ RSpec.describe "The admin calendar and a linked calendar it cannot read", type: 
     expect(page).to have_no_css(".ts-dropdown .option", text: "Eli Young (a linked")
   end
 
+  # A week inside a month that failed to load: FullCalendar holds it as fetched, so the page asks again.
+  it "asks a feed that failed again at the next change of view" do
+    open_calendar
+    page.execute_script(<<~JS)
+      window.realFetch = window.fetch;
+      window.fetch = (url, options) =>
+        String(url).includes("unavailabilities_json") ? Promise.reject(new TypeError("offline")) : window.realFetch(url, options);
+    JS
+    find("#calendar .fc-dayGridMonth-button").click
+    expect(page).to have_text("Unavailabilities could not be loaded.")
+
+    page.execute_script("window.fetch = window.realFetch")
+    find("#calendar .fc-timeGridWeek-button").click
+
+    expect(page).to have_no_text("Unavailabilities could not be loaded.")
+  end
+
   it "fits a phone" do
     page.current_window.resize_to(390, 844)
     open_calendar

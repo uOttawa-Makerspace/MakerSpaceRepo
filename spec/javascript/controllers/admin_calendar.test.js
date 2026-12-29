@@ -11,6 +11,7 @@ import {
 import { Application } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
+import { shownView } from "../calendars/shown_view_fixture.js";
 
 // A stand-in for FullCalendar that records its options and lets the test play
 // the calendar's part: ask each source for a range, refetch one source.
@@ -673,17 +674,11 @@ describe("calendar options", () => {
       "Activer le chevauchement des événements",
     );
 
-    const view = (type) => ({
-      type,
-      currentStart: new Date(),
-      currentEnd: new Date(Date.now() + 1),
-      calendar: { getDate: () => new Date() },
-    });
-    calendar.options.datesSet({ view: view("timeGridWeek") });
+    calendar.options.datesSet({ view: shownView("timeGridWeek") });
     expect($("publish").innerText).toBe(
       "Publier les brouillons de cette semaine",
     );
-    calendar.options.datesSet({ view: view("dayGridMonth") });
+    calendar.options.datesSet({ view: shownView("dayGridMonth") });
     expect($("delete").innerText).toBe(
       "Supprimer les brouillons de ce mois-ci",
     );
@@ -827,12 +822,7 @@ describe("calendar options", () => {
     calendar.options.datesSet({
       startStr: "a",
       endStr: "b",
-      view: {
-        type: "dayGridMonth",
-        currentStart: new Date(),
-        currentEnd: new Date(Date.now() + 1),
-        calendar: { getDate: () => new Date() },
-      },
+      view: shownView("dayGridMonth"),
     });
     expect($("delete").innerText).toBe("Delete This Month's Drafts");
   });
@@ -1327,15 +1317,9 @@ describe("the new look", () => {
     });
   });
 
-  const view = (type) => ({
-    type,
-    calendar: { getDate: () => new Date() },
-    currentStart: new Date(),
-    currentEnd: new Date(Date.now() + 1),
-  });
   async function show(calendar, type) {
     calendar.view.type = type;
-    calendar.options.datesSet({ view: view(type) });
+    calendar.options.datesSet({ view: shownView(type) });
     calendar.askAll(WEEK);
     await settle();
   }
@@ -1647,5 +1631,22 @@ describe("linked calendars that could not be read", () => {
     await settle();
 
     expect(signs()).toEqual([true, false, true]);
+  });
+
+  it("asks a feed that failed again at the next change of view, and no other", async () => {
+    stubFetch({ ok: false });
+    const calendar = await boot();
+    const failures = () => $("failures").children.length;
+    calendar.options.eventSources.forEach((source) =>
+      source.id === "events" ? source.failure() : source.success(),
+    );
+    expect(failures()).toBe(1);
+    stubFetch();
+    calendar.options.datesSet({ view: shownView("timeGridWeek") });
+    await settle();
+
+    expect(fetchMock.mock.calls.map(([url]) => url.split("?")[0])).toEqual([
+      "/admin/events/json/7",
+    ]);
   });
 });

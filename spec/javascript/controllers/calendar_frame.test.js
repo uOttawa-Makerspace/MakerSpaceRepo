@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import { Application } from "@hotwired/stimulus";
 
+import { shownView } from "../calendars/shown_view_fixture.js";
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
 
 const created = [];
@@ -167,6 +168,31 @@ describe("the calendar frame", () => {
     controller.failureHandlers("imported").success();
     expect(line.hidden).toBe(true);
     expect(calendar.rendered).toBe(true);
+  });
+
+  // FullCalendar counts the range of a failed feed as fetched and asks nothing
+  // for a week or a view of it.
+  it("asks a feed that failed again when another view or range is shown", async () => {
+    const calendar = await boot();
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector("[data-controller]"),
+      "page",
+    );
+    const shown = { view: shownView("timeGridWeek") };
+    const asked = [];
+    controller.calendar.getEventSourceById = (id) =>
+      id === "gone" ? null : { refetch: () => asked.push(id) };
+
+    calendar.options.datesSet(shown);
+    expect(asked).toEqual([]);
+    controller.failureHandlers("imported").failure();
+    controller.setFailures("events", []);
+    controller.setFailures("gone", ["no source of that name"]);
+    calendar.options.datesSet(shown);
+    expect(asked).toEqual(["imported"]);
+    controller.failureHandlers("imported").success();
+    calendar.options.datesSet(shown);
+    expect(asked).toEqual(["imported"]);
   });
 
   it("colours an event and gives it a tooltip of text, disposed with it", async () => {

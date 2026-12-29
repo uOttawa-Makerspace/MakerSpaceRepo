@@ -258,7 +258,6 @@ export default class extends TypedController {
       },
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
-      datesSet: (info) => this.showRange(info),
       eventsSet: (events) => this.showHours(events),
       eventSources: [...this.edited, this.importedSource()].map((source) => ({
         ...source,
@@ -398,6 +397,7 @@ export default class extends TypedController {
 
   // Gives the draft buttons the range shown.
   showRange(info) {
+    super.showRange();
     this.viewStartTargets.forEach((field) => (field.value = info.startStr));
     this.viewEndTargets.forEach((field) => (field.value = info.endStr));
     const { publishDrafts, deleteDrafts } = this.texts;
