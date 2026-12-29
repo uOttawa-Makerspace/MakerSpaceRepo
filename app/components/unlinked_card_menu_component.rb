@@ -26,7 +26,7 @@ class UnlinkedCardMenuComponent < ViewComponent::Base
                                             time: helpers.time_ago_in_words(card.updated_at))
   end
 
-  def link_path(card)
-    helpers.staff_dashboard_link_rfid_path(user_id: user.id, card_number: card.card_number)
+  def link_path
+    helpers.staff_dashboard_link_rfid_path(user_id: user.id)
   end
 end

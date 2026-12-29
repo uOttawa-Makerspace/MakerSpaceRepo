@@ -27,17 +27,18 @@ RSpec.describe AllowVolunteerHoursCorrectedAdminChanges do
     end
   end
 
+  # Later migrations widen the list further, so this one is compared with its own two lists.
   it "goes down to the earlier list and up again while no correction is recorded" do
-    migrated = allowed_actions
-    expect(migrated).to match_array(AdminChange::ACTIONS | ["volunteer_hours_corrected"])
+    earlier = described_class::EARLIER_ACTIONS
+    expect(allowed_actions).to match_array(AdminChange::ACTIONS | ["volunteer_hours_corrected"])
 
     migrate(:down)
-    expect(allowed_actions).to eq(migrated - ["volunteer_hours_corrected"])
+    expect(allowed_actions).to match_array(earlier)
     expect { insert("volunteer_hours_corrected") }.to raise_error(ActiveRecord::StatementInvalid)
     expect { insert("account_locked") }.to change(AdminChange, :count).by(1)
 
     migrate(:up)
-    expect(allowed_actions).to eq(migrated)
+    expect(allowed_actions).to match_array(earlier + ["volunteer_hours_corrected"])
     expect { insert("volunteer_hours_corrected") }.to change(AdminChange, :count).by(1)
   end
 

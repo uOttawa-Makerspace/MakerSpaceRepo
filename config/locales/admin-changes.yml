@@ -37,6 +37,8 @@ en:
       certification_demoted: "Certification demoted"
       certification_restored: "Certification restored"
       volunteer_hours_corrected: "Volunteer hours corrected"
+      flag_added: "Flag added"
+      flag_removed: "Flag removed"
     actions:
       role_changed: "Role changed from %{from} to %{to}"
       spaces_changed: "Spaces added: %{added}; removed: %{removed}"
@@ -54,6 +56,11 @@ en:
       certification_demoted: "Certification #%{certification_id} demoted"
       certification_restored: "Certification #%{certification_id} restored"
       volunteer_hours_corrected: "Volunteer hours for %{task_title} corrected from %{from} to %{to}"
+      flag_added: "Flag added: %{flags}"
+      flag_removed:
+        zero: "Flag removed (it had no text)"
+        one: "%{count} flag removed: %{flags}"
+        other: "%{count} flags removed: %{flags}"
 fr:
   admin_changes:
     title: "Historique des modifications"
@@ -91,6 +98,8 @@ fr:
       certification_demoted: "Certification retirée"
       certification_restored: "Certification rétablie"
       volunteer_hours_corrected: "Heures de bénévolat corrigées"
+      flag_added: "Signalement ajouté"
+      flag_removed: "Signalement retiré"
     actions:
       role_changed: "Rôle changé de %{from} à %{to}"
       spaces_changed: "Espaces ajoutés : %{added}; retirés : %{removed}"
@@ -108,3 +117,8 @@ fr:
       certification_demoted: "Certification nº %{certification_id} retirée"
       certification_restored: "Certification nº %{certification_id} rétablie"
       volunteer_hours_corrected: "Heures de bénévolat pour %{task_title} corrigées de %{from} à %{to}"
+      flag_added: "Signalement ajouté : %{flags}"
+      flag_removed:
+        zero: "Signalement retiré (il n'avait pas de texte)"
+        one: "%{count} signalement retiré : %{flags}"
+        other: "%{count} signalements retirés : %{flags}"

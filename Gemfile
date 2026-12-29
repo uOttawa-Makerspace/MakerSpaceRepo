@@ -33,7 +33,8 @@ gem "octokit", "~> 10.0"
 gem "pg", "~> 1.6"
 gem "puma", "~> 7.2.2"
 gem "psych", "~> 5.0"
-gem "quick_random_records", "~> 0.3.2"
+# Required by config/initializers/quick_random_records.rb: its file loads Active Record.
+gem "quick_random_records", "~> 0.3.2", require: false
 gem "rack-cors"
 gem "redcarpet"
 gem "roo", "~> 3.0"

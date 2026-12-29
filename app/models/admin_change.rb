@@ -2,11 +2,11 @@
 
 # One change an admin (or, for booking access, a staff member) made to a member's account: who was changed
 # (subject), who changed it (actor; nil for a change made by the system or from the console), what kind of change
-# (action), the changed ids and values (details: a role before and after, the spaces added and removed with the name
-# each had then, the membership or request concerned; a task and the hours before and after) and when. Written
-# through User#record_change! by the model method that makes the change, in its transaction, so a refused or
-# rolled-back change leaves no row, and only when something changed. Never edited. Kept indefinitely
-# (doc/maintenance.md).
+# (action), the changed ids and values (details: a role before and after, the spaces added and removed with the
+# name each had then, the membership or request concerned; a task and the hours before and after; the texts of
+# the flags added or removed) and when. Written through User#record_change! by the model method that makes the
+# change, in its transaction, so a refused or rolled-back change leaves no row, and only when something changed.
+# Never edited. Kept indefinitely (doc/maintenance.md).
 class AdminChange < ApplicationRecord
   # The database checks the same list (admin_changes_action_check); a new action needs a migration too.
   ACTIONS = %w[
@@ -16,6 +16,7 @@ class AdminChange < ApplicationRecord
     membership_granted membership_revoked
     certification_demoted certification_restored
     volunteer_hours_corrected
+    flag_added flag_removed
   ].freeze
 
   # Deleted accounts included: their history stays readable.
@@ -49,8 +50,15 @@ class AdminChange < ApplicationRecord
     case action
     when "role_changed" then { from: role_name(details["from"]), to: role_name(details["to"]) }
     when "spaces_changed" then { added: space_names(details["added"]), removed: space_names(details["removed"]) }
+    when "flag_added", "flag_removed" then flag_values
     else details.symbolize_keys
     end
+  end
+
+  # The flag texts as one list, and how many there are, for the singular or the plural.
+  def flag_values
+    flags = Array(details["flags"])
+    { flags: flags.join("; "), count: flags.size }
   end
 
   def role_name(role)

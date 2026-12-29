@@ -187,7 +187,7 @@ class UsersController < SessionsController
   def flag
     if params[:flagged_user].present? and params[:flag_message].present?
       @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.add_flag(params[:flag_message])
+      @flagged_user.add_flag(params[:flag_message], by: current_user)
       redirect_to user_path(@flagged_user.username) and return
     else
       redirect_to user_path(@user.username) and return
@@ -195,19 +195,15 @@ class UsersController < SessionsController
   end
 
   def unflag
-    if params[:flagged_user].present?
-      @flagged_user = User.find(params[:flagged_user])
-      @flagged_user.clear_flags
-      redirect_to user_path(@flagged_user.username) and return
-    else
-      redirect_to user_path(@user.username) and return
-    end
+    return redirect_to user_path(@user.username) if params[:flagged_user].blank?
+
+    remove_flags_of(User.find(params[:flagged_user])) { |member| member.clear_flags(by: current_user) }
   end
 
   def remove_flag
-    @repo_user = User.find(params[:repo_user_id])
-    @repo_user.remove_flag(params[:flag_msg])
-    redirect_to user_path(@repo_user.username)
+    remove_flags_of(User.find(params[:repo_user_id])) do |member|
+      member.remove_flag(params[:flag_msg], by: current_user)
+    end
   end
 
   def remove_avatar
@@ -385,6 +381,13 @@ class UsersController < SessionsController
     fields = params[:user]
     email = fields.is_a?(ActionController::Parameters) ? fields[:email].to_s.strip.downcase : ''
     email.length > 254 ? '' : email
+  end
+
+  # Runs the block, which removes flags, unless the signed-in person may not remove this member's.
+  def remove_flags_of(member)
+    removable = member.flags_removable_by?(current_user)
+    yield member if removable
+    redirect_to user_path(member.username), alert: (t('users.flags.own_refused') unless removable)
   end
 
   # Registering is for guests: a signed-in visitor is sent home (JSON clients get a 403).

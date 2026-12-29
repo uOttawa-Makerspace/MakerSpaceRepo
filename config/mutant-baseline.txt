@@ -677,7 +677,6 @@
 1	IcsFetcher.ip_literal?
 2	IcsFetcher.parse
 1	IcsFetcher.public_address
-1	IcsFetcher.request
 1	IcsFetcher.resolve
 3	IcsFetcher.unmap
 22	ImageVariants.at_size

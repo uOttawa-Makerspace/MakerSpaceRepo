@@ -20,6 +20,44 @@ RSpec.describe AdminChange, type: :model do
       "details" => details.deep_stringify_keys }
   end
 
+  describe "#description" do
+    def words(action, details) = described_class.new(action: action, details: details.deep_stringify_keys).description
+
+    it "names the roles before and after, and no role as such" do
+      expect(words("role_changed", { from: "staff", to: "admin" })).to eq("Role changed from staff to admin")
+      expect(words("role_changed", { from: nil, to: "" })).to eq("Role changed from no role to no role")
+    end
+
+    it "names the spaces added and removed" do
+      details = { added: [{ id: 1, name: "Makerspace" }, { id: 2, name: "MTC" }], removed: [] }
+
+      expect(words("spaces_changed", details)).to eq("Spaces added: Makerspace, MTC; removed: none")
+      expect(words("spaces_changed", { added: [], removed: details[:added] }))
+        .to eq("Spaces added: none; removed: Makerspace, MTC")
+    end
+
+    it "fills in the stored values of the other changes" do
+      expect(words("membership_granted", { membership_id: 7, days: 5 }))
+        .to eq("Custom membership #7 of 5 days granted")
+    end
+
+    it "reads a row that lacks the values as having none" do
+      expect(words("role_changed", {})).to eq("Role changed from no role to no role")
+      expect(words("spaces_changed", {})).to eq("Spaces added: none; removed: none")
+      expect(words("flag_removed", {})).to eq("Flag removed (it had no text)")
+    end
+
+    it "quotes an added flag" do
+      expect(words("flag_added", { flags: ["late"] })).to eq("Flag added: late")
+    end
+
+    it "counts and quotes the removed flags" do
+      expect(words("flag_removed", { flags: ["late"] })).to eq("1 flag removed: late")
+      expect(words("flag_removed", { flags: %w[keys tools] })).to eq("2 flags removed: keys; tools")
+      expect(words("flag_removed", { flags: [] })).to eq("Flag removed (it had no text)")
+    end
+  end
+
   describe "the table" do
     it "refuses an action outside the list, in the database too" do
       expect { member.record_change!(:renamed, admin) }.to raise_error(ActiveRecord::RecordInvalid)
