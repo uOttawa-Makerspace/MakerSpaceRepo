@@ -83,6 +83,8 @@ module RoleMatrixSweep
     "sub_space_booking#delete_remaining_recurring" => "sub_space_booking_controller.rb:265 admin or booking owner",
     "api/v1/users#show" => "api/v1/users_controller.rb:32 staff or self",
     "users#show" => "users_controller.rb:391 profile visibility",
+    "users#unflag" => "users_controller.rb:388 flags_removable_by?",
+    "users#remove_flag" => "users_controller.rb:388 flags_removable_by?",
     "order_items#update" => "order_items_controller.rb:57 own cart only",
     "order_items#destroy" => "order_items_controller.rb:86 own cart only",
     "walk_in_safety_sheets#update" => "walk_in_safety_sheets_controller.rb:48 own sheets only",

@@ -47,6 +47,14 @@ RSpec.describe "Flags of one member written at the same moment",
     expect(member.reload).to have_attributes(flagged: true, flag_message: "; other")
   end
 
+  it "records no second history row for a flag another staff member adds at the same moment" do
+    while_another_writes(another_writes(flagged: true, flag_message: "; late")) do
+      post flag_users_path, params: { flagged_user: member.id, flag_message: "late" }
+    end
+
+    expect(AdminChange.where(subject_id: member.id)).to be_empty
+  end
+
   it "does not wait for a row that only refers to the member" do
     while_another_refers_to(member) do
       post flag_users_path, params: { flagged_user: member.id, flag_message: "late" }
