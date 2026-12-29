@@ -1013,6 +1013,13 @@ RSpec.describe "Content pages (part 2)",
       expect(QuickAccessLink.count).to eq(0)
     end
 
+    it "asks a guest's JSON request to sign in" do
+      post quick_access_links_create_path, params: { name: "Home", path: "/" }, as: :json
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.parsed_body["error"]).to eq("Please sign in.")
+      expect(QuickAccessLink.count).to eq(0)
+    end
+
     it "lets an admin create, update, and delete their own link" do
       me = sign_in_as(:admin)
       post quick_access_links_create_path, params: { name: "Home", path: "/" }

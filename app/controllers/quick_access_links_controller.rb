@@ -3,6 +3,8 @@ class QuickAccessLinksController < SessionsController
 
   # Only admins, and only on their own links.
   def check_user
+    # the header's pin of an ended session is told to sign in
+    return signed_in if request.format.json? && !signed_in?
     return if current_user.admin? && own_link_or_none?
 
     refusal = "You can't do that"
