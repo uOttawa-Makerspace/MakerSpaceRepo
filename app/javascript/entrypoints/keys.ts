@@ -15,7 +15,7 @@ function setUpDepositDatePicker() {
   bindOnce(document.getElementById("deposit-return-date"), bindDepositDate);
 }
 
-function bindDepositDate(depositDateInput) {
+function bindDepositDate(depositDateInput: HTMLElement) {
   const depositDatePicker = depositDateInput.flatpickr(
     flatpickrOptions(depositDateInput, {
       enableTime: false,
@@ -38,16 +38,18 @@ function setUpNotesToggle() {
   if (!notesField) return;
 
   bindOnce(statusSelect, () =>
-    statusSelect.addEventListener("change", (e) => {
+    statusSelect!.addEventListener("change", (e) => {
       notesField.style.display =
-        e.target.value === "inventory" ? "none" : "block";
+        (e.target as HTMLSelectElement).value === "inventory"
+          ? "none"
+          : "block";
     }),
   );
 }
 
 // Shows or hides the box around a field, when the page has that field.
-function showFieldBox(field, shown) {
-  if (field) field.parentElement.style.display = shown ? "block" : "none";
+function showFieldBox(field: HTMLElement | null, shown: boolean) {
+  if (field) field.parentElement!.style.display = shown ? "block" : "none";
 }
 
 // A regular key belongs to a space; any other key type has its own keycode
@@ -57,8 +59,8 @@ function setUpKeyTypeToggle() {
   const keyTypeSelect = document.getElementById("key-type-select");
 
   bindOnce(keyTypeSelect, () =>
-    keyTypeSelect.addEventListener("change", (e) => {
-      const regular = e.target.value === "regular";
+    keyTypeSelect!.addEventListener("change", (e) => {
+      const regular = (e.target as HTMLSelectElement).value === "regular";
       showFieldBox(spaceSelect, regular);
       showFieldBox(customKeycode, !regular);
     }),
@@ -71,8 +73,9 @@ function setUpPrintButton() {
   bindOnce(document.getElementById("print-button"), bindPrintButton);
 }
 
-function bindPrintButton(printButton) {
-  const keyCertIframes = document.querySelectorAll(".key-cert-iframe");
+function bindPrintButton(printButton: HTMLElement) {
+  const keyCertIframes =
+    document.querySelectorAll<HTMLIFrameElement>(".key-cert-iframe");
   let loadedIframes = 0;
   let shouldPrint = false;
 
@@ -95,7 +98,7 @@ function bindPrintButton(printButton) {
       loadedIframes = 0;
       shouldPrint = true;
       keyCertIframes.forEach((iframe) => {
-        iframe.src = iframe.getAttribute("src");
+        iframe.src = iframe.getAttribute("src")!;
       });
     }
   });

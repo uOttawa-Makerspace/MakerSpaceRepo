@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Stimulus controller app/javascript/controllers/volunteer_search_controller.js
+# Stimulus controller app/javascript/controllers/volunteer_search_controller.ts
 # on the volunteer directory. Real login, real page JS.
 RSpec.describe "Volunteer directory search", type: :system, skip_bullet: true do
   let(:staff) { create(:user, :staff) }

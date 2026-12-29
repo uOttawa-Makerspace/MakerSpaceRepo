@@ -53,7 +53,7 @@ async function refreshCapacity() {
   if (!el) return;
 
   try {
-    // A GET: no CSRF token (tokens go on non-GET requests only, src/csrf.js).
+    // A GET: no CSRF token (tokens go on non-GET requests only, src/csrf.ts).
     const response = await fetch("/staff_dashboard/refresh_capacity", {
       headers: {
         "X-Requested-With": "XMLHttpRequest",

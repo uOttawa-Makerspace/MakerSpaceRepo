@@ -8,9 +8,6 @@
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasTitleTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'titleTargets' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2551	Property 'idTargets' does not exist on type 'default'. Did you mean 'targets'?
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'clearButtonTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasClearButtonTarget' does not exist on type 'default'.
-3	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inputTarget' does not exist on type 'default'.
 1	app/javascript/entrypoints/application.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 1	app/javascript/entrypoints/application.js	TS2339	Property 'detail' does not exist on type 'Event'.
 2	app/javascript/entrypoints/application.js	TS2339	Property 'files' does not exist on type 'Element'.
@@ -41,9 +38,6 @@
 2	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 2	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-1	app/javascript/entrypoints/key_transactions.js	TS2339	Property 'flatpickr' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/keys.js	TS2339	Property 'src' does not exist on type 'Element'.
-2	app/javascript/entrypoints/keys.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 5	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'src' does not exist on type 'Element'.
 2	app/javascript/entrypoints/learning_modules_scorm.js	TS2345	Argument of type '{ dataCommitFormat: string; autocommit: boolean; autocommitSeconds: number; lmsCommitUrl: string; logLevel: string; httpService: ScormCommitService; }' is not assignable to parameter of type 'Settings'.
@@ -54,7 +48,6 @@
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'disabled' does not exist on type 'Element'.
 2	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/locker_rentals.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/lockers.js	TS2339	Property 'checked' does not exist on type 'Element'.
 2	app/javascript/entrypoints/lockers.js	TS2339	Property 'disabled' does not exist on type 'Element'.
 3	app/javascript/entrypoints/lockers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
@@ -86,7 +79,6 @@
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
-2	app/javascript/entrypoints/tap_box_console.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/users.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/users.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 4	app/javascript/entrypoints/videos.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
@@ -106,7 +98,6 @@
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 15	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Node'.
-2	app/javascript/src/csrf.js	TS2339	Property 'content' does not exist on type 'Element'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'attachment' does not exist on type 'Event'.
 5	app/javascript/src/direct_uploads.js	TS2339	Property 'detail' does not exist on type 'Event'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'file' does not exist on type 'Event'.
