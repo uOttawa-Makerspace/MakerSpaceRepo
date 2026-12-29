@@ -28,8 +28,8 @@ module HeldWrite
     release = Queue.new
     finished = Queue.new
     begin
-      writer = hold_write(write, release)
-      watcher = race_thread { release_once_waited_for(release, finished) }
+      writer, session = hold_write(write, release)
+      watcher = race_thread { release_once_waited_for(session, release, finished) }
       result = yield
       finished.close
       expect(watcher.value).to eq(waited_for)
@@ -41,31 +41,37 @@ module HeldWrite
     end
   end
 
+  # The id of this thread's database session.
+  def database_session = ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
+
+  # The thread that holds the write, and the id of its database session.
   def hold_write(write, release)
     written = Queue.new
     writer = race_thread do
       ActiveRecord::Base.transaction do
         write.call
-        written << true
+        written << database_session
         ThreadPause.park(release)
       end
     end
-    ThreadPause.await(written, "the other writer")
-    writer
+    [writer, ThreadPause.await(written, "the other writer")]
   end
 
-  # True when something waited for a lock before the block ended and the deadline; the writer is released either way.
-  def release_once_waited_for(release, finished)
+  # True when something waited for the writer's session before the block ended and the deadline; the writer is released
+  # either way.
+  def release_once_waited_for(session, release, finished)
     deadline = Time.current + ThreadPause::AWAIT_TIMEOUT
-    Thread.pass until (waited = lock_waits.positive?) || finished.closed? || Time.current > deadline
+    Thread.pass until (waited = waited_for?(session)) || finished.closed? || Time.current > deadline
     release << true
     waited
   end
 
-  def lock_waits
+  # Only a wait for that session counts: others in the database say nothing about the held row.
+  def waited_for?(session)
     ActiveRecord::Base.connection.select_value(
-      "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
-    ).to_i
+      "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() " \
+      "AND #{session} = ANY(pg_blocking_pids(pid)))"
+    )
   end
 end
 

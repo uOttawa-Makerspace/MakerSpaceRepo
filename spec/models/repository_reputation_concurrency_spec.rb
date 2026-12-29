@@ -29,7 +29,7 @@ RSpec.describe Repository, "members' reputation moved under concurrency", type: 
     in_thread do
       User.transaction do
         User.find(admin.id).increment!(:reputation, 1)
-        held << true
+        held << database_session
         ThreadPause.park(resume)
         User.find(regular.id).increment!(:reputation, 1)
       end
@@ -40,11 +40,12 @@ RSpec.describe Repository, "members' reputation moved under concurrency", type: 
     held = Queue.new
     resume = Queue.new
     other = other_write(held, resume)
-    ThreadPause.await(held, "the other write")
+    session = ThreadPause.await(held, "the other write")
     liking = in_thread { Like.give(described_class.find(repo.id), fan) }
-    release_once_waited_for(resume, Queue.new)
+    met = release_once_waited_for(session, resume, Queue.new)
 
     expect([liking.value, other.value].grep(StandardError)).to eq([])
+    expect(met).to be(true)
     expect(User.where(id: [regular.id, admin.id]).pluck(:reputation)).to eq([6, 6])
   end
 end
