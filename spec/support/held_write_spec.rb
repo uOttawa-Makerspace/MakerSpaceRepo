@@ -27,13 +27,15 @@ RSpec.describe HeldWrite do
   # Two other sessions, one waiting for the other, on a lock that has nothing to do with the held row.
   def with_an_unrelated_wait
     release = Queue.new
-    holder, = hold_write(-> { advisory_lock }, release)
-    waiter = race_thread { ActiveRecord::Base.transaction { advisory_lock } }
-    await_the_wait_of(waiter)
-    yield
-  ensure
-    release << true
-    [holder, waiter].compact.each(&:join)
+    threads = [hold_write(-> { advisory_lock }, release).first]
+    begin
+      threads << race_thread { ActiveRecord::Base.transaction { advisory_lock } }
+      await_the_wait_of(threads.last)
+      yield
+    ensure
+      release << true
+      threads.each(&:join)
+    end
   end
 
   def slow_read = ActiveRecord::Base.connection.execute("SELECT pg_sleep(0.2)")
