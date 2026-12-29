@@ -42,7 +42,7 @@ When commiting to a local branch, a commit hook runs. The script is found in `.h
 2. It runs `yarn lint-staged`, which formats staged files with Prettier. Ruby formatting is left to RuboCop and is not part of the hook.
 3. If any staged file is an `.erb` view, it runs `erb_lint --autocorrect` on those files and stages the result.
 
-The hook does not fetch from the remote, so it works offline. CI also lints ERB views (`bin/erb-lint`, which fails only on offenses not in `config/erb-lint-baseline.txt`), and lints and type-checks the JavaScript (`yarn lint:js`, `yarn typecheck:js`).
+The hook does not fetch from the remote, so it works offline. CI also lints ERB views (`bin/erb-lint`, which fails only on offenses not in `config/erb-lint-baseline.txt`), lints and type-checks the JavaScript (`yarn lint:js`, `yarn typecheck:js`), and refuses copied blocks in it (`yarn dup:js`).
 
 # Developing a new feature
 

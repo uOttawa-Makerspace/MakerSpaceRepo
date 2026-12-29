@@ -51,6 +51,8 @@ describe("accordion state restore", () => {
     expect(load).not.toThrow();
     localStorage.setItem(location.pathname, "{not json");
     expect(load).not.toThrow();
+    localStorage.setItem(location.pathname, "null");
+    expect(load).not.toThrow();
     expect(
       document.getElementById("open-btn").getAttribute("aria-expanded"),
     ).toBe("false");

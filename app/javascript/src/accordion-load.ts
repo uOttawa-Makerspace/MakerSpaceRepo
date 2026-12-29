@@ -21,7 +21,7 @@ const isRemembered = (panel: Element) =>
 // Nothing stored, or something unreadable, counts as none.
 function storedPanels(): Record<string, unknown> {
   try {
-    return JSON.parse(localStorage.getItem(location.pathname) || "{}");
+    return JSON.parse(localStorage.getItem(location.pathname) || "{}") ?? {};
   } catch {
     return {};
   }

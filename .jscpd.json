@@ -3,6 +3,7 @@
   "format": ["javascript"],
   "formatsExts": { "javascript": ["js", "ts"] },
   "minTokens": 50,
+  "minLines": 5,
   "ignore": [
     "**/node_modules/**",
     "**/vendor/**",
