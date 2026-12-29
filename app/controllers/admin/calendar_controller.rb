@@ -11,6 +11,7 @@ class Admin::CalendarController < AdminAreaController
     @modal_staff = StaffSpace.conflicts(@space_id, [])
     flash.now[:alert] = "You are not assigned to any spaces." if @spaces.empty?
     load_sidebar
+    @new_look = NewLook.new(:calendar).on_for?(current_user)
   end
 
   # Per staff member of the space: the occurrences of their unavailabilities in the window (CalendarWindow, required),

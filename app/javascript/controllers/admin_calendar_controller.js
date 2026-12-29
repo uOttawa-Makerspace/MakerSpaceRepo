@@ -1,7 +1,9 @@
 import interactionPlugin from "@fullcalendar/interaction";
+import { canShowNewLook, newLook } from "../src/admin_calendar_new_look.js";
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { element } from "../src/element.js";
 import { replaceAddress } from "../src/calendar_address.js";
 import { draftQuestion } from "../src/draft_question.js";
 import { relabel } from "../src/page_calendar.js";
@@ -27,6 +29,7 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
   draftsUrlValue: string,
+  newLookValue: boolean,
 }} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -52,6 +55,7 @@ export default class extends TypedController {
     unavailabilitiesUrl: String,
     importedUrl: String,
     draftsUrl: String,
+    newLook: Boolean,
   };
 
   connect() {
@@ -59,6 +63,9 @@ export default class extends TypedController {
     this.menu = null;
     this.loading = false;
     this.paintFilters();
+    // what the new look does in its own way, for those who have it
+    this.look = this.newLookValue && canShowNewLook() ? newLook(this) : null;
+    this.element.classList.toggle("new-look", Boolean(this.look));
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
     super.connect();
@@ -102,11 +109,12 @@ export default class extends TypedController {
         staff.flatMap((member) =>
           member.unavailabilities.map((row) => unavailabilityRow(member, row)),
         ),
-      (rows) => {
+      (rows, range) => {
         const hidden = unticked(this.staffTargets);
-        return rows.filter(
+        const kept = rows.filter(
           (row) => !hidden.has(String(row.extendedProps.userId)),
         );
+        return this.look ? this.look.shape(kept, range) : kept;
       },
     );
   }
@@ -230,6 +238,7 @@ export default class extends TypedController {
         ...source,
         ...this.failureHandlers(source.id),
       })),
+      ...this.look?.options,
     };
   }
 
@@ -298,7 +307,7 @@ export default class extends TypedController {
           ids.length,
           this.offScreen(ids),
           { ...words[kind], hidden: words.hidden },
-          this.element.ownerDocument.documentElement.lang || undefined,
+          this.language,
         )
       : words.counting;
   }
@@ -344,6 +353,11 @@ export default class extends TypedController {
     }
   }
 
+  // A row picked in an away list, which only the new look has.
+  openAway({ detail: { id } }) {
+    this.look.open(id);
+  }
+
   // Names a draft on its element, which offScreen looks for. Only rows of the
   // events feed: an imported calendar picks its own ids.
   markDrawn({ el, event, isMirror }) {
@@ -378,7 +392,6 @@ export default class extends TypedController {
       (event) =>
         event.start >= activeStart && (event.end ?? event.start) <= activeEnd,
     );
-    const locale = this.element.ownerDocument.documentElement.lang || undefined;
     this.hoursTargets.forEach((badge) => {
       const total = shown
         .filter((event) =>
@@ -389,7 +402,7 @@ export default class extends TypedController {
         .reduce((sum, event) => sum + event.extendedProps.hours, 0);
       // in whole seconds first, so that the floating sum of 1.45 rounds up
       const tenths = Math.round(Math.round(total * 3600) / 360);
-      const hours = (tenths / 10).toLocaleString(locale);
+      const hours = (tenths / 10).toLocaleString(this.language);
       badge.textContent = this.texts.hours.replace("{hours}", hours);
     });
   }
@@ -407,15 +420,15 @@ const withTime = (timeText, text) => [timeText, text].filter(Boolean).join(" ");
 function nameOnly({ event, timeText, view }) {
   if (!isUnavailability(event)) return true;
   const { staffName } = event.extendedProps;
-  const shown = document.createElement("div");
-  shown.className = "fc-event-title";
-  shown.setAttribute("aria-hidden", "true");
-  shown.textContent =
+  const shown =
     view.type === "dayGridMonth" ? withTime(timeText, staffName) : staffName;
-  const whole = document.createElement("span");
-  whole.className = "visually-hidden";
-  whole.textContent = withTime(timeText, event.title);
-  return { domNodes: [shown, whole] };
+  const whole = withTime(timeText, event.title);
+  return {
+    domNodes: [
+      element("div", { class: "fc-event-title", "aria-hidden": "true" }, shown),
+      element("span", { class: "visually-hidden" }, whole),
+    ],
+  };
 }
 
 // Fades an unavailability into the page, in either theme.

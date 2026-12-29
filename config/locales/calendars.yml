@@ -44,6 +44,21 @@ en:
         other: "%{count} drafts are not on screen and are included."
       counting: "Counting drafts…"
       failed: "The drafts could not be counted. Close this menu and try again."
+    # The away bar of the admin calendar's week view; "%{...}" are filled in by the script.
+    away:
+      people:
+        one: "%{count} person away"
+        other: "%{count} people away"
+      count:
+        one: "%{count} away"
+        other: "%{count} away"
+      name: "%{people} on %{day}, %{start} to %{end}"
+      all_day_name: "%{count} on %{day}, all day"
+      heading: "Away, %{start} to %{end}"
+      heading_all_day: "Away all day"
+      all_day: "All day"
+    # On an event of the new look, where the names of its staff would be.
+    nobody_assigned: "Unassigned"
     # The status line, when a feed of a calendar page could not be loaded.
     load_failed:
       events: "Events could not be loaded. Try reloading the page."
@@ -91,6 +106,19 @@ fr:
         other: "%{count} brouillons ne sont pas à l'écran et seront inclus."
       counting: "Décompte des brouillons…"
       failed: "Impossible de compter les brouillons. Fermez ce menu et réessayez."
+    away:
+      people:
+        one: "%{count} personne absente"
+        other: "%{count} personnes absentes"
+      count:
+        one: "%{count} absence"
+        other: "%{count} absences"
+      name: "%{people} %{day}, de %{start} à %{end}"
+      all_day_name: "%{count} %{day}, toute la journée"
+      heading: "Absences, de %{start} à %{end}"
+      heading_all_day: "Absences toute la journée"
+      all_day: "Toute la journée"
+    nobody_assigned: "Non assigné"
     load_failed:
       events: "Les événements n'ont pas pu être chargés. Essayez de recharger la page."
       unavailabilities: "Les indisponibilités n'ont pas pu être chargées. Essayez de recharger la page."

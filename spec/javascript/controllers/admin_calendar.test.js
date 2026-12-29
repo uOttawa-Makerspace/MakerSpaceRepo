@@ -21,11 +21,13 @@ vi.mock("@fullcalendar/core", () => ({
       this.el = el;
       this.options = { weekends: true, ...options };
       this.view = {
+        type: "dayGridMonth",
         activeStart: new Date("2027-03-14T04:00:00Z"),
         activeEnd: new Date("2027-03-21T04:00:00Z"),
       };
       this.drawn = {};
       this.failed = {};
+      this.sources = {};
       created.push(this);
     }
     getOption(name) {
@@ -73,8 +75,19 @@ vi.mock("@fullcalendar/core", () => ({
         this.ask(source.id, this.info),
       );
     }
+    getEvents() {
+      return Object.entries(this.drawn).flatMap(([id, rows]) =>
+        rows.map((row) => ({ ...row, source: { id } })),
+      );
+    }
+    formatDate(text, { weekday, month }) {
+      return weekday || text.slice(...(month ? [5, 10] : [11, 16]));
+    }
+    // one object for each source, whose refetch a test can watch
     getEventSourceById(id) {
-      return { refetch: () => this.ask(id, this.info) };
+      return (this.sources[id] ??= {
+        refetch: () => this.ask(id, this.info),
+      });
     }
   },
 }));
@@ -117,10 +130,10 @@ const draftsForm = (kind) => `<form>
   <input type="hidden" name="view_start_date" value="2027-03-14T00:00:00"><input type="hidden" name="view_end_date" value="2027-03-21T00:00:00">
   <p data-question></p><input type="submit" hidden></form>`;
 
-function page({ hidden = {}, lang = "en" } = {}) {
+function page({ hidden = {}, lang = "en", newLook = false } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
-<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7">
+<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7"${newLook ? ' data-admin-calendar-new-look-value="true" data-action="away-list:pick->admin-calendar#openAway"' : ""}>
   <section id="calendar_container" data-admin-calendar-target="container" hidden>
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
@@ -268,17 +281,19 @@ async function boot({
   url = "http://localhost/admin/calendar",
   hidden,
   lang,
+  newLook,
+  asked = true,
 } = {}) {
   window.happyDOM.setURL(url);
   document.documentElement.lang = lang ?? "en";
-  document.body.innerHTML = page({ hidden, lang });
+  document.body.innerHTML = page({ hidden, lang, newLook });
   created.length = 0;
   application = Application.start();
   application.register("admin-calendar", AdminCalendar);
   application.register("calendar-saved", CalendarSaved);
   await settle();
   const calendar = created[0];
-  calendar.askAll(WEEK);
+  if (asked) calendar.askAll(WEEK);
   await settle();
   return calendar;
 }
@@ -1253,5 +1268,268 @@ describe("the question of a drafts button", () => {
 
     expect(question("delete").textContent).toBe("Delete 2 drafts?");
     expect(confirm("delete").hidden).toBe(false);
+  });
+});
+
+// The new look, in the week view: Bob is away 10:00 to 11:00 on Monday, Ann 10:30 to 11:00 and all that day.
+describe("the new look", () => {
+  const allDay = {
+    id: "ext@2",
+    title: "🚫 Ann - Holiday",
+    start: "2027-03-15",
+    end: "2027-03-16",
+    allDay: true,
+    extendedProps: { name: "Ann", title: "Holiday" },
+  };
+  // happy-dom has none, and the new look asks for them
+  const elements = /** @type {any} */ (HTMLElement.prototype);
+  beforeEach(() => {
+    elements.showPopover = () => {};
+    onTestFinished(() => delete elements.showPopover);
+    const [bob, ann] = staff.map(({ unavailabilities }) => unavailabilities);
+    const [first] = ann;
+    ann.splice(
+      0,
+      1,
+      {
+        ...first,
+        start: "2027-03-15T10:30:00-04:00",
+        end: "2027-03-15T11:00:00-04:00",
+      },
+      allDay,
+    );
+    const { end } = bob[0];
+    onTestFinished(() => {
+      ann.splice(0, 2, first);
+      bob[0].end = end;
+    });
+  });
+
+  const view = (type) => ({
+    type,
+    calendar: { getDate: () => new Date() },
+    currentStart: new Date(),
+    currentEnd: new Date(Date.now() + 1),
+  });
+  async function show(calendar, type) {
+    calendar.view.type = type;
+    calendar.options.datesSet({ view: view(type) });
+    calendar.askAll(WEEK);
+    await settle();
+  }
+  async function week(options) {
+    const calendar = await boot({ newLook: true, ...options });
+    await show(calendar, "timeGridWeek");
+    return calendar;
+  }
+  const pieces = (calendar) =>
+    calendar.drawn.unavailabilities.filter((row) => row.extendedProps.away);
+  const shown = (calendar) =>
+    pieces(calendar).map((row) => [
+      row.start,
+      row.end,
+      row.extendedProps.away.count,
+    ]);
+  const drawing = (calendar) => calendar.options.views.timeGridWeek;
+  const button = (calendar, { allDay, extendedProps }) =>
+    drawing(calendar)
+      .eventContent({ event: { allDay: Boolean(allDay), extendedProps } })
+      .domNodes[0].querySelector("button");
+  const mounted = (calendar, event) => {
+    const el = document.createElement("div");
+    drawing(calendar).eventDidMount({
+      el,
+      event: { title: "", ...event },
+      timeText: "",
+    });
+    return el;
+  };
+
+  it("counts who is away in the week view from the rows it has, and draws each again in the month view", async () => {
+    const calendar = await week();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(shown(calendar)).toEqual([
+      ["2027-03-15T07:00:00", "2027-03-15T10:00:00", 1],
+      ["2027-03-15T10:00:00", "2027-03-15T11:00:00", 2],
+      ["2027-03-15T11:00:00", "2027-03-15T22:00:00", 1],
+      ["2027-03-15", undefined, 1],
+    ]);
+
+    await show(calendar, "dayGridMonth");
+    expect(pieces(calendar)).toEqual([]);
+    expect(
+      calendar.drawn.unavailabilities.map((row) => [row.title, row.display]),
+    ).toEqual([
+      ["🚫 Bob - Busy (Admin)", undefined],
+      ["🚫 Ann - Away", undefined],
+      ["🚫 Ann - Holiday", undefined],
+    ]);
+  });
+
+  it("asks its sources again when the view changes, for they make other rows then", async () => {
+    const calendar = await boot({ newLook: true });
+    expect(calendar.options.lazyFetching).toBe(false);
+    expect((await boot()).options).not.toHaveProperty("lazyFetching");
+  });
+
+  it("keeps the old look in a browser without popovers", async () => {
+    delete elements.showPopover;
+    const calendar = await boot({ newLook: true });
+
+    expect(calendar.options).not.toHaveProperty("views");
+    expect(document.querySelector(".new-look")).toBeNull();
+  });
+
+  it("counts within the hours the calendar shows and the dates it asks for", async () => {
+    staff[0].unavailabilities[0].end = "9999-12-31T11:00:00-05:00";
+    const calendar = await week();
+    calendar.options.slotMinTime = "10:15:00";
+    calendar.options.slotMaxTime = "10:45:00";
+    calendar.ask("unavailabilities", {
+      startStr: "2027-03-16T00:00:00",
+      endStr: "2027-03-18T00:00:00",
+    });
+    await settle();
+
+    expect(shown(calendar)).toEqual([
+      ["2027-03-16T10:15:00", "2027-03-16T10:45:00", 1],
+      ["2027-03-17T10:15:00", "2027-03-17T10:45:00", 1],
+      // the entry has no end in sight, so both days are whole ones
+      ["2027-03-16", undefined, 1],
+      ["2027-03-17", undefined, 1],
+    ]);
+  });
+
+  it("does not count unticked staff", async () => {
+    const calendar = await week({ hidden: { hidden_staff: ["6"] } });
+
+    expect(shown(calendar).map((piece) => piece[2])).toEqual([1, 1]);
+    await click("checkbox-5");
+    expect(pieces(calendar)).toEqual([]);
+  });
+
+  it("says nothing when the feed answers after the page was left", async () => {
+    const calendar = await week();
+    fetchMock.mockImplementationOnce(async () => {
+      document.body.innerHTML = "";
+      await settle();
+      return { ok: true, status: 200, json: async () => staff };
+    });
+    calendar.ask("unavailabilities", {
+      startStr: "2027-03-21T00:00:00",
+      endStr: "2027-03-28T00:00:00",
+    });
+    await settle();
+    await settle();
+
+    expect(calendar.destroyed).toBe(true);
+    expect(calendar.failed.unavailabilities).toBeUndefined();
+  });
+
+  it("names each piece in the page's language, and in the browser's on a page that names none", async () => {
+    const calendar = await week({ lang: "fr" });
+    const [first, , , day] = pieces(calendar);
+    const name = (piece) => button(calendar, piece).getAttribute("aria-label");
+
+    expect(name(first)).toBe("1 personne absente long, de 07:00 à 10:00");
+    expect(name(day)).toBe("1 absence long, toute la journée");
+    document.documentElement.lang = "";
+    expect(name(first)).toBe("1 personne absente long, de 07:00 à 10:00");
+  });
+
+  it("tints a piece, which gets no tooltip", async () => {
+    const calendar = await week();
+    const piece = mounted(calendar, pieces(calendar)[1]);
+
+    expect(piece.style.getPropertyValue("--away-share")).toBe("31%");
+    expect(tooltips).toHaveLength(0);
+  });
+
+  const pick = (id) =>
+    document
+      .querySelector("[data-controller=admin-calendar]")
+      .dispatchEvent(new CustomEvent("away-list:pick", { detail: { id } }));
+
+  it("opens a picked row as a click on it would, and nothing for a press on the piece", async () => {
+    const calendar = await week();
+    pick("99");
+    expect(eventClick).not.toHaveBeenCalled();
+
+    pick(staff[0].unavailabilities[0].id);
+    expect(eventClick).toHaveBeenCalledTimes(1);
+    expect(eventClick.mock.calls[0][0].extendedProps.recordId).toBe(11);
+    // the dialog opens nothing without a type
+    expect(pieces(calendar)[0].extendedProps).not.toHaveProperty("eventType");
+  });
+
+  it("opens the row picked, though the calendar holds other rows by then", async () => {
+    const calendar = await week();
+    const { id } = staff[0].unavailabilities[0];
+    const another = { id: "3", extendedProps: { recordId: 3 } };
+    // an outside calendar picks its own ids, a person's own one too
+    const outside = { id, extendedProps: {} };
+    const { unavailabilities } = calendar.drawn;
+
+    calendar.drawn = {
+      imported: [outside],
+      unavailabilities: [another, outside, ...unavailabilities],
+    };
+    pick(id);
+    expect(eventClick.mock.calls[0][0].extendedProps.recordId).toBe(11);
+
+    calendar.drawn = {
+      imported: [outside],
+      unavailabilities: [another, outside],
+    };
+    pick(id);
+    expect(eventClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws an event of the week muted, with its lines and a tooltip, and finds its drafts", async () => {
+    drafts = { publish: ["event-1", "event-2"], delete: [] };
+    const calendar = await week();
+    const event = {
+      id: "event-1",
+      title: "✎ Shift for Ann Lee",
+      source: { id: "events" },
+      backgroundColor: "",
+      extendedProps: {
+        draft: true,
+        titleAlone: "✎ Shift",
+        background:
+          "linear-gradient(to right, #f00 0%, #f00 100%); opacity: 0.8;",
+        assignedUsers: [{ id: 0, name: "Unassigned" }],
+      },
+    };
+    const { domNodes } = drawing(calendar).eventContent({
+      event,
+      timeText: "9:00 – 11:00",
+    });
+    const el = mounted(calendar, event);
+    calendar.el.append(el);
+
+    expect(domNodes.map((node) => node.textContent)).toEqual([
+      "✎ Shift",
+      "9:00 – 11:00",
+      "Unassigned",
+    ]);
+    expect(el.dataset.muted).toBe("draft");
+    expect(tooltips.at(-1).options.title.textContent).toBe(
+      "✎ Shift · Unassigned",
+    );
+    expect(el.dataset.eventId).toBe("event-1");
+  });
+
+  it("changes nothing for those who do not have it", async () => {
+    const calendar = await boot();
+    await show(calendar, "timeGridWeek");
+
+    expect(pieces(calendar)).toEqual([]);
+    expect(calendar.drawn.unavailabilities.some((row) => row.display)).toBe(
+      false,
+    );
+    expect(calendar.options).not.toHaveProperty("views");
+    expect(calendar.options).not.toHaveProperty("defaultRangeSeparator");
   });
 });

@@ -1,0 +1,263 @@
+// The new look of a calendar's week view, for those who turned it on: the
+// element around the calendar has the class.
+.new-look {
+  // The away bar: its width, and the room on each side of it.
+  --away-width: 1.75rem;
+  --away-gap: 2px;
+
+  // An event (event_look.js), in its staff colour: each line is cut to the box,
+  // and the three lines, the title in larger letters, fit in an event of one
+  // hour.
+  .fc-event[data-muted] {
+    --fc-event-text-color: var(--mr-color-event-text);
+    border-width: 0 0 0 4px;
+    // an edge of its own: a staff colour near the page's fades into it
+    box-shadow: 0 0 0 1px var(--mr-color-border);
+
+    .fc-event-main {
+      overflow: hidden;
+      padding: 0.125rem 0.25rem;
+      line-height: 1.2;
+    }
+
+    .fc-event-title,
+    .fc-event-time,
+    .event-people {
+      overflow: hidden;
+      font-size: var(--fc-small-font-size);
+      text-align: start;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fc-event-title {
+      font-size: inherit;
+      font-weight: 700;
+    }
+  }
+
+  // A short event shows only the lines it has room for, at any size of the
+  // text. The rest stay for screen readers, and in the tooltip.
+  .fc-timegrid-event[data-muted] .fc-event-main {
+    container-type: size;
+  }
+
+  @container (height < 3.2em) {
+    .fc-event[data-muted] .event-people {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container (height < 2.2em) {
+    .fc-event[data-muted] .fc-event-time {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+
+  // The ring of the focus takes the place of its outline.
+  .fc-event[data-muted="draft"]:not(:focus-visible) {
+    outline: 2px dashed var(--mr-color-event-text);
+    outline-offset: -3px;
+  }
+
+  // A piece of the away bar at the start of each day, or of the all-day row
+  // (away_events.js), tinted by how many are away. Events keep clear of the bar.
+  .away-piece {
+    --away-fill: color-mix(
+      in srgb,
+      var(--mr-color-danger) var(--away-share),
+      var(--mr-color-surface)
+    );
+    --fc-event-text-color: var(--mr-color-text);
+    color: var(--mr-color-text);
+  }
+
+  .fc-bg-event.away-piece {
+    right: auto;
+    left: var(--away-gap);
+    width: var(--away-width);
+    margin-bottom: 1px;
+    border-radius: 3px;
+    background: var(--away-fill);
+    opacity: 1;
+  }
+
+  .fc-daygrid-event.away-piece {
+    border: 0;
+    background: var(--away-fill);
+  }
+
+  // A time is chosen on the bar, or on a day without one in a narrow strip kept
+  // free: a press on an event chooses none.
+  .fc-timegrid-col-events {
+    margin-left: 0.75rem;
+  }
+
+  .fc-timegrid-col-frame:has(.away-piece) > .fc-timegrid-col-events {
+    margin-left: calc(var(--away-width) + 2 * var(--away-gap));
+  }
+
+  // The month view draws each unavailability, and still holds the pieces of the
+  // week left until its own feeds have answered.
+  .fc-dayGridMonth-view .away-piece {
+    display: none;
+  }
+
+  // The same the other way round.
+  .fc-timeGridWeek-view .unavailability {
+    display: none;
+  }
+
+  .away,
+  .away-button {
+    width: 100%;
+    height: 100%;
+  }
+
+  .away-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+
+    // The line inside keeps the ring apart from a strong tint.
+    &:focus-visible {
+      outline: 2px solid var(--mr-color-focus);
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 3px var(--mr-color-surface);
+    }
+  }
+
+  // The number is where its piece starts.
+  .fc-bg-event .away-button {
+    align-items: flex-start;
+    padding-top: 2px;
+  }
+
+  // A short piece: a smaller number, or, where no digit fits, the colour alone. The
+  // button keeps its name for screen readers.
+  .away-small .away-button {
+    align-items: center;
+    padding-top: 0;
+    font-size: 0.6rem;
+  }
+
+  .away-tiny .away-button {
+    font-size: 0;
+  }
+
+  .away-list {
+    position: fixed;
+    inset: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    width: min(20rem, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--mr-color-border-control);
+    border-radius: 0.375rem;
+    background: var(--mr-color-surface);
+    color: var(--mr-color-text);
+    box-shadow: 0 0.5rem 1.5rem rgba(var(--bs-black-rgb), 0.35);
+    font-size: 0.875rem;
+    text-align: start;
+    white-space: normal; // an all-day piece keeps its text on one line
+    cursor: auto;
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  // The global ::backdrop, meant for full screen, would paint the page out.
+  .away-list::backdrop {
+    background: transparent;
+  }
+
+  .away-heading {
+    margin: 0 0.25rem 0.25rem;
+    font-weight: 700;
+  }
+
+  .away-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.5rem;
+    width: 100%;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+  }
+
+  .away-swatch {
+    flex: none;
+    align-self: center;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid var(--mr-color-border-control);
+    border-radius: 2px;
+  }
+
+  .away-again {
+    visibility: hidden;
+  }
+
+  .away-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .away-time {
+    margin-inline-start: auto;
+    color: var(--mr-color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  // Under the name.
+  .away-reason {
+    flex: 0 0 100%;
+    padding-inline-start: 1.25rem;
+    color: var(--mr-color-text-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  // The muted text does not read on this fill.
+  button.away-row:is(:hover, :focus-visible) {
+    background: var(--mr-color-surface-sunken);
+
+    .away-time,
+    .away-reason {
+      color: inherit;
+    }
+  }
+
+  // The colours of a Windows contrast theme take the fills, tints and shadows away.
+  @media (forced-colors: active) {
+    .fc-event[data-muted] {
+      border-width: 1px 1px 1px 4px;
+    }
+
+    .away-button {
+      border: 1px solid;
+    }
+  }
+}

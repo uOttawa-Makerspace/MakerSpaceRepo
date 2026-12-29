@@ -8,8 +8,8 @@
  */
 
 export const ZONE = "America/Toronto";
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
 
 const wallFields = new Intl.DateTimeFormat("en-CA", {
   timeZone: ZONE,
@@ -65,9 +65,14 @@ export function wallOfField(value) {
   return value ? wallFromString(value) : instantToWall(Date.now());
 }
 
+/* A wall time as the calendar takes it ("2026-03-30T09:30:00"). */
+export function calendarValue(wallMs) {
+  return new Date(wallMs).toISOString().slice(0, 19);
+}
+
 /* A wall time as a datetime-local field value ("2026-03-30T09:30"). */
 export function fieldValue(wallMs) {
-  return new Date(wallMs).toISOString().slice(0, 16);
+  return calendarValue(wallMs).slice(0, 16);
 }
 
 /* A wall time as a date field value ("2026-03-30"). */

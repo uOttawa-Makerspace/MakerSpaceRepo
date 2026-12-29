@@ -76,6 +76,12 @@
   --mr-color-warning-surface: var(--mr-yellow-41);
   --mr-color-selection: var(--mr-blue-501);
 
+  // An event of a calendar in its staff colour: how much of that colour is in its fill,
+  // the rest being the surface, and its text, which reads on it (4.5:1) whatever the
+  // colour, white and black included.
+  --mr-color-event-share: 28%;
+  --mr-color-event-text: var(--mr-color-text);
+
   // Surfaces and text that keep one colour in both themes (a white card on the dark
   // page stays white).
   --mr-color-paper: var(--mr-white);

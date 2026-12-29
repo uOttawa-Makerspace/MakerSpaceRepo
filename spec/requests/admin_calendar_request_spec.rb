@@ -587,8 +587,8 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(entry["start"]).to eq("2099-01-01T10:00:00-05:00")
       expect(entry["end"]).to eq("2099-01-01T11:00:00-05:00")
       expect(entry["className"]).to eq("unavailability")
-      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "description" => nil,
-                                           "occurrenceStart" => "2099-01-01T15:00:00Z")
+      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "title" => "Dentist",
+                                           "description" => nil, "occurrenceStart" => "2099-01-01T15:00:00Z")
     end
 
     it "serves the space's imported calendars from their ICS url (HTTP stubbed)" do
@@ -897,6 +897,44 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       options = page.css("select#space_id option")
       expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
       expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
+    end
+  end
+
+  describe "the new look on the page" do
+    let(:look) { NewLook.new(:calendar) }
+
+    def calendar_element
+      get admin_calendar_index_path
+      Nokogiri::HTML(response.body).at_css("#admin_calendar")
+    end
+
+    def marks = [calendar_element["class"], calendar_element["data-admin-calendar-new-look-value"]]
+
+    before do
+      StaffSpace.create!(user: admin, space: space, color: "#000000")
+      log_in!(admin)
+    end
+
+    it "leaves the page as it was for an admin who never chose it" do
+      expect(marks).to eq([nil, nil])
+    end
+
+    it "marks the page for an admin who turned it on, and not for another" do
+      look.choose(create(:user, :admin), true)
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, true)
+      expect(marks).to eq(%w[new-look true])
+    end
+
+    it "follows the setting for everyone over the admin's choice" do
+      look.choose(admin, true)
+      look.everyone = "off"
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, false)
+      look.everyone = "on"
+      expect(marks).to eq(%w[new-look true])
     end
   end
 end

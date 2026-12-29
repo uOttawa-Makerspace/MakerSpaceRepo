@@ -548,7 +548,7 @@ RSpec.describe ImportedCalendar do
 
       row = calendar.feed_rows(window, prefix: "Open: ", props: { kind: "hours" }, color: "#fff").sole
       expect(row).to include(title: "Open: Once", color: "#fff", display: "auto", groupId: calendar.id)
-      expect(row[:extendedProps]).to include(name: "Hours", description: "Walk in", kind: "hours")
+      expect(row[:extendedProps]).to include(name: "Hours", title: "Once", description: "Walk in", kind: "hours")
 
       plain = calendar.feed_rows(window).sole
       expect(plain[:title]).to eq("Once")
@@ -559,8 +559,10 @@ RSpec.describe ImportedCalendar do
     it "has no description and an empty title for an event without them" do
       calendar = calendar_of(ics(vevent("bare", "DTSTART:20270317T150000Z")))
       expect(calendar.entries.sole).to have_attributes(summary: nil, description: nil, uid: "bare")
-      row = calendar.feed_rows(CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))).sole
-      expect(row[:title]).to eq("")
+      week = CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))
+      expect(calendar.feed_rows(week).sole[:title]).to eq("")
+      expect(calendar.feed_rows(week, prefix: "Open: ").sole)
+        .to include(title: "Open: ", extendedProps: hash_including(title: nil))
     end
 
     it "gives each occurrence its entry" do
