@@ -8,7 +8,9 @@ document.addEventListener("turbo:load", function () {
   const loginModal = document.getElementById("loginModal");
   if (loginModal) {
     loginModal.addEventListener("shown.bs.modal", () => {
-      loginModal.querySelector("#login_modal_username_email").focus();
+      loginModal
+        .querySelector<HTMLElement>("#login_modal_username_email")!
+        .focus();
     });
   }
 
@@ -16,7 +18,7 @@ document.addEventListener("turbo:load", function () {
   if (pin) {
     pin.addEventListener("click", () => {
       // Get window title and path
-      let title = document.title.split("|").at(0).trim();
+      let title = document.title.split("|").at(0)!.trim();
       // A page whose own address cannot be visited names the one to save.
       const named = pin.dataset.path;
       let path = named || window.location.pathname;

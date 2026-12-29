@@ -10,7 +10,7 @@ class NewLook
   # NewLookHelper, the "New features" page and its menu link, the line and the refusal on the calendar page (with
   # the calendar controller's stay value), new-look.yml, new_look_switch.scss, and the options of SwitchComponent
   # that no other page uses by then (switch.scss with the :setting kind). calendar_new_look.scss and
-  # admin_calendar_new_look.js, with the away list and event_look.js they use, stay if the new look wins. The rows
+  # admin_calendar_new_look.js, with the away list and event_look.ts they use, stay if the new look wins. The rows
   # in settings stay until the maintainers decide about them.
   ENDS = { "calendar" => Date.new(2027, 2, 28) }.freeze
   NAMES = ENDS.keys.freeze

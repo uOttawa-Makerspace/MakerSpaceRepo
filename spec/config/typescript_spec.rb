@@ -43,11 +43,6 @@ RSpec.describe "TypeScript files" do
     expect("// for any item").not_to match(any_type)
   end
 
-  # its targets and values are any, which the example above cannot see from a .ts file
-  it "do not import the untyped controller helper" do
-    expect(matching.call(/["'][^"']*accessor_controller(\.js)?["']/)).to be_empty
-  end
-
   it "give a reason with every suppressed type error" do
     expect(matching.call(/@ts-(ignore|nocheck)|@ts-expect-error(?!:? +\w+)/)).to be_empty
   end

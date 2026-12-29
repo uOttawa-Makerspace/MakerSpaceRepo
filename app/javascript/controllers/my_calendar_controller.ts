@@ -1,6 +1,7 @@
 import type { EventMountArg } from "@fullcalendar/core";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { relabel } from "../src/page_calendar.js";
+import type { calendarTexts } from "../src/page_calendar.js";
 import { rangeSource } from "../src/range_source.js";
 
 // The part of a shift's row read here (staff/my_calendar#format_event).
@@ -15,6 +16,8 @@ export default class extends CalendarFrameController {
   declare readonly feedUrlValue: string;
   declare onlyShowMyShifts: boolean;
   declare feed: ReturnType<typeof rangeSource>;
+  // set by the frame controller as it connects
+  declare texts: ReturnType<typeof calendarTexts>;
 
   connect() {
     this.onlyShowMyShifts = false;
@@ -58,7 +61,7 @@ export default class extends CalendarFrameController {
     this.calendar!.refetchEvents();
     const { showAllShifts, showMyShiftsOnly } = this.texts;
     relabel(
-      this.calendar,
+      this.calendar!,
       "toggleOthersShifts",
       only ? showAllShifts : showMyShiftsOnly,
     );

@@ -3,22 +3,46 @@
 // in the first one, and its title, time and first names, each on one line. The
 // share of the colour in the fill is a token, small enough for the text to read
 // on any colour.
+import type {
+  EventApi,
+  EventContentArg,
+  EventMountArg,
+} from "@fullcalendar/core";
 import { isHexColour } from "./calendar_background.js";
 import { element } from "./element.js";
 
+// Who is on an event, as the server sends it. A deleted account has no name.
+interface Assigned {
+  id: number;
+  name: string | null;
+}
+
+// What the words of an event are made from.
+interface Drawn {
+  event: EventApi;
+  timeText: string;
+}
+
+// The admin-calendar controller, by what is used of it here.
+interface Page {
+  texts: { nobodyAssigned: string };
+  decorate(info: EventMountArg): void;
+  addTooltip(info: EventMountArg, text: string): void;
+}
+
 // The staff colours of the server's background (each stripe names its colour
 // twice), else the colour of an imported calendar.
-function coloursOf({ backgroundColor, extendedProps }) {
+function coloursOf({ backgroundColor, extendedProps }: EventApi) {
   const named = extendedProps.background?.match(/#[0-9a-f]+/gi);
-  if (named) return named.filter((_, i) => i % 2 === 0);
+  if (named) return named.filter((_: string, i: number) => i % 2 === 0);
   return isHexColour(backgroundColor) ? [backgroundColor] : [];
 }
 
-const muted = (colour) =>
+const muted = (colour: string) =>
   `color-mix(in srgb, ${colour} var(--mr-color-event-share), var(--mr-color-surface))`;
 
 // Equal stripes, one for each colour.
-function fillOf(colours) {
+function fillOf(colours: string[]) {
   const width = 100 / colours.length;
   const stops = colours.map(
     (colour, i) => `${muted(colour)} ${width * i}% ${width * (i + 1)}%`,
@@ -28,7 +52,7 @@ function fillOf(colours) {
 
 // An event with no colour of its own keeps the calendar's. A draft is marked,
 // for an outline that does not rest on colour.
-function paint({ el, event }) {
+function paint({ el, event }: EventMountArg) {
   const colours = coloursOf(event);
   if (!colours.length) return;
   el.style.background = fillOf(colours);
@@ -36,27 +60,31 @@ function paint({ el, event }) {
   el.dataset.muted = event.extendedProps.draft ? "draft" : "event";
 }
 
-const firstName = (name) => name?.split(" ")[0];
+const firstName = (name: string | null) => name?.split(" ")[0];
 
 // An event says who is on it on a line of its own, so its title leaves them
 // out. `nobody` is the page's word for an event without anybody (the server
 // sends one with the id 0 for it), `written` how a name is written.
-function wordsOf({ event, timeText }, nobody, written = (name) => name) {
+function wordsOf(
+  { event, timeText }: Drawn,
+  nobody: string,
+  written: (name: string | null) => string | null | undefined = (name) => name,
+) {
   const { titleAlone, assignedUsers } = event.extendedProps;
   return {
     title: titleAlone ?? event.title,
     time: timeText,
     names: assignedUsers
-      ?.map(({ id, name }) => (id === 0 ? nobody : written(name)))
+      ?.map(({ id, name }: Assigned) => (id === 0 ? nobody : written(name)))
       .filter(Boolean) // a deleted account has no name
       .join(", "),
   };
 }
 
 // The lines of an event, those it has no words for left out.
-function eventLines(info, nobody) {
+function eventLines(info: Drawn, nobody: string) {
   const { title, time, names } = wordsOf(info, nobody, firstName);
-  const line = (className, text) =>
+  const line = (className: string, text: string | undefined) =>
     text ? [element("div", { class: className }, text)] : [];
   return {
     domNodes: [
@@ -70,10 +98,10 @@ function eventLines(info, nobody) {
 // The options of the week view that draw its events so. `page` is the page's
 // controller, which draws the outline of a time being chosen. The tooltip has
 // what the lines may have cut, with whole names.
-export const mutedWeek = (page) => ({
-  eventContent: (info) =>
+export const mutedWeek = (page: Page) => ({
+  eventContent: (info: EventContentArg) =>
     info.isMirror || eventLines(info, page.texts.nobodyAssigned),
-  eventDidMount(info) {
+  eventDidMount(info: EventMountArg) {
     if (info.isMirror) return page.decorate(info);
     paint(info);
     const { title, time, names } = wordsOf(info, page.texts.nobodyAssigned);

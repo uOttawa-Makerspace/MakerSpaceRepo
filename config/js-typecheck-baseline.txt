@@ -10,9 +10,6 @@
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 15	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Node'.
-2	app/javascript/src/forms.js	TS2339	Property 'checked' does not exist on type 'Element'.
-2	app/javascript/src/forms.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-1	app/javascript/src/header.js	TS2339	Property 'focus' does not exist on type 'Element'.
 4	app/javascript/src/manage_calendar_events.js	TS2339	Property 'checked' does not exist on type 'Element'.
 2	app/javascript/src/manage_calendar_events.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
 5	app/javascript/src/manage_calendar_events.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.

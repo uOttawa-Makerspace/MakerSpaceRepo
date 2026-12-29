@@ -4,23 +4,61 @@
 // their rows cover the same time.
 import { DAY_MS, HOUR_MS, startOfDay, wallFromCalendar } from "./wall_time.js";
 
+// A row of the unavailabilities source, by the fields read here.
+interface Row {
+  start: string;
+  end?: string | null;
+  allDay?: boolean;
+  extendedProps: { userId: number; staffName: string };
+}
+
+// The dates shown (wall times) and the hours of a day (milliseconds after
+// midnight).
+interface Shown {
+  start: number;
+  end: number;
+  from: number;
+  to: number;
+}
+
+interface Span {
+  start: number;
+  end: number;
+  hasEnd: boolean;
+  row: Row;
+}
+
+// The part of a span on one day.
+interface Cut {
+  start: number;
+  end: number;
+  span: Span;
+}
+
+interface Piece {
+  start: number;
+  end: number;
+  people: Set<number>;
+  spans: Span[];
+}
+
 // The calendar reads no year of more than four digits, and none before year 0.
-const isReadable = (value) => /^\d{4}-/.test(value);
+const isReadable = (value: unknown) => /^\d{4}-/.test(value as string);
 
 // A row's times, by the rules the calendar draws them with: an entry with no
 // end it can read, or one not after its start, takes an hour (a day when it is
 // all day). `hasEnd` tells such an end from the row's own.
-function spanOf(row) {
+function spanOf(row: Row): Span {
   const start = wallFromCalendar(row.start);
-  const end = isReadable(row.end) ? wallFromCalendar(row.end) : start;
+  const end = isReadable(row.end) ? wallFromCalendar(row.end as string) : start;
   const hasEnd = end > start;
   const least = row.allDay ? DAY_MS : HOUR_MS;
   return { start, end: hasEnd ? end : start + least, hasEnd, row };
 }
 
 // The midnights of the days shown that a span takes any part of.
-function daysOf(span, shown) {
-  const days = [];
+function daysOf(span: Span, shown: Shown) {
+  const days: number[] = [];
   const end = Math.min(span.end, shown.end);
   let day = startOfDay(Math.max(span.start, shown.start));
   for (; day < end; day += DAY_MS) days.push(day);
@@ -29,28 +67,28 @@ function daysOf(span, shown) {
 
 // The spans of each day shown, cut to the hours of a day shown (one outside them
 // has no length left, and is in no piece).
-function byDay(spans, shown) {
+function byDay(spans: Span[], shown: Shown) {
   const { from, to } = shown;
-  const days = new Map();
+  const days = new Map<number, Cut[]>();
   spans.forEach((span) =>
     daysOf(span, shown).forEach((day) => {
       if (!days.has(day)) days.set(day, []);
       const start = Math.max(span.start, day + from);
       const end = Math.min(span.end, day + to);
-      days.get(day).push({ start, end, span });
+      days.get(day)!.push({ start, end, span });
     }),
   );
   return days;
 }
 
-const peopleIn = (spans) =>
+const peopleIn = (spans: Span[]) =>
   new Set(spans.map(({ row }) => row.extendedProps.userId));
 
-const samePeople = (one, other) =>
+const samePeople = (one: Set<number>, other: Set<number>) =>
   one.size === other.size && [...one].every((person) => other.has(person));
 
 // By start, then by name.
-const inOrder = (spans) =>
+const inOrder = (spans: Span[]) =>
   [...new Set(spans)].sort(
     (a, b) =>
       a.start - b.start ||
@@ -61,11 +99,11 @@ const inOrder = (spans) =>
 
 // The pieces of one day: cut where the people away change, so that each piece
 // lists as many people as it counts.
-function piecesOf(cuts) {
+function piecesOf(cuts: Cut[]) {
   const edges = [...new Set(cuts.flatMap((cut) => [cut.start, cut.end]))].sort(
     (a, b) => a - b,
   );
-  return edges.slice(1).reduce((pieces, end, i) => {
+  return edges.slice(1).reduce<Piece[]>((pieces, end, i) => {
     const start = edges[i];
     const spans = cuts
       .filter((cut) => cut.start <= start && cut.end >= end)
@@ -76,7 +114,7 @@ function piecesOf(cuts) {
 }
 
 // Adds a piece, to the one before when it follows on with the same people.
-function join(pieces, { start, end, spans }) {
+function join(pieces: Piece[], { start, end, spans }: Omit<Piece, "people">) {
   const last = pieces.at(-1);
   const people = peopleIn(spans);
   if (last?.end === start && samePeople(last.people, people)) {
@@ -89,7 +127,7 @@ function join(pieces, { start, end, spans }) {
 
 // The all-day piece of a day, if somebody is away all of it. It goes by the
 // times: the feed marks only an entry of exactly one day as all-day.
-function wholeDayPiece([start, cuts]) {
+function wholeDayPiece([start, cuts]: [number, Cut[]]) {
   const spans = cuts
     .filter((cut) => cut.end - cut.start === DAY_MS)
     .map((cut) => cut.span);
@@ -101,7 +139,7 @@ function wholeDayPiece([start, cuts]) {
 // `allDay` piece for each day somebody is away all day. `shown` holds the dates
 // (`start` and `end`, wall times) and the hours of a day (`from` and `to`, in
 // milliseconds after midnight). Each piece has the spans of those away in it.
-export function countAway(rows, shown) {
+export function countAway(rows: Row[], shown: Shown) {
   // the calendar draws no row whose start it cannot read
   const spans = rows.filter((row) => isReadable(row.start)).map(spanOf);
   const wholeDays = byDay(spans, { ...shown, from: 0, to: DAY_MS });

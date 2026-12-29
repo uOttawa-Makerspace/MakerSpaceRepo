@@ -1,4 +1,4 @@
-# The words of the calendars drawn by app/javascript/src/page_calendar.js, given to each calendar element as JSON
+# The words of the calendars drawn by app/javascript/src/page_calendar.ts, given to each calendar element as JSON
 # (CalendarHelper#calendar_texts_data, which turns the keys into the camelCase names the script reads).
 # "$0" is filled in by FullCalendar, "{hours}" by the admin calendar.
 en:

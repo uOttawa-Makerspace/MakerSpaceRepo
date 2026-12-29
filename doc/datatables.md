@@ -53,7 +53,7 @@ build the table again. A page with a table is therefore left out of Turbo's
 cache, and going back to it loads it again. `tabledata.ts` does this for
 `data-datatable` tables. A page script that builds its own table uses
 `pageTable(table, options)` from `/app/javascript/src/page_table.ts`, called
-through `onEveryPageLoad` (`/app/javascript/src/on_page.js`) so a Turbo visit
+through `onEveryPageLoad` (`/app/javascript/src/on_page.ts`) so a Turbo visit
 builds it too: it builds the table once, with the page's language, and keeps
 the page out of the cache.
 
