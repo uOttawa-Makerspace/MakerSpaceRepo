@@ -89,6 +89,12 @@ RSpec.describe "Events in the new look of the admin calendar", type: :system, sk
     lines(event).reject { |line| style_of(line, "clipPath") == "inset(50%)" }.map(&:text)
   end
 
+  # Waits for them: the calendar measures its hours again a moment after the text or the window has changed.
+  def expect_visible_lines(title, expected)
+    drawn_event(title) # once
+    expect(page).to have_css("#calendar .fc-timegrid-event", text: title) { |event| visible_lines(event) == expected }
+  end
+
   ["16px", "24px"].each do |size|
     it "shows as many lines as a short event has room for, and keeps all, with text of #{size}", js: true do
       shift("Handover", 8, admin, hours: 0.5)
@@ -97,9 +103,9 @@ RSpec.describe "Events in the new look of the admin calendar", type: :system, sk
       open_calendar
       execute_script("document.documentElement.style.fontSize = '#{size}'; window.dispatchEvent(new Event('resize'))")
 
-      expect(visible_lines(drawn_event("Handover"))).to eq(["Handover"])
-      expect(visible_lines(drawn_event("Inventory"))).to eq(["Inventory", "9:00 – 9:45"])
-      expect(visible_lines(drawn_event("Cleaning"))).to eq(["Cleaning", "10:00 – 11:00", "Ada"])
+      expect_visible_lines("Inventory", ["Inventory", "9:00 – 9:45"])
+      expect_visible_lines("Handover", ["Handover"]) # after the one that shows the new measures are in
+      expect_visible_lines("Cleaning", ["Cleaning", "10:00 – 11:00", "Ada"])
       expect(lines(drawn_event("Handover")).map(&:text)).to eq(["Handover", "8:00 – 8:30", "Ada"])
       drawn_event("Handover").hover
       expect(page).to have_css(".tooltip", text: "Handover · 8:00 – 8:30 · Ada Admin")
