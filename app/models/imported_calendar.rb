@@ -186,7 +186,7 @@ class ImportedCalendar
   def feed_rows(window, prefix: nil, props: {}, **extra)
     occurrences_in(window).map do |occurrence|
       entry = occurrence.entry
-      own_title = { title: entry.summary } if prefix
+      own_title = prefix ? { title: entry.summary } : {}
       row = { groupId: id, title: "#{prefix}#{entry.summary}", display: "auto", **extra,
               extendedProps: { name: name, **own_title, description: entry.description, **props } }
       occurrence.feed_row(entry.key, row, id_per_start: entry.series)
