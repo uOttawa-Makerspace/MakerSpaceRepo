@@ -104,9 +104,9 @@ class RecurringSeries
   def self.at_clock_of(time, date) = time.time_zone.local(date.year, date.month, date.day, time.hour, time.min, time.sec)
   private_class_method :at_clock_of
 
-  # `record` is an Event or StaffUnavailability.
-  def self.for_record(record)
-    new(rule: record.recurrence_rule, starts_at: record.start_time.in_time_zone(ZONE), ends_at: record.end_time)
+  # `record` is an Event or StaffUnavailability. `rule: nil` is its own times, once.
+  def self.for_record(record, rule: record.recurrence_rule)
+    new(rule: rule, starts_at: record.start_time.in_time_zone(ZONE), ends_at: record.end_time)
   end
 
   # An imported (ICS) event: its repeat rule as the file wrote it (UNTIL as given, UTC or a date), and the instants

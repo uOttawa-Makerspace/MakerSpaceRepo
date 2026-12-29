@@ -159,4 +159,56 @@ RSpec.describe "Linked calendars that cannot be read", type: :request do
       expect_no_link_in_the_answer
     end
   end
+
+  describe "a stored unavailability whose repeat rule cannot be read" do
+    let(:user) { sign_in_as(:admin) }
+    let(:first) { Time.utc(2027, 3, 16, 14) }
+    let!(:record) do
+      StaffSpace.create!(user: user, space: space)
+      rule = "DTSTART:20270316T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=TU"
+      times = { start_time: first, end_time: first + 1.hour, recurrence_rule: rule }
+      create(:staff_unavailability, user: user, title: "Lecture", **times).tap do |row|
+        row.update_column(:recurrence_rule, "#{rule};UNTIL=garbage")
+      end
+    end
+
+    def expect_one_marked_row(rows)
+      row = rows.sole
+      own_times = %w[2027-03-16T10:00:00-04:00 2027-03-16T11:00:00-04:00]
+      expect(row.values_at("id", "start", "end")).to eq([record.id, *own_times])
+      expect(row["extendedProps"]).to include("unreadableSeries" => true, "series" => nil, "recordId" => record.id)
+    end
+
+    it "is drawn once at its own start in the admin feed, marked, and reported once" do
+      allow(Rails.error).to receive(:report).and_call_original
+
+      get unavailabilities_json_admin_calendar_index_path(id: space.id), params: week
+
+      expect(response).to have_http_status(:ok)
+      expect_one_marked_row(response.parsed_body.find { |member| member["id"] == user.id }["unavailabilities"])
+      expect(Rails.error).to have_received(:report)
+        .with(kind_of(RecurringSeries::UnsupportedRule), context: { unavailability_id: record.id }).once
+    end
+
+    it "is drawn the same way on the person's own page" do
+      get json_staff_unavailabilities_path, params: week
+
+      expect(response).to have_http_status(:ok)
+      expect_one_marked_row(response.parsed_body)
+    end
+
+    it "counts for that one time in the ranking" do
+      get admin_calendar_staff_conflicts_path,
+          params: { space_id: space.id, start: "2027-03-16T10:00:00", end: "2027-03-16T11:00:00",
+                    recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=TU" }
+
+      expect(response.parsed_body.sole["unavailableStarts"]).to eq(["2027-03-16T14:00:00Z"])
+    end
+
+    it "is not drawn in a week that one time is not in" do
+      get json_staff_unavailabilities_path, params: { start: "2027-03-21T00:00:00", end: "2027-03-28T00:00:00" }
+
+      expect(response.parsed_body).to eq([])
+    end
+  end
 end

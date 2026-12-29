@@ -1778,6 +1778,7 @@
 6	StaffSpace.calendar_sidebar
 9	StaffSpace.conflicts
 14	StaffSpacesController#bulk_add_users
+1	StaffUnavailability#expand
 2	StaffUnavailability#feed_rows
 2	StaffUnavailability#start_time_must_be_before_end_time
 1	StaffUnavailability#weekly_frequency_must_contain_days

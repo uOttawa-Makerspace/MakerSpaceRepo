@@ -37,17 +37,20 @@ class StaffUnavailability < ApplicationRecord
 
   # Its occurrences in the window (a CalendarWindow) as the calendar pages draw them: `row` (title, page properties) with
   # each occurrence's times and id, plus what the dialogs edit it by: type, staff member, record id, whether an admin
-  # made it, and a series' repeat (nil for a single entry). An imported (ICS) entry carries none of these.
+  # made it, and a series' repeat (nil for a single entry, and for a repeat that cannot be read, which is marked
+  # `unreadableSeries`). An imported (ICS) entry carries none of these.
   def feed_rows(window, row)
-    repeating = recurrence_rule.present?
-    series = dialog_repeat if repeating
-    row = row.merge(extendedProps: row[:extendedProps].merge(eventType: "unavailability", userId: user_id, recordId: id,
-                                                             isAdminCreated: title&.include?("(Admin)"), series: series))
-    occurrences_in(window).map { |occurrence| occurrence.feed_row(id, row, id_per_start: repeating) }
+    occurrences, unreadable = expand(window)
+    repeating = recurrence_rule.present? && !unreadable
+    props = { eventType: "unavailability", userId: user_id, recordId: id, isAdminCreated: title&.include?("(Admin)"),
+              series: (dialog_repeat if repeating) }
+    props[:unreadableSeries] = true if unreadable
+    row = row.merge(extendedProps: row[:extendedProps].merge(props))
+    occurrences.map { |occurrence| occurrence.feed_row(id, row, id_per_start: repeating) }
   end
 
   # Its occurrences that overlap the window (a CalendarWindow), expanded by RecurringSeries.
-  def occurrences_in(window) = RecurringSeries.for_record(self).occurrences_in(window)
+  def occurrences_in(window) = expand(window).first
 
   # The Absences of each of `user_ids` (ids or users) over the time the `planned` occurrences span, by user id.
   def self.absences_during(user_ids, planned)
@@ -73,5 +76,15 @@ class StaffUnavailability < ApplicationRecord
     if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")
       errors.add(:recurrence_rule, :weekly_needs_days)
     end
+  end
+
+  private
+
+  # The occurrences in the window, and whether the repeat rule cannot be read: it is then drawn once, at its own start.
+  def expand(window)
+    [RecurringSeries.for_record(self).occurrences_in(window), false]
+  rescue *RecurringSeries::UNREADABLE_RULE => e
+    Rails.error.report(e, context: { unavailability_id: id }) # reported, not raised: the rest of the calendar still loads
+    [RecurringSeries.for_record(self, rule: nil).occurrences_in(window), true]
   end
 end

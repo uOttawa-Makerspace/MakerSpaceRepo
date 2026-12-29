@@ -39,4 +39,11 @@ describe("editableUnavailability", () => {
     expect(entry.description).toBe("");
     expect(entry.series).toBeNull();
   });
+
+  it("says when the repeat cannot be read", () => {
+    expect(
+      editableUnavailability(event({ unreadableSeries: true }))
+        .unreadableSeries,
+    ).toBe(true);
+  });
 });
