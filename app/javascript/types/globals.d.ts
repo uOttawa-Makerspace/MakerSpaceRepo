@@ -21,11 +21,6 @@ declare global {
   // set by an inline script on the new printer issue page
   const issueSummary: Record<string, Record<string, unknown>>;
 
-  function debounce<Args extends unknown[]>(
-    func: (...args: Args) => void,
-    wait: number,
-    immediate?: boolean,
-  ): (...args: Args) => void;
   function check_proficient_project(id: string): void;
   function check_learning_module(id: string): void;
 
@@ -35,7 +30,6 @@ declare global {
     API?: unknown;
     API_1484_11?: unknown;
     AChart?: unknown;
-    debounce: typeof debounce;
     examResponse(examId: number, answerId: number): Promise<void>;
     dragndrop(event: DragEvent): void;
     dragover(event: Event): void;
@@ -45,7 +39,6 @@ declare global {
     toggleTheme(): void;
     showPass(): void;
     hidePass(): void;
-    togglePass(): void;
     setProficientProject(): void;
     check_proficient_project: typeof check_proficient_project;
     setLearningModule(): void;

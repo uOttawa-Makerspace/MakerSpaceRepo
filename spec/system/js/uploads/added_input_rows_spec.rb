@@ -62,7 +62,7 @@ RSpec.describe "Added file input rows", type: :system, skip_bullet: true do
   describe "the learning module form" do
     let(:admin) { create(:user, :admin) }
 
-    # The added rows sit beside the add button's row and are found the same way, but the controller removes them.
+    # The added rows sit beside the add button's row and are found the same way.
     it "labels the added gallery rows' buttons as remove buttons" do
       log_in_as(admin, to: new_learning_area_path)
       add_two_rows("new-photo-input")

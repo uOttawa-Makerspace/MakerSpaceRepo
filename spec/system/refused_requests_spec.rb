@@ -22,7 +22,7 @@ RSpec.describe "Refused requests", type: :system, skip_bullet: true, js_errors: 
       expect(page).to have_css(".badge_list", text: "Cut Metal")
     end
 
-    # One key release for the whole text: the box asks on every key and draws whichever answer comes last.
+    # One key release for the whole text: the box asks on every key.
     def search(text)
       page.execute_script(<<~JS, text)
         const box = document.querySelector("#search_bar");
