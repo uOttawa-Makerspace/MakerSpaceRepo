@@ -107,6 +107,11 @@ class Event < ApplicationRecord
     "#{prefix}#{titled_by_assignees? ? assignees_title : title}"
   end
 
+  # display_title without the assignees it may name, for a page that lists them on a line of their own.
+  def title_alone
+    titled_by_assignees? ? "#{'✎ ' if draft}#{assignees_title_subject}" : display_title
+  end
+
   # The event as the admin calendar draws it in the window (a CalendarWindow): one row, or for a series one row for
   # each of its occurrences. staff_colors holds each staff member's colour in the space, by user id.
   def feed_rows(window, staff_colors)
@@ -120,7 +125,7 @@ class Event < ApplicationRecord
       start: start_time.iso8601, end: end_time.iso8601,
       allDay: CalendarTime.all_day?(start_time, end_time),
       extendedProps: { name: event_type.capitalize, draft: draft, description: description, eventType: event_type,
-                       hours: hours_between(start_time, end_time),
+                       titleAlone: title_alone, hours: hours_between(start_time, end_time),
                        trainingId: training_id, language: language, course_name: course_name,
                        assignedUsers: feed_assignees, background: feed_background(staff_colors) } }
   end

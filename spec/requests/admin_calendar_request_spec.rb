@@ -587,8 +587,8 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(entry["start"]).to eq("2099-01-01T10:00:00-05:00")
       expect(entry["end"]).to eq("2099-01-01T11:00:00-05:00")
       expect(entry["className"]).to eq("unavailability")
-      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "description" => nil,
-                                           "occurrenceStart" => "2099-01-01T15:00:00Z")
+      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "title" => "Dentist",
+                                           "description" => nil, "occurrenceStart" => "2099-01-01T15:00:00Z")
     end
 
     it "serves the space's imported calendars from their ICS url (HTTP stubbed)" do

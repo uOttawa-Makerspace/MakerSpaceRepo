@@ -186,6 +186,32 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "#title_alone" do
+    let(:alex) { create(:user, :staff, name: "Alex One") }
+
+    def titled(title, **attributes)
+      create(:event, space: space, created_by: creator, title: title, **attributes).tap do |event|
+        create(:event_assignment, event: event, user: alex)
+      end.reload
+    end
+
+    it "is a title that names the assignees without them, with the marker of a draft" do
+      training = create(:training, name_en: "Laser 101")
+      lesson = titled("Training", event_type: "training", training: training, course_name: nil, language: "French",
+                                  draft: true)
+
+      expect(titled("Meeting").title_alone).to eq("Meeting")
+      expect(lesson.display_title).to eq("✎ Laser 101 (French) for Alex One")
+      expect(lesson.title_alone).to eq("✎ Laser 101 (French)")
+    end
+
+    it "is the whole title where it names nobody" do
+      expect(titled("Sale for Alex One").title_alone).to eq("Sale for Alex One")
+      expect(titled("Board", draft: true).title_alone).to eq("✎ Board")
+      expect(create(:event, space: space, created_by: creator, title: "Meeting").title_alone).to eq("Meeting")
+    end
+  end
+
   describe "Google Calendar" do
     it "does not call Google when an event is saved or destroyed" do
       expect(GoogleCalendar::EventPublisher).not_to receive(:service)
@@ -330,8 +356,8 @@ RSpec.describe Event, type: :model do
       expect(event.feed_row({})).to eq(
         id: "event-#{event.id}", title: "Desk", start: "2027-04-01T10:00:00-04:00", end: "2027-04-01T11:00:00-04:00",
         allDay: false,
-        extendedProps: { name: "Shift", draft: false, description: "Front", eventType: "shift", hours: 1.0,
-                         trainingId: nil,
+        extendedProps: { name: "Shift", draft: false, description: "Front", eventType: "shift",
+                         titleAlone: "Desk", hours: 1.0, trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: [{ id: 0, name: "Unassigned" }],
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);" }
       )
