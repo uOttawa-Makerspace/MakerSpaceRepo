@@ -122,8 +122,10 @@ RSpec.describe Admin::EventsController, type: :controller do
         expect(weekly.reload).to have_attributes(title: "Renamed", start_time: first, end_time: first + 1.hour)
       end
 
-      it "takes the posted length when the times were changed" do
-        patch :update, params: { id: weekly.id, update_scope: "all", event: posted }
+      it "takes the posted clock times when the times were changed" do
+        # 01:30 to 03:30 on the night posted from, which is 01:30 to 03:30 on the series' own date
+        later = posted.merge(utc_end_time: "2027-11-07T08:30:00Z")
+        patch :update, params: { id: weekly.id, update_scope: "all", event: later }
 
         expect(weekly.reload).to have_attributes(start_time: first, end_time: first + 2.hours)
       end
@@ -141,10 +143,11 @@ RSpec.describe Admin::EventsController, type: :controller do
 
       # The dialog's fields read 01:30 to 02:30 whichever 01:30 was opened, which post as two real hours from the first.
       {
-        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T06:30:00Z"],
+        # the series is entered as 01:30 to 02:30, two hours from the first 01:30 of that night
+        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T07:30:00Z"],
         "the second 01:30 (a series that starts there)" => [Time.utc(2027, 11, 7, 6, 30), "2027-11-07T06:30:00Z", "2027-11-07T07:30:00Z"]
       }.each do |label, (starts_at, from, to)|
-        it "replaces and excludes #{label} with its real hour when the times are as the dialog filled them" do
+        it "replaces and excludes #{label} with its own times when the times are as the dialog filled them" do
           series = series_from(starts_at)
           patch :update, params: { id: series.id, update_scope: "this", keep_series_times: "1", event: posted }
 
@@ -224,7 +227,7 @@ RSpec.describe Admin::EventsController, type: :controller do
   describe "GET #json" do
     it "returns event data grouped by type" do
       event
-      get :json, params: { id: space.id }
+      get :json, params: { id: space.id, start: 1.week.ago.iso8601, end: 1.week.from_now.iso8601 }
 
       expect(response).to be_successful
       json = JSON.parse(response.body)

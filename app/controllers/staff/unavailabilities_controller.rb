@@ -64,6 +64,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
     end
   rescue ActiveRecord::RecordInvalid => e
     dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
+  rescue *RecurringSeries::UNREADABLE_RULE
+    refuse_unreadable_series(@staff_unavailability, "failed_saves.unavailability_update")
   end
 
   # The occurrences in the window (CalendarWindow, required) of the staff member's own unavailabilities and of

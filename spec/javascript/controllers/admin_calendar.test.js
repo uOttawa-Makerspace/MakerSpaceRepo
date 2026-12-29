@@ -78,7 +78,6 @@ vi.mock("@fullcalendar/core", () => ({
     }
   },
 }));
-vi.mock("@fullcalendar/rrule", () => ({ default: {} }));
 vi.mock("@fullcalendar/timegrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/daygrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/interaction", () => ({ default: {} }));
@@ -178,7 +177,6 @@ const events = [
       {
         id: "event-4",
         title: "Training",
-        rrule: "DTSTART:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO",
         extendedProps: {
           eventType: "training",
           assignedUsers: [{ id: 0, name: "Unassigned" }],
@@ -187,7 +185,6 @@ const events = [
       {
         id: "event-5",
         title: "Broken",
-        rrule: "not a rule",
         extendedProps: { eventType: "training", assignedUsers: [{ id: 0 }] },
       },
     ],
@@ -412,7 +409,7 @@ describe("loading the calendar", () => {
 });
 
 describe("the rows drawn", () => {
-  it("draws every event, reading each rule the way rrule.js writes it, and one it cannot read once", async () => {
+  it("draws every event of every group", async () => {
     const calendar = await boot();
 
     expect(titles(calendar.drawn.events)).toEqual([
@@ -422,12 +419,6 @@ describe("the rows drawn", () => {
       "Training",
       "Broken",
     ]);
-    const [training, broken] = calendar.drawn.events.slice(3);
-    expect(training.rrule).toBe(
-      "DTSTART:20270301T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
-    );
-    expect(broken).not.toHaveProperty("rrule");
-    expect(console.error).toHaveBeenCalled();
   });
 
   it("draws each unavailability occurrence as sent, in its staff member's colour, an external one not editable", async () => {
@@ -843,17 +834,17 @@ describe("calendar options", () => {
       {
         start: at("2027-03-15T13:00:00Z"),
         end: at("2027-03-15T16:00:00Z"),
-        extendedProps: { assignedUsers: [{ id: 5 }, { id: 6 }] },
+        extendedProps: { assignedUsers: [{ id: 5 }, { id: 6 }], hours: 3 },
       },
       {
         start: at("2027-03-16T13:00:00Z"),
         end: at("2027-03-16T14:30:00Z"),
-        extendedProps: { assignedUsers: [{ id: 5 }] },
+        extendedProps: { assignedUsers: [{ id: 5 }], hours: 1.5 },
       },
       {
         start: at("2027-03-21T13:00:00Z"),
         end: at("2027-03-21T14:00:00Z"),
-        extendedProps: { assignedUsers: [{ id: 5 }] },
+        extendedProps: { assignedUsers: [{ id: 5 }], hours: 1 },
       },
       {
         start: at("2027-03-15T13:00:00Z"),
@@ -880,12 +871,15 @@ describe("calendar options", () => {
         {
           start: at("2027-03-15T13:00:00Z"),
           end: at("2027-03-15T14:20:00Z"),
-          extendedProps: { assignedUsers: [{ id: 5 }, { id: 6 }] },
+          extendedProps: {
+            assignedUsers: [{ id: 5 }, { id: 6 }],
+            hours: 80 / 60,
+          },
         },
         {
           start: at("2027-03-16T13:00:00Z"),
           end: at("2027-03-16T14:12:00Z"),
-          extendedProps: { assignedUsers: [{ id: 5 }] },
+          extendedProps: { assignedUsers: [{ id: 5 }], hours: 1.2 },
         },
       ]);
 
@@ -896,6 +890,37 @@ describe("calendar options", () => {
     }
   });
 
+  it("counts an event whose end the calendar dropped", async () => {
+    const calendar = await boot();
+    calendar.options.eventsSet([
+      {
+        start: new Date("2027-03-15T13:00:00Z"),
+        end: null,
+        extendedProps: { assignedUsers: [{ id: 5 }], hours: 1 },
+      },
+    ]);
+
+    expect(document.querySelector("[data-user-id]").textContent).toBe("1 hrs");
+  });
+
+  // On the night the clocks go forward, 1:00 to 4:00 is two hours.
+  it("adds up the hours the feed sends, not those between an event's times", async () => {
+    const calendar = await boot();
+    const night = (hours) => ({
+      start: new Date("2027-03-15T13:00:00Z"),
+      end: new Date("2027-03-15T16:00:00Z"),
+      extendedProps: { assignedUsers: [{ id: 5 }], hours },
+    });
+    calendar.options.eventsSet([night(2)]);
+    expect(document.querySelector("[data-user-id]").textContent).toBe("2 hrs");
+
+    // 4.35 hours, which added as floating numbers falls just short of it
+    calendar.options.eventsSet([night(1.45), night(1.45), night(1.45)]);
+    expect(document.querySelector("[data-user-id]").textContent).toBe(
+      "4.4 hrs",
+    );
+  });
+
   it("writes the hours the default way on a page that names no language", async () => {
     const calendar = await boot();
     document.documentElement.lang = "";
@@ -903,7 +928,7 @@ describe("calendar options", () => {
       {
         start: new Date("2027-03-15T13:00:00Z"),
         end: new Date("2027-03-15T14:30:00Z"),
-        extendedProps: { assignedUsers: [{ id: 5 }] },
+        extendedProps: { assignedUsers: [{ id: 5 }], hours: 1.5 },
       },
     ]);
 

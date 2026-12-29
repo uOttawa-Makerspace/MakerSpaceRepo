@@ -30,10 +30,10 @@ class StaffUnavailability < ApplicationRecord
   # made it, and a series' repeat (nil for a single entry). An imported (ICS) entry carries none of these.
   def feed_rows(window, row)
     repeating = recurrence_rule.present?
-    series = RecurrenceRule.new(recurrence_rule, start_time).dialog_fields if repeating
+    series = dialog_repeat if repeating
     row = row.merge(extendedProps: row[:extendedProps].merge(eventType: "unavailability", userId: user_id, recordId: id,
                                                              isAdminCreated: title&.include?("(Admin)"), series: series))
-    occurrences_in(window).map { |occurrence| occurrence.feed_row(id, row, repeating: repeating) }
+    occurrences_in(window).map { |occurrence| occurrence.feed_row(id, row, id_per_start: repeating) }
   end
 
   # Its occurrences that overlap the window (a CalendarWindow), expanded by RecurringSeries.

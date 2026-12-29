@@ -226,6 +226,15 @@ RSpec.describe StaffUnavailability, ".clashes", type: :model do
     expect(described_class.clashes([bob], [occurrence(14, 15), occurrence(16, 17)])).to eq(bob.id => [])
   end
 
+  it "reaches back to an occurrence two hours longer than the series, on the night the clocks go back" do
+    first_entered = { start_time: zone.local(2027, 3, 14, 0), end_time: zone.local(2027, 3, 14, 8) }
+    create(:staff_unavailability, user: ann, recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=SU", **first_entered)
+    starts_at, ends_at = [[7, 30], [9, 0]].map { |time| zone.local(2027, 11, 7, *time) }
+    planned = RecurringSeries::Occurrence.new(starts_at: starts_at, ends_at: ends_at, all_day: false, entry: nil)
+
+    expect(described_class.clashes([ann.id], [planned])).to eq(ann.id => [planned])
+  end
+
   it "is empty without planned occurrences or without anyone busy" do
     busy(ann, 9, 10)
 
@@ -241,5 +250,18 @@ RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type:
       record.valid?
       expect(record.errors.details[:start_time]).not_to include(error: :before_end_time), [start_time, end_time].inspect
     end
+  end
+end
+
+RSpec.describe StaffUnavailability, "the repeat its rows carry for the dialog", type: :model,
+                                    mutant_expression: "Reschedulable#dialog_repeat" do
+  it "is read from the stored rule" do
+    start = RecurrenceRule::ZONE.local(2027, 3, 15, 10)
+    entry = create(:staff_unavailability, user: create(:user, :staff), start_time: start, end_time: start + 1.hour,
+                                          recurrence_rule: "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO")
+
+    row = entry.feed_rows(CalendarWindow.new(start, start + 1.day), { extendedProps: {} }).sole
+
+    expect(row.dig(:extendedProps, :series)).to eq(frequency: "WEEKLY", weekdays: ["MO"], until: nil)
   end
 end

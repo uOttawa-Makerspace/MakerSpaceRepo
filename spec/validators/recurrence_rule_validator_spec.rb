@@ -199,12 +199,8 @@ RSpec.describe RecurrenceRuleValidator do
   end
 
   describe "a value the calendars cannot read" do
-    # One list for both sides: the browser half is spec/javascript/calendars/recurrence_rule_texts.test.js, which gives
-    # each `feed` text (what the events feed sends) to rrule.js.
     texts = JSON.parse(File.read(File.expand_path("../fixtures/files/recurrence_rule_texts.json", __dir__)))
-    refused = texts["refused_and_unreadable_by_the_browser"].map { |text| text["stored"] } + texts["refused"]
-
-    refused.each do |rule|
+    texts["refused"].each do |rule|
       it "is refused: #{rule.inspect}" do
         expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE])
       end
@@ -219,13 +215,6 @@ RSpec.describe RecurrenceRuleValidator do
     texts["accepted"].each do |text|
       it "is not one of these: #{text['stored'].inspect}" do
         expect(errors_for(text["stored"])).to be_empty
-      end
-    end
-
-    it "is sent to the browser as the shared list has it" do
-      (texts["accepted"] + texts["refused_and_unreadable_by_the_browser"]).each do |text|
-        sent = RecurrenceRule.new(text["stored"], Time.utc(2027, 3, 1, 15)).in_toronto_time
-        expect(sent).to eq(text["feed"]), text["stored"]
       end
     end
 

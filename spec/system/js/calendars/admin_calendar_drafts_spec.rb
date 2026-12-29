@@ -157,7 +157,7 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
 
     # js_errors: :allow, Chrome logs the 400 of the feed as an error.
     it "is counted as not on screen when the feed fails", js: true, skip_bullet: true, js_errors: :allow do
-      allow(CalendarWindow).to receive(:from_params).and_raise(CalendarWindow::Invalid, "unreadable")
+      allow(CalendarWindow).to receive(:bounded).and_raise(CalendarWindow::Invalid, "unreadable")
       draft_at("Unloaded", 17)
       open_admin_calendar(drawn: [])
 

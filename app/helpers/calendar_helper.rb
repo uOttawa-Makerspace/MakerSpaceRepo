@@ -1,27 +1,4 @@
 module CalendarHelper
-  # What reading a feed gave: its calendars (one holding the events, or none when the server gave no body) and
-  # whether the load failed: no body, a fetch or parse error, or a body with no calendar in it (a web page, say).
-  IcsFeed = Struct.new(:calendars, :failed, keyword_init: true) do
-    alias_method :failed?, :failed
-  end
-
-  # A date-only UNTIL: the series runs through the end of that day.
-  ICS_DATE_UNTIL = /UNTIL=(\d{8})(?![\dT])/
-
-  # The calendars of a feed (see ics_feed), without the failure flag.
-  def parse_ics_calendar(ics_url, name: "Unnamed Calendar", color: nil, window: CalendarWindow::ALL)
-    ics_feed(ics_url, name: name, color: color, window: window).calendars
-  end
-
-  # The rows the calendar pages draw for an imported calendar's entries in the window, repeating ones as a rule text.
-  def ics_feed(ics_url, name: "Unnamed Calendar", color: nil, window: CalendarWindow::ALL)
-    return IcsFeed.new(calendars: [], failed: false) if ics_url.blank?
-
-    calendar = ImportedCalendar.load(ics_url.to_s, name: name, color: color.presence || generate_color_from_id(ics_url.to_s))
-    rows = window.entries(calendar.entries).map { |entry| ics_row(entry, calendar) }
-    IcsFeed.new(calendars: calendar.fetched? ? [{ id: calendar.id, color: calendar.color, events: rows }] : [], failed: calendar.failed?)
-  end
-
   # COLOR HELPERS
   def generate_color_from_id(id, opacity = 1.0)
     hash = if id.to_i.zero?
@@ -67,29 +44,5 @@ module CalendarHelper
   # names app/javascript/src/page_calendar.js reads.
   def calendar_texts_data
     { calendar_texts: t("calendar_texts").deep_transform_keys { |key| key.to_s.camelize(:lower) }.to_json }
-  end
-
-  private
-
-  def ics_row(entry, calendar)
-    row = {
-      id: entry.key, groupId: calendar.id, title: entry.summary,
-      extendedProps: { name: calendar.name, description: entry.description },
-      allDay: entry.all_day, display: "auto", start: toronto_iso(entry.starts_at), end: toronto_iso(entry.ends_at)
-    }
-    row.merge!(ics_recurrence(entry)) if entry.series
-    row
-  end
-
-  # The rule as the browser reads it: Toronto wall time throughout, a date UNTIL through the end of its day.
-  def ics_recurrence(entry)
-    text = RecurrenceRule.new(entry.series.rule, entry.starts_at).in_toronto_time.sub(ICS_DATE_UNTIL, 'UNTIL=\\1T235959')
-    recurrence = { rrule: text }
-    recurrence[:duration] = (entry.ends_at - entry.starts_at).to_i * 1000 if entry.ends_at > entry.starts_at
-    recurrence
-  end
-
-  def toronto_iso(time)
-    time.in_time_zone(RecurrenceRule::ZONE).strftime("%Y-%m-%dT%H:%M:%S")
   end
 end

@@ -5,15 +5,15 @@ import { newTomSelect } from "./tom_select.js";
 import { isHexColour } from "./calendar_background";
 import { timesShown } from "./calendar_helper";
 import { onPageLoad } from "./on_page";
+import { storedRule } from "./recurrence";
 import {
   fieldValue,
   instantToWall,
   startOfDay,
-  storedRule,
   wallFromString,
   wallOfField,
   wallToInstant,
-} from "./recurrence";
+} from "./wall_time";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

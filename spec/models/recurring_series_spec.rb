@@ -16,11 +16,11 @@ RSpec.describe RecurringSeries do
   describe "the spring-forward Sunday (2027-03-14)" do
     let(:shift) { series("RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=3", at(2027, 3, 7, 1), at(2027, 3, 7, 3)) }
 
-    it "keeps the real length of a timed series across the change" do
+    it "keeps the clock times of a timed series across the change, an hour less that night" do
       found = starting(shift, at(2027, 3, 1), at(2027, 4, 1)).occurrences
-      expect(found.map { |o| (o.ends_at - o.starts_at).to_i }).to eq([7200, 7200, 7200])
+      expect(found.map { |o| (o.ends_at - o.starts_at).to_i }).to eq([7200, 3600, 7200])
       expect(found[1].starts_at.iso8601).to eq("2027-03-14T01:00:00-05:00")
-      expect(found[1].ends_at.iso8601).to eq("2027-03-14T04:00:00-04:00")
+      expect(found[1].ends_at.iso8601).to eq("2027-03-14T03:00:00-04:00")
     end
 
     it "moves a nonexistent 02:30 forward to 03:30" do
@@ -70,6 +70,24 @@ RSpec.describe RecurringSeries do
       expect(series.rule).to eq("RRULE:FREQ=DAILY;COUNT=3\nEXDATE:20270301T230000Z")
     end
 
+    # A series as the file gives it, from `first` to `last`, and its occurrence that starts on `day`.
+    def imported_on(day, first, last)
+      file = %w[BEGIN:VCALENDAR VERSION:2.0 BEGIN:VEVENT UID:a RRULE:FREQ=DAILY END:VEVENT END:VCALENDAR]
+      master = Icalendar::Calendar.parse(file.join("\r\n")).first.events.first
+      imported = described_class.from_ics(master, [], starts_at: first, ends_at: last)
+      starting(imported, day, day.end_of_day).occurrences.first
+    end
+
+    it "keeps the exact length of a timed series on a night the clocks change (RFC 5545)" do
+      found = imported_on(at(2027, 3, 14), at(2027, 3, 1, 0), at(2027, 3, 1, 8))
+      expect(found.ends_at.iso8601).to eq("2027-03-14T09:00:00-04:00")
+    end
+
+    it "keeps an all-day series to its day on the 23-hour day" do
+      found = imported_on(at(2027, 3, 14), at(2027, 3, 1), at(2027, 3, 2))
+      expect([found.all_day, found.ends_at.iso8601]).to eq([true, "2027-03-15T00:00:00-04:00"])
+    end
+
     it "is the rule alone when nothing is left out" do
       series = from_ics(at(2027, 3, 1, 10), ["DTSTART:20270301T150000Z", "RRULE:FREQ=DAILY;COUNT=2"])
 
@@ -102,6 +120,22 @@ RSpec.describe RecurringSeries do
       all_day = series("RRULE:FREQ=DAILY;COUNT=10", at(2027, 11, 1), at(2027, 11, 2))
       found = all_day.occurrences_in(window(at(2027, 11, 7, 23, 30), at(2027, 11, 7, 23, 45)))
       expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-11-07T00:00:00-04:00])
+    end
+
+    it "keeps an occurrence that the window reaches only in the hour the autumn night adds" do
+      daily = series("RRULE:FREQ=DAILY", at(2027, 11, 1, 0), at(2027, 11, 1, 8))
+      found = daily.occurrences_in(CalendarWindow.new(at(2027, 11, 7, 7, 30), at(2027, 11, 7, 12)))
+      expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-11-07T00:00:00-04:00])
+    end
+
+    # First entered on the March change night, where the real length is an hour under the clock's, and asked for in
+    # November, where it is an hour over: two hours longer than the series.
+    { "a day" => [15, "2027-11-08"], "two days" => [16, "2027-11-09"] }.each do |length, (last_day, from)|
+      it "keeps an occurrence of #{length} that is two hours longer than the series and reaches into the window" do
+        weekly = series("RRULE:FREQ=WEEKLY;BYDAY=SU", at(2027, 3, 14), at(2027, 3, last_day, 0, 30))
+        found = weekly.occurrences_in(window(zone.parse(from), zone.parse(from) + 12.hours))
+        expect(found.map { |o| o.starts_at.iso8601 }).to eq(%w[2027-11-07T00:00:00-04:00])
+      end
     end
 
     it "keeps an occurrence longer than a day that started well before the window" do
@@ -142,7 +176,7 @@ RSpec.describe RecurringSeries do
   describe "Occurrence#feed_row" do
     it "sends the times with their Toronto offset, an id with the start for a series, and the start as an instant" do
       occurrence = described_class::Occurrence.new(starts_at: at(2027, 11, 7, 1, 30) + 1.hour, ends_at: at(2027, 11, 7, 3), all_day: false, entry: nil)
-      expect(occurrence.feed_row(7, { title: "Class", extendedProps: { a: 1 } }, repeating: true)).to eq(
+      expect(occurrence.feed_row(7, { title: "Class", extendedProps: { a: 1 } }, id_per_start: true)).to eq(
         title: "Class", id: "7@#{Time.utc(2027, 11, 7, 6, 30).to_i}", start: "2027-11-07T01:30:00-05:00", end: "2027-11-07T03:00:00-05:00",
         allDay: false, extendedProps: { a: 1, occurrenceStart: "2027-11-07T06:30:00Z" }
       )
@@ -150,7 +184,7 @@ RSpec.describe RecurringSeries do
 
     it "sends an all-day occurrence as Toronto dates and a single entry under its own key" do
       occurrence = described_class::Occurrence.new(starts_at: at(2027, 3, 14), ends_at: at(2027, 3, 15), all_day: true, entry: nil)
-      expect(occurrence.feed_row("uid", { extendedProps: {} }, repeating: false))
+      expect(occurrence.feed_row("uid", { extendedProps: {} }, id_per_start: false))
         .to include(id: "uid", start: "2027-03-14", end: "2027-03-15", allDay: true)
     end
 
@@ -163,10 +197,10 @@ RSpec.describe RecurringSeries do
         .to eq(%w[2027-11-06T01:30:00-04:00 2027-11-07T01:30:00-04:00 2027-11-08T01:30:00-05:00])
     end
 
-    it "keeps the real length of a timed series across the change" do
+    it "keeps the clock times of a timed series across the change, an hour more that night" do
       weekly = series("RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=2", at(2027, 10, 31, 0, 30), at(2027, 10, 31, 2, 30))
       second = starting(weekly, at(2027, 10, 1), at(2027, 12, 1)).occurrences.last
-      expect(second.ends_at.iso8601).to eq("2027-11-07T01:30:00-05:00")
+      expect(second.ends_at.iso8601).to eq("2027-11-07T02:30:00-05:00")
     end
 
     it "advances an all-day series by calendar days (25 hours on the change day)" do
@@ -333,6 +367,52 @@ RSpec.describe RecurringSeries do
 
   describe "#check_readable" do
     def check(rule) = series(rule, at(2027, 3, 1), at(2027, 3, 2)).check_readable
+
+    # The library fails on each of these with something else than its InvalidRRule, some only once it walks.
+    %w[COUNT COUNT= UNTIL BYDAY BYDAY= BYDAY=x BYDAY=mo BYDAY=,MO BYDAY=MO,1 BYMONTH= BYMONTHDAY BYYEARDAY=
+       BYWEEKNO BYSETPOS= BYHOUR BYHOUR=24 BYHOUR=-1 BYHOUR=9,99 BYMINUTE=60 BYSECOND=60].each do |part|
+      it "names a rule with #{part} unreadable" do
+        expect { check("RRULE:FREQ=WEEKLY;#{part}") }
+          .to raise_error(described_class::UnsupportedRule, "the repeat rule has a part that cannot be read: #{part}")
+      end
+    end
+
+    it "reads every part, not only the first it knows" do
+      expect { check("RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=") }.to raise_error(described_class::UnsupportedRule, /COUNT=/)
+    end
+
+    it "reads the values at the ends of each clock range, a trailing comma and a part the library ignores" do
+      ["BYHOUR=0,23;BYMINUTE=0,59;BYSECOND=0,59", "BYDAY=MO,TU,", "BYDAY=MO, TU", "WKST=SU",
+       "X-NOTE"].each do |parts|
+        expect(check("RRULE:FREQ=WEEKLY;#{parts}")).to be_nil, parts
+      end
+    end
+
+    # Walked, not only checked: the library fails on each of these with something else than its InvalidRRule. A month
+    # holds no more than the sixth of a weekday, a year the fifty-third; the walk runs from November into January,
+    # since a small ordinal too many fails only in December.
+    def walk(rule)
+      window = CalendarWindow.new(at(2027, 11, 1), at(2028, 2, 1))
+      series("RRULE:#{rule}", at(2027, 3, 1, 10), at(2027, 3, 1, 11)).occurrences_in(window)
+    end
+
+    ["FREQ=WEEKLY;BYDAY=MO;WKST=XX", "FREQ=WEEKLY;BYDAY=MO;WKST", "FREQ=WEEKLY;BYDAY=MO;WKST=",
+     "FREQ=MONTHLY;BYDAY=1XX", "FREQ=YEARLY;BYDAY=1MOX,1XX", "FREQ=MONTHLY;BYDAY=7MO", "FREQ=MONTHLY;BYDAY=-99MO",
+     "FREQ=YEARLY;BYMONTH=12;BYDAY=8MO", "BYMONTH=12;FREQ=YEARLY;BYDAY=8MO", "FREQ=YEARLY;BYDAY=55MO",
+     "FREQ=YEARLY;BYMONTH=13;BYDAY=1MO", "FREQ=YEARLY;BYMONTH=1,0;BYDAY=1MO"].each do |rule|
+      it "names #{rule} unreadable when it is walked" do
+        expect { walk(rule) }.to raise_error(described_class::UnsupportedRule, /a part that cannot be read/)
+      end
+    end
+
+    it "walks the weekdays, ordinals and months at the ends of what it reads" do
+      ["FREQ=MONTHLY;BYDAY=2MO", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=MONTHLY;BYDAY=+6MO,-6SU", "FREQ=YEARLY;BYDAY=53MO",
+       "FREQ=YEARLY;BYDAY=-53MO", "FREQ=YEARLY;BYMONTH=1,12;BYDAY=1SA",
+       "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;WKST=MO",
+       "FREQ=YEARLY;BYMONTHDAY=1;BYDAY=53MO"].each do |rule|
+        expect { walk(rule) }.not_to raise_error, rule
+      end
+    end
 
     it "raises what an expansion raises, for the end and for a rule the library cannot read" do
       expect { check("RRULE:FREQ=DAILY;UNTIL=garbage") }.to raise_error(described_class::UnsupportedRule)
@@ -540,9 +620,86 @@ RSpec.describe RecurringSeries do
       expect(excluded.first_occurrence.starts_at.iso8601).to eq("2027-03-08T10:00:00-05:00")
     end
 
+    it "starts the Google copy with the series' real length, which iCalendar gives every occurrence" do
+      first = series("RRULE:FREQ=WEEKLY;BYDAY=SU", at(2027, 3, 8, 0), at(2027, 3, 8, 8)).first_occurrence
+      expect([first.starts_at.iso8601, first.ends_at.iso8601])
+        .to eq(%w[2027-03-14T00:00:00-05:00 2027-03-14T09:00:00-04:00])
+    end
+
     it "is nil when the rule ends before it makes an occurrence" do
       ended = series("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270309T000000Z", at(2027, 3, 10, 10), at(2027, 3, 10, 11))
       expect(ended.first_occurrence).to be_nil
+    end
+  end
+
+  describe "the clock times of a stored series on the nights the clocks change" do
+    # The occurrence that starts on the date, of a series first entered on `from`.
+    def on(date, from, to)
+      day = at(*date)
+      found = starting(series("RRULE:FREQ=DAILY", at(*from), at(*to)), day, day.end_of_day).occurrences.first
+      [found.starts_at.iso8601, found.ends_at.iso8601]
+    end
+
+    spring = [2027, 3, 14]
+    autumn = [2027, 11, 7]
+    {
+      "midnight to eight, 7 real hours" =>
+        [spring, [2027, 3, 1, 0], [2027, 3, 1, 8], %w[2027-03-14T00:00:00-05:00 2027-03-14T08:00:00-04:00]],
+      "midnight to eight, 9 real hours" =>
+        [autumn, [2027, 11, 1, 0], [2027, 11, 1, 8], %w[2027-11-07T00:00:00-04:00 2027-11-07T08:00:00-05:00]],
+      "ten at night to six over the spring change" =>
+        [[2027, 3, 13], [2027, 3, 1, 22], [2027, 3, 2, 6], %w[2027-03-13T22:00:00-05:00 2027-03-14T06:00:00-04:00]],
+      "ten at night to six over the autumn change" =>
+        [[2027, 11, 6], [2027, 11, 1, 22], [2027, 11, 2, 6], %w[2027-11-06T22:00:00-04:00 2027-11-07T06:00:00-05:00]],
+      "1:30 to 2:30, an end the clocks skip" =>
+        [spring, [2027, 3, 1, 1, 30], [2027, 3, 1, 2, 30], %w[2027-03-14T01:30:00-05:00 2027-03-14T03:30:00-04:00]],
+      "2:30 to 3:30, a start moved onto the end, which keeps its length" =>
+        [spring, [2027, 3, 1, 2, 30], [2027, 3, 1, 3, 30], %w[2027-03-14T03:30:00-04:00 2027-03-14T04:30:00-04:00]],
+      "2:15 to 2:45, both skipped" =>
+        [spring, [2027, 3, 1, 2, 15], [2027, 3, 1, 2, 45], %w[2027-03-14T03:15:00-04:00 2027-03-14T03:45:00-04:00]],
+      "0:30 to 1:30, ending at the first 1:30" =>
+        [autumn, [2027, 11, 1, 0, 30], [2027, 11, 1, 1, 30], %w[2027-11-07T00:30:00-04:00 2027-11-07T01:30:00-04:00]],
+      "1:30 to 2:30 from the first 1:30" =>
+        [autumn, [2027, 11, 1, 1, 30], [2027, 11, 1, 2, 30], %w[2027-11-07T01:30:00-04:00 2027-11-07T02:30:00-05:00]],
+      "Friday 10:00 to Monday 10:00" =>
+        [[2027, 3, 12], [2027, 3, 5, 10], [2027, 3, 8, 10], %w[2027-03-12T10:00:00-05:00 2027-03-15T10:00:00-04:00]],
+      "eight to eleven, unmoved" =>
+        [autumn, [2027, 11, 1, 8], [2027, 11, 1, 11], %w[2027-11-07T08:00:00-05:00 2027-11-07T11:00:00-05:00]]
+    }.each do |name, (date, from, to, times)|
+      it "is #{name}" do
+        expect(on(date, from, to)).to eq(times)
+      end
+    end
+
+    it "keeps the series' own end on its own start, where the clock face would pick the other 1:30" do
+      own = series("RRULE:FREQ=DAILY", at(2027, 11, 7, 0, 30), at(2027, 11, 7, 1, 30) + 1.hour)
+      expect(times(starting(own, at(2027, 11, 7), at(2027, 11, 8, 12))).size).to eq(2)
+      expect(starting(own, at(2027, 11, 7), at(2027, 11, 8, 12)).occurrences.map { |o| o.ends_at.iso8601 })
+        .to eq(%w[2027-11-07T01:30:00-05:00 2027-11-08T01:30:00-05:00])
+    end
+
+    it "keeps the seconds of the end, on the clock of the series' own zone" do
+      paris = ActiveSupport::TimeZone["Europe/Paris"]
+      daily = series("RRULE:FREQ=DAILY", paris.local(2027, 3, 1, 0), paris.local(2027, 3, 1, 8, 0, 30))
+      found = starting(daily, paris.local(2027, 3, 28), paris.local(2027, 3, 28, 12)).occurrences.first
+      expect(found.ends_at.iso8601).to eq("2027-03-28T08:00:30+02:00")
+    end
+
+    it "keeps the end's clock time of one that starts at a skipped time and ends after it, though it gets shorter" do
+      expect(on([2027, 3, 14], [2027, 3, 1, 2, 30], [2027, 3, 1, 3, 45]))
+        .to eq(%w[2027-03-14T03:30:00-04:00 2027-03-14T03:45:00-04:00])
+    end
+
+    it "keeps the clock times entered on a change night on the other nights" do
+      expect(on([2027, 3, 15], [2027, 3, 14, 0], [2027, 3, 14, 8]))
+        .to eq(%w[2027-03-15T00:00:00-04:00 2027-03-15T08:00:00-04:00])
+    end
+
+    it "keeps the real length of one that starts at the second 1:30, whose end is not after the first" do
+      second = at(2027, 11, 7, 1, 30) + 1.hour
+      daily = series("RRULE:FREQ=DAILY", second, second + 1.hour)
+      expect(starting(daily, at(2027, 11, 7), at(2027, 11, 8, 12)).occurrences.map { |o| o.ends_at.iso8601 })
+        .to eq(%w[2027-11-07T02:30:00-05:00 2027-11-08T02:30:00-05:00])
     end
   end
 end

@@ -52,6 +52,13 @@ module CalendarDialog
     end
   end
 
+  # The answer to a cut of a series whose stored rule cannot be expanded: nothing changes ("all" still deletes it), and
+  # the alert says what the rule's validation says of it.
+  def refuse_unreadable_series(record, key)
+    record.errors.add(:recurrence_rule, RecurrenceRuleValidator.error_for(record.recurrence_rule))
+    dialog_done(alert: validation_message(record, key))
+  end
+
   # The time as UTC, or nil when the text is missing or not a time.
   def parse_time(time_string)
     return nil if time_string.blank?

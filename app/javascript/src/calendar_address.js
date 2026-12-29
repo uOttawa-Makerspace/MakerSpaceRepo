@@ -1,7 +1,7 @@
 // What a calendar page shows is kept in its address, so a reload, a shared
 // link and a redirect back to the page show it again.
 import { Turbo } from "@hotwired/turbo-rails";
-import { dateValue, instantToWall } from "./recurrence.js";
+import { dateValue, instantToWall } from "./wall_time.js";
 
 // The day a parameter names (start=2026-03-02) as Date reads it, which also
 // takes other forms and carries 31 February into March; undefined when Date

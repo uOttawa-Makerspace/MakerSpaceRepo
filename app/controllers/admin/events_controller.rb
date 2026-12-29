@@ -51,20 +51,22 @@ class Admin::EventsController < AdminAreaController
     else dialog_done(alert: "Invalid delete scope: #{params[:scope]}")
     end
   rescue ActiveRecord::RecordInvalid => e
-    # A series stored with a sub-daily rule no longer validates.
     dialog_done(alert: validation_message(e.record, "failed_saves.event_update"))
+  rescue *RecurringSeries::UNREADABLE_RULE
+    refuse_unreadable_series(@event, "failed_saves.event_update")
   end
 
   def json
     return render json: { error: "Space ID is required" }, status: :bad_request if params[:id].blank?
 
+    window = CalendarWindow.bounded(params)
     staff_colors = StaffSpace.colors_in(params[:id])
-    # The events the window (CalendarWindow) keeps, with what their rows read, in one query each.
-    events = CalendarWindow.from_params(params).records(Event.where(space_id: params[:id]))
-                           .includes(:course_name, event_assignments: :user).to_a
+    # The events the window keeps, with what their rows read, in one query each.
+    events = window.records(Event.where(space_id: params[:id])).includes(:course_name, event_assignments: :user).to_a
     Event.preload_title_trainings(events)
-    groups = events.group_by(&:event_type)
-    render json: groups.map { |type, rows| { id: type, events: rows.map { |row| row.feed_row(staff_colors) } } }
+    rows = events.flat_map { |event| event.feed_rows(window, staff_colors) }
+    by_type = rows.group_by { |row| row.fetch(:extendedProps).fetch(:eventType) }
+    render json: by_type.map { |type, of_type| { id: type, events: of_type } }
   end
 
   # The ids of the drafts of the shown range that publishing and deleting would act on, for the page to count before

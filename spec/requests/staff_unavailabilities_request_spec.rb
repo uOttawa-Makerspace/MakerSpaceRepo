@@ -216,10 +216,11 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       # "Update this" from the night the clocks go back: the dialog's fields read 01:30 to 02:30 whichever 01:30 was opened.
       {
-        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T06:30:00Z"],
+        # the series is entered as 1:30 to 2:30, two hours from the first 1:30 of that night
+        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T07:30:00Z"],
         "the second 01:30 (a series that starts there)" => [Time.utc(2027, 11, 7, 6, 30), "2027-11-07T06:30:00Z", "2027-11-07T07:30:00Z"]
       }.each do |label, (starts_at, from, to)|
-        it "scope 'this' replaces and excludes #{label} with its real hour when the times are as the dialog filled them" do
+        it "scope 'this' replaces and excludes #{label} with its own times when the times are as the dialog filled them" do
           weekly = create(:staff_unavailability, user: staff, title: "Series", start_time: starts_at, end_time: starts_at + 1.hour,
                                                  recurrence_rule: "DTSTART:#{starts_at.strftime('%Y%m%dT%H%M%SZ')}\nRRULE:FREQ=WEEKLY;BYDAY=SU")
           patch staff_unavailability_path(weekly), params: payload(title: "Once", utc_start_time: "2027-11-07T05:30:00Z", utc_end_time: "2027-11-07T07:30:00Z")
