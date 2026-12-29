@@ -8,6 +8,8 @@ RSpec.describe "Signing in and out of a space", type: :request, mutant_expressio
   include StaffDashboardSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
+  include_context "with test cable adapter"
+
   let!(:space) { create(:space) }
   let!(:other_space) { create(:space) }
   let!(:staff) { sign_in_as(:staff, space: space) }
@@ -19,10 +21,19 @@ RSpec.describe "Signing in and out of a space", type: :request, mutant_expressio
       expect(LabSession.where(user: visitor, space: space).active.count).to eq(1)
     end
 
-    it "signs a user in to a second space while still in the first" do
-      create(:lab_session, user: visitor, space: other_space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+    it "signs a user out of the other space they were in" do
+      sign_in_session(visitor, other_space)
       put "/staff_dashboard/add_users", params: { added_users: visitor.username }, as: :json
-      expect(LabSession.active_for_user(visitor).pluck(:space_id)).to contain_exactly(space.id, other_space.id)
+      expect(LabSession.active_for_user(visitor).pluck(:space_id)).to eq([space.id])
+    end
+
+    it "tells a space that several of them left once" do
+      others = [visitor, create(:user, :regular_user)]
+      others.each { |user| sign_in_session(user, other_space) }
+
+      expect { put "/staff_dashboard/add_users", params: { added_users: others.map(&:username) }, as: :json }
+        .to have_broadcasted_to(StaffDashboardChannel.table_stream(other_space.id, :en))
+        .from_channel(Turbo::StreamsChannel).once
     end
   end
 
@@ -56,7 +67,8 @@ RSpec.describe "Signing in and out of a space", type: :request, mutant_expressio
     end
   end
 
-  describe "import_excel", mutant_expression: "StaffDashboardController#import_excel" do
+  describe "import_excel",
+    mutant_expression: ["StaffDashboardController#import_excel", "StaffDashboardController#sign_in_listed_users"] do
     let(:sheet) do
       fixture_file_upload(
         Rails.root.join("spec/support/assets", "excel-login.xlsx"),
@@ -72,6 +84,17 @@ RSpec.describe "Signing in and out of a space", type: :request, mutant_expressio
         expect(row.space_id).to eq(space.id)
         expect(row.sign_out_time).to eq(Time.zone.now + 6.hours)
       end
+    end
+
+    it "signs the listed users out of the space they were in, and tells it once" do
+      listed = [create(:user, :regular_user, username: "Bob1"), create(:user, :regular_user, name: "John Doe 123")]
+      listed.each { |user| sign_in_session(user, other_space) }
+
+      expect { post "/staff_dashboard/import_excel", params: { file: sheet } }
+        .to have_broadcasted_to(StaffDashboardChannel.table_stream(other_space.id, :en))
+        .from_channel(Turbo::StreamsChannel).once
+
+      expect(LabSession.active.pluck(:user_id, :space_id)).to match_array(listed.map { |user| [user.id, space.id] })
     end
 
     it "does not add a second session for a user already in the space" do

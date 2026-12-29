@@ -30,6 +30,13 @@ RSpec.describe KioskSignEvent, type: :model do
       expect(rows).to be_empty
     end
 
+    it "ends the visit the visitor had in another space, and logs only the sign in here" do
+      LabSession.sign_in(visitor, create(:space))
+      described_class.sign_in(actor: staff, visitor: visitor, space: space)
+      expect(LabSession.where(user: visitor).active.pluck(:space_id)).to eq([space.id])
+      expect(rows).to eq([row("sign_in")])
+    end
+
     it "starts no session when the row cannot be saved" do
       expect { described_class.sign_in(actor: nil, visitor: visitor, space: space) }
         .to raise_error(ActiveRecord::RecordInvalid)

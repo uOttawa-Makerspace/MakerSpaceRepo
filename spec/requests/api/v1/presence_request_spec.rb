@@ -217,12 +217,24 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request, mutant_expression:
       expect(session.reload.sign_out_time).to be > 1.hour.from_now
     end
 
-    it "signs in again when the earlier session expired, and when the user is in another space" do
+    it "signs in again when the earlier session expired, and signs the user out of the other space they were in" do
       in_space(visitor, space, out: 1.minute.ago)
       in_space(visitor, other_space)
       expect { api_send :post, "/api/v1/spaces/#{space.id}/presence", { username: visitor.username }, as: staff }
         .to change { LabSession.where(user: visitor, space: space).active.count }.from(0).to(1)
-      expect(LabSession.where(user: visitor, space: other_space).active.count).to eq(1)
+      expect(response).to have_http_status(:no_content)
+      expect(response.body).to be_empty
+      expect(LabSession.where(user: visitor, space: other_space).active.count).to eq(0)
+    end
+
+    it "answers 204 when the dashboard of the space left cannot be redrawn: the sign in is saved" do
+      in_space(visitor, other_space)
+      allow(StaffDashboardChannel).to receive(:send_tap_out).and_raise("no dashboard")
+
+      api_send :post, "/api/v1/spaces/#{space.id}/presence", { username: visitor.username }, as: staff
+
+      expect(response).to have_http_status(:no_content)
+      expect(LabSession.active_for_user(visitor).pluck(:space_id)).to eq([space.id])
     end
 
     it "404s an unknown or soft-deleted user and an unknown space, writing nothing" do

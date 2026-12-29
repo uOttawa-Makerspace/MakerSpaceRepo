@@ -164,7 +164,7 @@ class StaffDashboardController < StaffAreaController
     # Staff dashboard changed, but we keep compat with app.
     user_query = params[:added_users] || params[:username]
 
-    User.where(username: user_query).find_each { |user| LabSession.sign_in(user, @space) }
+    LabSession.sign_in_all(User.where(username: user_query), @space)
 
     respond_to do |format|
       format.html { redirect_to staff_dashboard_index_path(space_id: @space.id) }
@@ -416,18 +416,9 @@ class StaffDashboardController < StaffAreaController
   # Signs in the user named on each label (by email, name or username) for the standard session length; returns the
   # labels that matched no user.
   def sign_in_listed_users(labels)
-    not_found = []
-    labels.each do |label|
-      next if label.blank?
-
-      user = newest_user_matching(label)
-      if user.nil?
-        not_found << label
-        next
-      end
-      LabSession.sign_in(user, @space)
-    end
-    not_found
+    matches = labels.reject(&:blank?).map { |label| [label, newest_user_matching(label)] }
+    LabSession.sign_in_all(matches.filter_map(&:last), @space)
+    matches.filter_map { |label, user| label unless user }
   end
 
   # When a cell matches several accounts, the newest one (highest id) is used.

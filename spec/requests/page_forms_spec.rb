@@ -35,6 +35,7 @@ RSpec.describe "Forms on every page", type: :request, mutant_expression: [] do
 
       expect(run.forms.size).to be >= fewest
       expect(complaints).to eq([]), complaints.join("\n")
+      expect(FormCrawl::Expectations.unsent(role, run.forms)).to eq([])
     end
   end
 end

@@ -28,6 +28,10 @@ module FormCrawl
       error: "the request fails. Make the action answer with a message"
     }.freeze
 
+    # Only on a page while somebody is in the space (World.sign_somebody_in): the sign out button of a row
+    # (it names dropped_users[] in its address) and the box of a trainee. Staff and admins must send both.
+    SOMEBODY_INSIDE = ["staff_dashboard#sign_out_users", "training_session_users[]"].freeze
+
     # The fewest different forms each role must still reach.
     FEWEST_FORMS = { guest: 10, regular: 18, owner: 35, staff: 60, admin: 180 }.freeze
 
@@ -35,6 +39,15 @@ module FormCrawl
       # One sentence for each finding that is not on purpose.
       def complaints(role, findings)
         findings.reject { |finding| on_purpose?(finding) }.map { |finding| explain(role, finding) }
+      end
+
+      # One sentence for each form or field of SOMEBODY_INSIDE that the role did not send.
+      def unsent(role, forms)
+        return [] unless %i[staff admin].include?(role)
+
+        sent = forms.flat_map { |_method, action, names, _button| [action, *names] }
+        advice = "was not sent. Is somebody signed in to every space?"
+        (SOMEBODY_INSIDE - sent).map { |what| "as #{role}: #{what} #{advice}" }
       end
 
       private

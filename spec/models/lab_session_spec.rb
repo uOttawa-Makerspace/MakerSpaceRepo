@@ -100,11 +100,154 @@ RSpec.describe LabSession, type: :model do
       expect(LabSession.where(user_id: user.id).count).to eq(1)
     end
 
-    it "signs in again once the earlier session ended, and to another space while in the first" do
+    it "signs in again once the earlier session ended, and leaves the first space on signing in to another" do
       create(:lab_session, user: user, space: space, sign_in_time: 3.hours.ago, sign_out_time: 1.hour.ago)
       expect(LabSession.sign_in(user, space)).to be(true)
-      expect(LabSession.sign_in(user, create(:space))).to be(true)
-      expect(LabSession.active_for_user(user).count).to eq(2)
+      second = create(:space)
+      expect(LabSession.sign_in(user, second)).to be(true)
+      expect(LabSession.active_for_user(user).pluck(:space_id)).to eq([second.id])
+    end
+
+    def running(who, where, **attributes)
+      create(:lab_session, user: who, space: where, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now,
+                           **attributes)
+    end
+
+    it "ends the user's running visits everywhere else, and no other visit" do
+      freeze_time do
+        elsewhere = [running(user, create(:space)), running(user, create(:space)), running(user, nil)]
+        over = running(user, create(:space), sign_out_time: 1.minute.ago)
+        somebody_else = running(create(:user, :regular_user), create(:space))
+
+        expect(LabSession.sign_in(user, space)).to be(true)
+
+        expect(elsewhere.map { |visit| visit.reload.sign_out_time }).to all(eq(Time.zone.now))
+        expect(over.reload.sign_out_time).to eq(1.minute.ago)
+        expect(somebody_else.reload).to be_active
+        expect(LabSession.active_for_user(user).pluck(:space_id)).to eq([space.id])
+      end
+    end
+
+    it "keeps the visit of a user already in the space and still ends the ones elsewhere" do
+      here = running(user, space)
+      elsewhere = running(user, create(:space))
+
+      expect(LabSession.sign_in(user, space)).to be(false)
+
+      expect(elsewhere.reload).not_to be_active
+      expect(here.reload).to be_active
+      expect(LabSession.where(user: user).count).to eq(2)
+    end
+
+    describe "telling the dashboards of the spaces left" do
+      include_context "with test cable adapter"
+
+      let(:left) { create(:space) }
+
+      def table_updates(of) = ActionCable.server.pubsub.broadcasts(StaffDashboardChannel.table_stream(of.id, :en)).size
+
+      it "tells each space left once, and no space the user was not leaving" do
+        2.times { running(user, left) }
+        also_left = create(:space)
+        running(user, also_left)
+        gone_before = create(:space)
+        running(user, gone_before, sign_out_time: 1.minute.ago)
+        others_only = create(:space)
+        running(create(:user, :regular_user), others_only)
+
+        LabSession.sign_in(user, space)
+
+        expect([left, also_left, space, gone_before, others_only].map { |of| table_updates(of) }).to eq([1, 1, 0, 0, 0])
+      end
+
+      it "tells them once an outer transaction commits, and not before" do
+        running(user, left)
+
+        LabSession.transaction(requires_new: true) do
+          LabSession.sign_in(user, space)
+          expect(table_updates(left)).to eq(0)
+        end
+
+        expect(table_updates(left)).to eq(1)
+      end
+
+      it "reports a dashboard that cannot be redrawn, tells the others and still answers that the user signed in" do
+        running(user, left)
+        running(user, create(:space))
+        told = []
+        allow(StaffDashboardChannel).to receive(:send_tap_out).and_wrap_original do |original, who, space_id|
+          told << space_id
+          raise "no dashboard" if told.one?
+
+          original.call(who, space_id)
+        end
+        allow(HandledError).to receive(:report)
+
+        expect(LabSession.sign_in(user, space)).to be(true)
+
+        expect(told.size).to eq(2)
+        expect(ActionCable.server.pubsub.broadcasts(StaffDashboardChannel.table_stream(told.last, :en)).size).to eq(1)
+        expect(HandledError).to have_received(:report)
+          .with(kind_of(RuntimeError), source: "lab_session.announce_departures", space_id: told.first).once
+      end
+
+      it "tells nobody when the sign in is rolled back" do
+        visit = running(user, left)
+
+        LabSession.transaction(requires_new: true) do
+          LabSession.sign_in(user, space)
+          raise ActiveRecord::Rollback
+        end
+
+        expect(table_updates(left)).to eq(0)
+        expect(visit.reload).to be_active
+      end
+    end
+  end
+
+  describe ".sign_in_all" do
+    include_context "with test cable adapter"
+
+    let(:space) { create(:space) }
+    let(:left) { create(:space) }
+    let(:users) { create_list(:user, 3, :regular_user) }
+
+    def table_updates(of) = ActionCable.server.pubsub.broadcasts(StaffDashboardChannel.table_stream(of.id, :en)).size
+
+    before do
+      users.each do |user|
+        create(:lab_session, user: user, space: left, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+      end
+    end
+
+    it "signs everyone in and tells a space once however many left it" do
+      allow(StaffDashboardChannel).to receive(:send_tap_out).and_call_original
+
+      LabSession.sign_in_all(users, space)
+
+      expect(LabSession.active.pluck(:user_id, :space_id)).to match_array(users.map { |user| [user.id, space.id] })
+      expect(StaffDashboardChannel).to have_received(:send_tap_out).with(users.last, left.id).once
+      expect(table_updates(left)).to eq(1)
+    end
+
+    it "still tells the spaces left by those signed in before a sign in failed" do
+      allow(LabSession).to receive(:create!).and_call_original
+      allow(LabSession).to receive(:create!).with(hash_including(user_id: users.second.id))
+                                            .and_raise(ActiveRecord::RecordInvalid)
+
+      expect { LabSession.sign_in_all(users, space) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(LabSession.active.where(space: left).pluck(:user_id)).to contain_exactly(users.second.id, users.third.id)
+      expect(table_updates(left)).to eq(1)
+    end
+
+    it "raises the error of the failed sign in, not that of a dashboard that cannot be redrawn" do
+      allow(LabSession).to receive(:create!).and_call_original
+      allow(LabSession).to receive(:create!).with(hash_including(user_id: users.second.id))
+                                            .and_raise(ActiveRecord::RecordInvalid)
+      allow(StaffDashboardChannel).to receive(:send_tap_out).and_raise("no dashboard")
+
+      expect { LabSession.sign_in_all(users, space) }.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
 
