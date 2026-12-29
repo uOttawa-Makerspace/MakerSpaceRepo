@@ -217,14 +217,6 @@ onPageLoad("#eventModal", () => {
     });
   });
 
-  // Handle training options
-  const eventTypeSelect = document.getElementById("event_type_select");
-  const trainingFields = document.getElementById("training-fields");
-  eventTypeSelect.addEventListener("change", () => {
-    trainingFields.style.display =
-      eventTypeSelect.value === "training" ? "" : "none";
-  });
-
   // Confirm before modal exit
   const modal = document.getElementById("eventModal");
   // Heard on the dialog: each opening replaces the type select, and its own

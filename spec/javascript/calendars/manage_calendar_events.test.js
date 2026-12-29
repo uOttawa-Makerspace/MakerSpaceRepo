@@ -45,6 +45,8 @@ vi.mock("tom-select", () => ({
 }));
 
 await import("../../../app/javascript/src/manage_calendar_events.js");
+const { addEventClick } =
+  await import("../../../app/javascript/src/calendar_helper.js");
 
 const $ = (id) => document.getElementById(id);
 const fire = (el, type, init) => el.dispatchEvent(new Event(type, init));
@@ -423,9 +425,10 @@ describe("form behaviour", () => {
 
   it("shows the training fields only for the training type", async () => {
     await load();
+    addEventClick();
     $("event_type_select").value = "training";
     fire($("event_type_select"), "change");
-    expect($("training-fields").style.display).toBe("");
+    expect($("training-fields").style.display).toBe("block");
     $("event_type_select").value = "meeting";
     fire($("event_type_select"), "change");
     expect($("training-fields").style.display).toBe("none");
