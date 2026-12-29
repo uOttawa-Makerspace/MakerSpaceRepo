@@ -2,6 +2,8 @@
 # when they are as the dialog filled them (`keep`) the stored instants stay: a field cannot say which 01:30 of the
 # night the clocks go back it is, or how long an occurrence there lasts.
 module Reschedulable
+  include ScheduleValidations
+
   # The start and end after an edit: its own when `keep`, else the posted ones; for "update all" on a `series`, its
   # own start date at the posted clock times.
   def times_after_update(posted_start, posted_end, keep:, series: false)

@@ -311,15 +311,4 @@ class Event < ApplicationRecord
     self.google_event_id = Event.where(id: id).pick(:google_event_id)
     clear_attribute_changes([:google_event_id])
   end
-
-  def start_time_must_be_before_end_time
-    return unless start_time.present? && end_time.present? && start_time >= end_time
-    errors.add(:start_time, :before_end_time)
-  end
-  
-  def weekly_frequency_must_contain_days
-    if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")
-      errors.add(:recurrence_rule, :weekly_needs_days)
-    end
-  end
 end
