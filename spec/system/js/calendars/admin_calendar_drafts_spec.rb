@@ -220,8 +220,8 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
       open_admin_calendar(drawn: %w[Shown Hidden])
       hold_events_feed
 
-      # The week without its weekends is another range, and the shift stays drawn until that range has arrived.
-      find(".fc-toggleWeekends-button").click
+      # The month has dates that were not asked for yet, and the shift stays drawn until they have arrived.
+      find(".fc-dayGridMonth-button").click
       uncheck "checkbox-shift", allow_label_click: true
       find(button).click
       expect(page).to have_css("body[data-drafts-counted]")
@@ -229,7 +229,7 @@ RSpec.describe "Admin calendar: what the draft buttons say", type: :system do
       expect(page).to have_no_button("Confirm Delete")
 
       release_events_feed
-      expect_question(button, "Delete 2 drafts? 1 draft is not on screen and is included.")
+      expect_question(button, "Delete 3 drafts? 1 draft is not on screen and is included.")
       expect(page).to have_button("Confirm Delete")
     end
 

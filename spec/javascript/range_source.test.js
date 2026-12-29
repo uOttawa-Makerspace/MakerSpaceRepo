@@ -52,6 +52,43 @@ describe("rangeSource", () => {
     );
   });
 
+  it("gives the range asked for to what makes the rows", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer(200, [1])),
+    );
+    const source = rangeSource(
+      "hours",
+      "/feed",
+      (r) => r,
+      (rows, info) => [...rows, info.startStr, info.endStr],
+    );
+
+    expect(await draw(source, week)).toEqual({
+      rows: [1, "2026-11-09", "2026-11-16"],
+    });
+  });
+
+  it("reports rows that cannot be drawn, and draws them again once they can", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer(200, [1])),
+    );
+    let make = () => {
+      throw new RangeError("no such time");
+    };
+    const source = rangeSource(
+      "hours",
+      "/feed",
+      (r) => r,
+      (rows) => make(rows),
+    );
+
+    expect((await draw(source, week)).error.message).toBe("no such time");
+    make = (rows) => rows;
+    expect(await draw(source, week)).toEqual({ rows: [1] });
+  });
+
   it("asks once per range, and again for a new range", async () => {
     const fetch = vi.fn(async () => answer(200, [1]));
     vi.stubGlobal("fetch", fetch);
@@ -70,6 +107,44 @@ describe("rangeSource", () => {
 
     await draw(source, nextWeek);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers for dates inside those it holds without asking, unless told to forget them", async () => {
+    const fetch = vi.fn(async () => answer(200, [1]));
+    vi.stubGlobal("fetch", fetch);
+    const source = rangeSource(
+      "hours",
+      "/feed",
+      (r) => r,
+      (rows, info) => [...rows, info.startStr],
+    );
+    const month = range("2026-11-09", "2026-11-23");
+
+    await draw(source, month);
+    expect(await draw(source, week)).toEqual({ rows: [1, "2026-11-09"] });
+    expect(await draw(source, nextWeek)).toEqual({ rows: [1, "2026-11-16"] });
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    source.forget();
+    await draw(source, week);
+    await draw(source, month);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks again for dates that run past those it holds on either side", async () => {
+    const fetch = vi.fn(async () => answer(200, [1]));
+    vi.stubGlobal("fetch", fetch);
+    const source = rangeSource(
+      "hours",
+      "/feed",
+      (r) => r,
+      (r) => r,
+    );
+
+    await draw(source, week);
+    await draw(source, range("2026-11-08", "2026-11-15"));
+    await draw(source, range("2026-11-09", "2026-11-16"));
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("reports a failed answer and asks again on the next redraw", async () => {
@@ -99,23 +174,24 @@ describe("rangeSource", () => {
       "fetch",
       vi.fn(() => new Promise((resolve) => answers.push(resolve))),
     );
-    const source = rangeSource(
-      "hours",
-      "/feed",
-      (r) => r,
-      (r) => r,
-    );
+    const visible = vi.fn((rows) => rows);
+    const source = rangeSource("hours", "/feed", (r) => r, visible);
     const success = vi.fn();
     const failure = vi.fn();
+    const later = range("2026-11-23", "2026-11-30");
 
     source.events(week, success, failure);
-    const shown = draw(source, nextWeek);
+    source.events(nextWeek, success, failure);
+    const shown = draw(source, later);
     answers[0](answer(500, {}));
-    answers[1](answer(200, [9]));
+    answers[1](answer(200, [8]));
+    answers[2](answer(200, [9]));
 
     expect(await shown).toEqual({ rows: [9] });
     expect(success).not.toHaveBeenCalled();
     expect(failure).not.toHaveBeenCalled();
+    // nor are its rows made
+    expect(visible.mock.calls).toEqual([[[9], later]]);
   });
 
   it("forgets a request that could not be sent", async () => {
