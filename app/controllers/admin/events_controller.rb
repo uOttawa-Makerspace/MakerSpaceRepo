@@ -319,8 +319,14 @@ class Admin::EventsController < AdminAreaController
       @event.update_with_staff!(attributes, staff_choice, opened: opened)
     end
 
-    @event.push_to_google_later
+    push_stored_event
     dialog_done(notice: "Event updated successfully.")
+  end
+
+  # Tells Google of the event as it is stored once the save has committed: it may have been published or unpublished
+  # since this copy was loaded.
+  def push_stored_event
+    Event.uncached { Event.find_by(id: @event.id) }&.push_to_google_later
   end
 
   def staff_ids = posted_ids(:staff_select)

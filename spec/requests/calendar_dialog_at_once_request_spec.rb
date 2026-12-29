@@ -83,4 +83,21 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
       end
     end
   end
+
+  it "sends the event to Google when it was published while the save ran" do
+    record = create(:event, space: space, created_by: admin, draft: true, **starts)
+
+    saved = save_all_while(record, { draft: false }, times: ten, keep_series_times: "1")
+
+    expect(saved).to have_attributes(title: "Renamed", draft: false)
+    expect(GoogleCalendar::PendingChange.where(action: "push", event_id: record.id)).to exist
+  end
+
+  it "asks Google for nothing when the event was unpublished while the save ran" do
+    record = create(:event, space: space, created_by: admin, draft: false, **starts)
+
+    save_all_while(record, { draft: true, google_event_id: nil }, times: ten, keep_series_times: "1")
+
+    expect(GoogleCalendar::PendingChange.where(event_id: record.id)).not_to exist
+  end
 end
