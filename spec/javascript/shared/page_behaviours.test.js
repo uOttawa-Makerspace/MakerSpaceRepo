@@ -9,6 +9,10 @@ vi.mock("js-cookie", () => ({
   },
 }));
 const visits = vi.fn();
+const toasts = [];
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message) => toasts.push(message),
+}));
 vi.mock("@hotwired/turbo-rails", () => ({ Turbo: { visit: visits } }));
 
 const { default: Cookies } = await import("js-cookie");
@@ -255,7 +259,10 @@ describe("header login modal and quick access", () => {
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "My Space | MakerRepo";
     document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
-    const fetchMock = vi.fn(async () => ({}));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "",
+    }));
     vi.stubGlobal("fetch", fetchMock);
     load();
     $("add-new-quick-access").click();
@@ -278,7 +285,10 @@ describe("header login modal and quick access", () => {
     document.title = "New Job Type | MakerRepo";
     document.body.innerHTML = `<div id="site-header"></div>
       <button id="add-new-quick-access" data-path="/admin/job_types/new"></button>`;
-    const fetchMock = vi.fn(async () => ({}));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "",
+    }));
     vi.stubGlobal("fetch", fetchMock);
     load();
     $("add-new-quick-access").click();
@@ -288,6 +298,22 @@ describe("header login modal and quick access", () => {
       "/admin/job_types/new",
     );
     expect(visits).toHaveBeenCalledWith("/admin/job_types/new");
+  });
+
+  it("says why and stays on the page when the pin fails", async () => {
+    visits.mockClear();
+    document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        text: async () => '{"error":"Not saved"}',
+      })),
+    );
+    load();
+    $("add-new-quick-access").click();
+    await vi.waitFor(() => expect(toasts).toEqual(["Not saved"]));
+    expect(visits).not.toHaveBeenCalled();
   });
 });
 

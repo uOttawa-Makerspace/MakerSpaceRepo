@@ -204,6 +204,16 @@ describe("requestText", () => {
     expect(await requestText("/x")).toBe("plain");
   });
 
+  it("takes a redirected answer for no answer", async () => {
+    document.documentElement.dataset.requestRedirected = "Signed out";
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      redirected: true,
+      text: async () => "<h1>sign in</h1>",
+    }));
+    await expect(requestText("/x")).rejects.toThrow("Signed out");
+  });
+
   it("throws the reason for a failed answer", async () => {
     global.fetch = vi.fn(async () => answer(403, { error: "No" }));
     await expect(requestText("/x")).rejects.toThrow("No");

@@ -987,6 +987,32 @@ RSpec.describe "Content pages (part 2)",
       expect(QuickAccessLink.exists?(link.id)).to be(true)
     end
 
+    it "answers a refused pin of the header with its reason as JSON, and leaves no message behind" do
+      me = sign_in_as(:admin)
+      create(:quick_access_link, user: me, path: "/")
+      post quick_access_links_create_path, params: { name: "Home", path: "/" }, as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to start_with("Quick access link not created")
+      expect(flash[:alert]).to be_nil
+      expect(QuickAccessLink.where(user: me).count).to eq(1)
+    end
+
+    it "answers a refused pin of a form with a redirect that says why" do
+      me = sign_in_as(:admin)
+      create(:quick_access_link, user: me, path: "/")
+      post quick_access_links_create_path, params: { name: "Home", path: "/" }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to start_with("Quick access link not created")
+    end
+
+    it "refuses a JSON request of someone who is not an admin with the reason" do
+      sign_in_as(:regular)
+      post quick_access_links_create_path, params: { name: "Home", path: "/" }, as: :json
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body["error"]).to eq("You can't do that")
+      expect(QuickAccessLink.count).to eq(0)
+    end
+
     it "lets an admin create, update, and delete their own link" do
       me = sign_in_as(:admin)
       post quick_access_links_create_path, params: { name: "Home", path: "/" }

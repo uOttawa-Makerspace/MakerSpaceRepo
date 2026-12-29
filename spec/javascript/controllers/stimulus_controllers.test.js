@@ -11,6 +11,11 @@ vi.mock("bootstrap", () => ({
   },
 }));
 
+const toasts = [];
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message) => toasts.push(message),
+}));
+
 const { default: LaunchModal } =
   await import("../../../app/javascript/controllers/launch-modal_controller.js");
 const { default: LaunchCustomModal } =
@@ -66,7 +71,10 @@ describe("launch-modal", () => {
   it("fills the dialog from the button, loads the page into it and shows it", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ text: async () => "<p id='loaded'>details</p>" })),
+      vi.fn(async () => ({
+        ok: true,
+        text: async () => "<p id='loaded'>details</p>",
+      })),
     );
     await mount(page);
     $("open").click();
@@ -85,10 +93,27 @@ describe("launch-modal", () => {
     expect($("loaded")).not.toBeNull();
   });
 
+  it("says why and stays closed when the page is refused", async () => {
+    document.documentElement.dataset.requestFailed = "It failed";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        text: async () => "<h1>error page</h1>",
+      })),
+    );
+    await mount(page);
+    $("open").click();
+    await vi.waitFor(() => expect(toasts).toContain("It failed"));
+
+    expect(modal.show).not.toHaveBeenCalled();
+    expect($("order-body").textContent).toBe("");
+  });
+
   it("works for a dialog with no id or title slots", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ text: async () => "x" })),
+      vi.fn(async () => ({ ok: true, text: async () => "x" })),
     );
     await mount(`
       <section data-controller="launch-modal">
@@ -102,7 +127,7 @@ describe("launch-modal", () => {
   it("closes through the dialog it opened", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ text: async () => "x" })),
+      vi.fn(async () => ({ ok: true, text: async () => "x" })),
     );
     await mount(page);
     $("open").click();

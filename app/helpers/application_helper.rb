@@ -37,6 +37,7 @@ module ApplicationHelper
         request_failed: t("errors.generic.request_failed"),
         request_network: t("errors.generic.network"),
         request_copy_failed: t("errors.generic.copy_failed"),
+        request_redirected: t("errors.generic.redirected"),
         upload_uploading: t("uploads.uploading"),
         upload_saving: t("uploads.saving"),
         upload_uploaded: t("uploads.uploaded"),

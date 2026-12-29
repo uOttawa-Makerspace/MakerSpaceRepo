@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const toasts = [];
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message) => toasts.push(message),
+}));
+
 const PAGE = `
 <input id="search_bar">
 <div class="badge_list">initial</div>
@@ -37,7 +42,10 @@ describe("badge search", () => {
     return event;
   };
   const stub = () => {
-    const fetchMock = vi.fn(async () => ({ text: async () => "<p>list</p>" }));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "<p>list</p>",
+    }));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   };
@@ -66,6 +74,28 @@ describe("badge search", () => {
     await search("");
     expect(fetchMock.mock.calls).toHaveLength(1);
     expect(fetchMock.mock.calls[0][0]).toBe("/badges");
+  });
+
+  it("sends the whole text, also one an address would cut", async () => {
+    await load();
+    const fetchMock = stub();
+    await search("R&D #1");
+    expect(fetchMock.mock.calls[0][0]).toBe("/badges?search=R%26D%20%231");
+  });
+
+  it("keeps the list and says why when the search is refused", async () => {
+    await load();
+    document.documentElement.dataset.requestFailed = "It failed";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        text: async () => "<h1>error page</h1>",
+      })),
+    );
+    await search("laser");
+    await vi.waitFor(() => expect(toasts).toEqual(["It failed"]));
+    expect(document.querySelector(".badge_list").innerHTML).toBe("initial");
   });
 
   it("waits for more characters on a short search", async () => {
