@@ -1,0 +1,39 @@
+# A redesigned page that people turn on for themselves (NewLook).
+en:
+  new_look:
+    day: "%{month} %{day}"
+    decided: "An admin has decided this for everyone, so there is nothing to choose. Nothing was changed."
+    calendar:
+      offer: "There is a new calendar."
+      offer_more: "Try it now; you can come back at any time."
+      using: "You are using the new calendar."
+      old_until: "The old one stays until %{date}."
+      too_old: "This browser is too old for the new calendar, so you see the old one."
+      try: "Try the new calendar"
+      back: "Back to the old calendar"
+      back_short: "Back to the old"
+      difference: "What is different?"
+      differences:
+        in_week: "In the week view:"
+        away: "A number shows how many people are away in each part of the day."
+        width: "Events use the whole width of their day."
+        drafts: "Drafts have a dashed frame."
+fr:
+  new_look:
+    day: "%{ordinal} %{month}"
+    decided: "Un administrateur a décidé pour tout le monde, il n’y a donc rien à choisir. Rien n’a été modifié."
+    calendar:
+      offer: "Il y a un nouveau calendrier."
+      offer_more: "Essayez-le maintenant; vous pourrez revenir en tout temps."
+      using: "Vous utilisez le nouveau calendrier."
+      old_until: "L’ancien reste jusqu’au %{date}."
+      too_old: "Ce navigateur est trop ancien pour le nouveau calendrier; vous voyez donc l’ancien."
+      try: "Essayer le nouveau calendrier"
+      back: "Revenir à l’ancien calendrier"
+      back_short: "Revenir à l’ancien"
+      difference: "Quoi de différent?"
+      differences:
+        in_week: "Dans la vue de la semaine :"
+        away: "Un nombre indique combien de personnes sont absentes à chaque moment de la journée."
+        width: "Les événements occupent toute la largeur de leur journée."
+        drafts: "Les brouillons ont un cadre en tirets."

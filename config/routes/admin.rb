@@ -185,6 +185,8 @@ namespace :admin do
 
   namespace :calendar do
     resources :staff_conflicts, only: :index
+    # One's own choice of the calendar's look (NewLook).
+    resource :look, only: :update
   end
   resources :calendar, only: :index do
     collection do

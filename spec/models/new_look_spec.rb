@@ -29,6 +29,22 @@ RSpec.describe NewLook do
     expect(rows).to eq([["new_look/calendar/user/#{user.id}", "off"]])
   end
 
+  it "keeps no row when a person who never turned it on turns it off" do
+    look.choose(user, false)
+
+    expect(rows).to be_empty
+  end
+
+  it "has a day by which the old look goes, and leaves people to choose unless an admin decided" do
+    expect(look.ends_on).to eq(Date.new(2027, 2, 28))
+    expect(look).to be_choosable
+
+    %w[on off].each do |state|
+      look.everyone = state
+      expect(look).not_to be_choosable
+    end
+  end
+
   it "takes a row that is already there, as a second writer of the same moment would" do
     Setting.create!(key: "new_look/calendar/user/#{user.id}", value: "off")
 

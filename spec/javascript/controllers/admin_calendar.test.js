@@ -130,10 +130,15 @@ const draftsForm = (kind) => `<form>
   <input type="hidden" name="view_start_date" value="2027-03-14T00:00:00"><input type="hidden" name="view_end_date" value="2027-03-21T00:00:00">
   <p data-question></p><input type="submit" hidden></form>`;
 
-function page({ hidden = {}, lang = "en", newLook = false } = {}) {
+function page({
+  hidden = {},
+  lang = "en",
+  newLook = false,
+  stay = false,
+} = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
-<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7"${newLook ? ' data-admin-calendar-new-look-value="true" data-action="away-list:pick->admin-calendar#openAway"' : ""}>
+<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7"${newLook ? ' data-admin-calendar-new-look-value="true" data-action="away-list:pick->admin-calendar#openAway"' : ""}${stay ? ' data-admin-calendar-stay-value="true"' : ""}>
   <section id="calendar_container" data-admin-calendar-target="container" hidden>
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
@@ -282,11 +287,12 @@ async function boot({
   hidden,
   lang,
   newLook,
+  stay,
   asked = true,
 } = {}) {
   window.happyDOM.setURL(url);
   document.documentElement.lang = lang ?? "en";
-  document.body.innerHTML = page({ hidden, lang, newLook });
+  document.body.innerHTML = page({ hidden, lang, newLook, stay });
   created.length = 0;
   application = Application.start();
   application.register("admin-calendar", AdminCalendar);
@@ -360,6 +366,12 @@ describe("loading the calendar", () => {
     expect(window.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: "instant" }),
     );
+  });
+
+  it("leaves the page at the top when a message above the calendar is to be read", async () => {
+    await boot({ stay: true });
+
+    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 
   it("asks each feed for the range shown", async () => {

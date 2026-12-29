@@ -6,13 +6,20 @@
 # "off" decide for all and keep what each person chose. Nothing else reads or writes these keys. Every write is
 # one row claimed by its key (Setting.claim), so writing twice, or at the same moment, leaves one row.
 class NewLook
-  NAMES = %w[calendar].freeze
+  # Each look, and the day by which one of the two is to go.
+  ENDS = { "calendar" => Date.new(2027, 2, 28) }.freeze
+  NAMES = ENDS.keys.freeze
   STATES = %w[off choose on].freeze
 
   def initialize(name)
     @name = name.to_s
     raise ArgumentError, "unknown look #{name.inspect}" unless NAMES.include?(@name)
   end
+
+  def ends_on = ENDS.fetch(@name)
+
+  # Whether each person chooses for themselves, rather than an admin having decided for everyone.
+  def choosable? = everyone == "choose"
 
   # A person who never chose has the old look.
   def on_for?(user)
@@ -26,7 +33,7 @@ class NewLook
   def choose(user, on)
     raise ArgumentError, "only a saved person can choose a look" unless user.id
 
-    Setting.claim(key("user/#{user.id}"), on ? "on" : "off")
+    on ? Setting.claim(key("user/#{user.id}"), "on") : turn_off(user)
   end
 
   def everyone = Setting.get(key("everyone")).presence_in(STATES) || "choose"
@@ -38,6 +45,11 @@ class NewLook
   end
 
   private
+
+  # Only what is on is turned off, so a row that says "off" is of a person who had the new look.
+  def turn_off(user)
+    Setting.claim(key("user/#{user.id}"), "off") if Setting.get(key("user/#{user.id}")) == "on"
+  end
 
   def chosen_by?(user) = Setting.get(key("user/#{user.id}")) == "on"
 

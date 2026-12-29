@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Application } from "@hotwired/stimulus";
 
-const { default: LocaleReturn } =
-  await import("../../../app/javascript/controllers/locale_return_controller.js");
+const { default: ReturnToHere } =
+  await import("../../../app/javascript/controllers/return_to_here_controller.js");
 
 let application;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -13,7 +13,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function pressedAt(written, address) {
   window.happyDOM.setURL(`http://localhost${address}`);
   document.body.innerHTML = `
-<form action="/locale" method="post" data-controller="locale-return" data-action="locale-return#keep">
+<form action="/locale" method="post" data-controller="return-to-here" data-action="return-to-here#keep">
   <input type="hidden" name="return_to" value="${written}">
   <button>Français</button>
 </form>`;
@@ -26,7 +26,7 @@ async function pressedAt(written, address) {
 
 beforeEach(() => {
   application = Application.start();
-  application.register("locale-return", LocaleReturn);
+  application.register("return-to-here", ReturnToHere);
 });
 
 afterEach(() => {
