@@ -93,6 +93,31 @@ describe("rangeSource", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("says nothing of an answer for a range no longer asked for", async () => {
+    const answers = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise((resolve) => answers.push(resolve))),
+    );
+    const source = rangeSource(
+      "hours",
+      "/feed",
+      (r) => r,
+      (r) => r,
+    );
+    const success = vi.fn();
+    const failure = vi.fn();
+
+    source.events(week, success, failure);
+    const shown = draw(source, nextWeek);
+    answers[0](answer(500, {}));
+    answers[1](answer(200, [9]));
+
+    expect(await shown).toEqual({ rows: [9] });
+    expect(success).not.toHaveBeenCalled();
+    expect(failure).not.toHaveBeenCalled();
+  });
+
   it("forgets a request that could not be sent", async () => {
     const fetch = vi
       .fn()

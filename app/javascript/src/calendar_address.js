@@ -32,29 +32,44 @@ function addressDay(params) {
   return day && dateValue(day) === params.get("date") ? day : undefined;
 }
 
+// What view= calls each view of a calendar page.
+const VIEW_NAMES = { timeGridWeek: "week", dayGridMonth: "month" };
+
+// The view view= names, if any.
+const addressView = (params) =>
+  Object.keys(VIEW_NAMES).find(
+    (type) => VIEW_NAMES[type] === params.get("view"),
+  );
+
 // The address names the calendar's date (date=2026-12-14) only while the week
 // or month shown does not hold today, so a page left on the current one moves
-// on with the time. The calendar's dates read as Toronto wall time.
-function keepDate({ calendar, currentStart, currentEnd }) {
+// on with the time, and its view (view=month) only while that is not the usual
+// one. The calendar's dates read as Toronto wall time.
+function keepPlace({ type, calendar, currentStart, currentEnd }, usualView) {
   const now = today();
   const current = dateValue(currentStart) <= now && now < dateValue(currentEnd);
+  const view = type === usualView ? undefined : VIEW_NAMES[type];
   replaceAddress((params) => {
     if (current) params.delete("date");
     else params.set("date", dateValue(calendar.getDate()));
+    if (view) params.set("view", view);
+    else params.delete("view");
   });
 }
 
-// The options of a calendar that opens on the date its address names, or else
-// today in Toronto, and keeps the address up to date.
-export function datedByAddress(options) {
+// The options of a calendar that opens in the view and on the date its address
+// names, or else in its usual view and on today in Toronto, and keeps the
+// address up to date.
+export function keptInAddress(options) {
   const params = new URLSearchParams(window.location.search);
   return {
     ...options,
+    initialView: addressView(params) ?? options.initialView,
     initialDate: addressDay(params) ?? today(),
     // the page's own work first: the browser may refuse the address change
     datesSet: (info) => {
       options.datesSet?.(info);
-      keepDate(info.view);
+      keepPlace(info.view, options.initialView);
     },
   };
 }

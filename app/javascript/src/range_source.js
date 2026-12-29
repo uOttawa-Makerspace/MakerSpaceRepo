@@ -1,11 +1,12 @@
-// The rows of a feed for the calendar's range (?start&end).
-async function fetchRange(url, info) {
+// The rows of a feed for the calendar's range (?start&end): `rowsOf` is given
+// the body and the response.
+async function fetchRange(url, info, rowsOf) {
   const range = new URLSearchParams({ start: info.startStr, end: info.endStr });
   const response = await fetch(`${url}?${range}`, {
     headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  return response.json();
+  return rowsOf(await response.json(), response);
 }
 
 // A calendar source that asks the feed once per range and draws the rows
@@ -20,11 +21,17 @@ export function rangeSource(id, url, rowsOf, visible) {
     events: (info, success, failure) => {
       const range = `${info.startStr}/${info.endStr}`;
       if (fetched.range !== range) {
-        const asked = { range, rows: fetchRange(url, info).then(rowsOf) };
+        const asked = { range, rows: fetchRange(url, info, rowsOf) };
         asked.rows.catch(() => (asked.range = null));
         fetched = asked;
       }
-      fetched.rows.then((rows) => success(visible(rows)), failure);
+      // An answer for a range no longer asked for says nothing: the calendar
+      // drops it, and a failure of it would be told as one of the range shown.
+      const asked = fetched;
+      asked.rows.then(
+        (rows) => asked === fetched && success(visible(rows)),
+        (error) => asked === fetched && failure(error),
+      );
     },
   };
 }

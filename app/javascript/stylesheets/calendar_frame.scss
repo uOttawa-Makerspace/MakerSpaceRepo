@@ -1,0 +1,64 @@
+// The frame of CalendarComponent. Nothing here reaches a calendar drawn
+// outside it (the booking and the opening hours calendars).
+
+// An event fades in as it is drawn. An animation, not a class a script adds:
+// FullCalendar writes an event's class list again when its time comes.
+@keyframes calendar-frame-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.calendar-frame {
+  @media (prefers-reduced-motion: no-preference) {
+    .fc-event:not(.fc-event-mirror) {
+      animation: calendar-frame-fade-in 0.1s ease-in;
+    }
+  }
+
+  .fc-event-title,
+  .fc-event-time,
+  .fc-event-main {
+    text-align: center;
+  }
+
+  // Black or white text, chosen from the colour behind (readable_text.js).
+  .fc-event[data-ink="dark"] {
+    --fc-event-text-color: var(--bs-black);
+    color: var(--bs-black);
+  }
+
+  .fc-event[data-ink="light"] {
+    --fc-event-text-color: var(--bs-white);
+    color: var(--bs-white);
+  }
+
+  // Neither reads on every stripe: the text gets a background of its own.
+  .fc-event[data-ink="plate"] {
+    .fc-event-title,
+    .fc-event-time {
+      background: rgba(var(--bs-black-rgb), 0.75);
+      color: var(--bs-white);
+    }
+  }
+}
+
+// Over the calendar, so that nothing moves and nothing under it is kept from a
+// click.
+.calendar-frame-area {
+  position: relative;
+}
+
+.calendar-frame-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.calendar-frame-spinner {
+  height: 50vh;
+  display: grid;
+  place-items: center;
+}

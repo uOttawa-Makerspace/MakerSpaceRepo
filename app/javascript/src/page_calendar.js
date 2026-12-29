@@ -4,6 +4,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import frenchLocale from "@fullcalendar/core/locales/fr-ca";
 
 import { makeCalendarAccessible } from "./calendar_accessibility.js";
+import { fieldValue, instantToWall } from "./recurrence.js";
 
 // The words the page gives its calendar element (calendar_texts_data).
 export function calendarTexts(target) {
@@ -29,6 +30,9 @@ export function pageCalendar(target, options, ...plugins) {
     : {};
   const calendar = new Calendar(target, {
     timeZone: "America/Toronto",
+    // Toronto's wall time, for "today" and the now line: with a named zone and
+    // no plugin for it, FullCalendar reads the browser's own clock.
+    now: () => fieldValue(instantToWall(Date.now())),
     firstDay: 0,
     height: "80vh",
     scrollTime: "07:00:00",

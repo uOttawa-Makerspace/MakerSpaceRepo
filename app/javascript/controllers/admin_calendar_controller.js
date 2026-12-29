@@ -1,27 +1,15 @@
-import { Controller } from "@hotwired/stimulus";
 import rrulePlugin from "@fullcalendar/rrule";
 import interactionPlugin from "@fullcalendar/interaction";
 import { rrulestr } from "rrule";
-import { Tooltip } from "bootstrap";
 
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
-import { applyEventBackground } from "../src/calendar_background.js";
-import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
+import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { replaceAddress } from "../src/calendar_address.js";
 import { draftQuestion } from "../src/draft_question.js";
-import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
+import { relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
 import { requestJson } from "../src/request_error.js";
-
-// Titles and descriptions come from imported calendars, so they are text, never markup.
-const escapeHtml = (text) =>
-  String(text).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        char
-      ],
-  );
 
 // A repeating row's rule as rrule.js writes it back, which is how the page has
 // always handed it to the calendar. The row of a rule it cannot read is drawn
@@ -41,11 +29,8 @@ export function readRule(row) {
 
 // Stimulus defines the target and value accessors at runtime; this tells the
 // type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  calendarTarget: HTMLElement,
-  containerTarget: HTMLElement,
+const TypedController = /** @type {new () => CalendarFrameController & {
   dialogTarget: HTMLElement,
-  spinnerTarget: HTMLElement,
   publishDraftsTarget: HTMLElement,
   deleteDraftsTarget: HTMLElement,
   allStaffTarget: HTMLInputElement,
@@ -61,17 +46,14 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
   draftsUrlValue: string,
-}} */ (/** @type {unknown} */ (Controller));
+}} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
 // calendars, each fetched for the range shown, filtered by the sidebar
 // checkboxes (which the address keeps), with each staff member's hours.
 export default class extends TypedController {
   static targets = [
-    "calendar",
-    "container",
     "dialog",
-    "spinner",
     "publishDrafts",
     "deleteDrafts",
     "allStaff",
@@ -98,27 +80,18 @@ export default class extends TypedController {
     this.paintFilters();
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
-    this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
-      rrulePlugin,
-      interactionPlugin,
-    );
-    this.containerTarget.style.display = "block";
-    this.spinnerTarget.style.display = "none";
-    this.calendar.render();
+    super.connect();
     // At once: the page asks for smooth scrolling, and a click aimed at the
     // sidebar while the page is still moving lands on whatever passes under it.
     window.scrollTo({
-      top: this.calendarTarget.offsetTop - 180,
+      top:
+        this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,
       behavior: "instant",
     });
   }
 
-  disconnect() {
-    this.calendar?.destroy();
-    this.calendar = null;
+  plugins() {
+    return [rrulePlugin, interactionPlugin];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -249,7 +222,8 @@ export default class extends TypedController {
 
   calendarOptions() {
     return {
-      initialView: "timeGridWeek",
+      ...super.calendarOptions(),
+      eventContent: (content) => nameOnly(content),
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
@@ -267,19 +241,22 @@ export default class extends TypedController {
           click: () => this.toggleWeekends(),
         },
       },
-      eventDidMount: (info) => this.decorate(info),
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
-      loading: (isLoading) => this.setLoading(isLoading),
       eventsSet: (events) => this.showHours(events),
-      eventSources: [...this.edited, this.importedSource()],
+      eventSources: [...this.edited, this.importedSource()].map((source) => ({
+        ...source,
+        ...this.failureHandlers(source.id),
+      })),
     };
   }
 
   toggleWeekends() {
     const weekends = !this.calendar.getOption("weekends");
     this.calendar.setOption("weekends", weekends);
+    // The range changed with the option, and FullCalendar asks no feed for that.
+    this.calendar.refetchEvents();
     relabel(
       this.calendar,
       "toggleWeekends",
@@ -321,6 +298,7 @@ export default class extends TypedController {
   // While a feed loads, FullCalendar leaves the earlier events drawn, so what
   // is on screen is not known until it has finished.
   setLoading(isLoading) {
+    super.setLoading(isLoading);
     this.loading = isLoading;
     // FullCalendar 6.1.20 calls this before it redraws, in the same call.
     queueMicrotask(() => this.writeQuestion());
@@ -369,18 +347,17 @@ export default class extends TypedController {
     return ids.filter((id) => !drawn.has(id)).length;
   }
 
-  // Fades the event in, gives it a tooltip and the staff colours.
+  // An unavailability is faded and its tooltip says when; any other event
+  // takes the frame's colours.
   decorate(info) {
     this.markDrawn(info);
-    requestAnimationFrame(() => info.el.classList.add("fade-in"));
-    const { description } = info.event.extendedProps;
-    new Tooltip(info.el, {
-      title:
-        escapeHtml(info.event.title) +
-        (description ? `<br><i>${escapeHtml(description)}</i>` : ""),
-      html: true,
-    });
-    applyEventBackground(info.el, info.event.extendedProps.background);
+    if (isUnavailability(info.event)) {
+      fadeUnavailability(info);
+      this.addTooltip(info, withTime(info.timeText, info.event.title));
+    } else {
+      super.decorate(info);
+      this.addTooltip(info);
+    }
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
     }
@@ -429,6 +406,34 @@ export default class extends TypedController {
   }
 }
 
+const isUnavailability = (event) => Boolean(event.extendedProps.staffName);
+
+// FullCalendar's words for an event's hours are empty for a whole day.
+const withTime = (timeText, text) => [timeText, text].filter(Boolean).join(" ");
+
+// What an unavailability shows: the staff member's name, after the time in
+// month view, where the strip's place does not tell it. The time and whole
+// title stay for screen readers, and in the tooltip. Any other event is drawn
+// as usual.
+function nameOnly({ event, timeText, view }) {
+  if (!isUnavailability(event)) return true;
+  const { staffName } = event.extendedProps;
+  const shown = document.createElement("div");
+  shown.className = "fc-event-title";
+  shown.setAttribute("aria-hidden", "true");
+  shown.textContent =
+    view.type === "dayGridMonth" ? withTime(timeText, staffName) : staffName;
+  const whole = document.createElement("span");
+  whole.className = "visually-hidden";
+  whole.textContent = withTime(timeText, event.title);
+  return { domNodes: [shown, whole] };
+}
+
+// Fades an unavailability into the page, in either theme.
+function fadeUnavailability({ el, event }) {
+  el.style.backgroundColor = `color-mix(in srgb, ${event.backgroundColor} 30%, var(--bs-body-bg))`;
+}
+
 // An unavailability row (an occurrence the server expanded) in its staff
 // member's colour. Only a stored one carries the type that opens the event
 // dialog; one from an external calendar is not editable here.
@@ -436,6 +441,10 @@ function unavailabilityRow(member, row) {
   return {
     ...row,
     color: member.color,
-    extendedProps: { ...row.extendedProps, userId: member.id },
+    extendedProps: {
+      ...row.extendedProps,
+      userId: member.id,
+      staffName: member.name,
+    },
   };
 }

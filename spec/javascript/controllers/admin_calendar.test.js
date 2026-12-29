@@ -67,6 +67,8 @@ vi.mock("@fullcalendar/core", () => ({
       this.options.eventSources.forEach((source) => this.ask(source.id, info));
     }
     refetchEvents() {
+      this.refetched = (this.refetched || 0) + 1;
+      if (!this.info) return;
       this.options.eventSources.forEach((source) =>
         this.ask(source.id, this.info),
       );
@@ -120,7 +122,7 @@ function page({ hidden = {}, lang = "en" } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
 <div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7">
-  <section id="calendar_container" data-admin-calendar-target="container" style="display:none">
+  <section id="calendar_container" data-admin-calendar-target="container" hidden>
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
     ${[5, 6]
@@ -140,6 +142,8 @@ function page({ hidden = {}, lang = "en" } = {}) {
     <div id="calendar" data-admin-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </section>
   <div id="spinner_container" data-admin-calendar-target="spinner"></div>
+  <div id="failures" data-admin-calendar-target="failures" hidden></div>
+  <div id="busy" data-admin-calendar-target="loading" hidden></div>
   <div id="eventModal" data-admin-calendar-target="dialog"></div>
 </div>`;
 }
@@ -301,7 +305,6 @@ beforeEach(() => {
   eventCreate.mockClear();
   window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  globalThis.requestAnimationFrame = (fn) => fn();
   drafts = { publish: [], delete: [] };
   stubFetch();
 });
@@ -340,8 +343,8 @@ describe("loading the calendar", () => {
 
     expect(calendar.rendered).toBe(true);
     expect(document.getElementById("stale")).toBeNull();
-    expect($("calendar_container").style.display).toBe("block");
-    expect($("spinner_container").style.display).toBe("none");
+    expect($("calendar_container").hidden).toBe(false);
+    expect($("spinner_container").hidden).toBe(true);
     expect(window.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: "instant" }),
     );
@@ -607,6 +610,7 @@ describe("calendar options", () => {
     expect(calendar.options.weekends).toBe(false);
     expect(weekends.textContent).toBe("Show Weekends");
     expect(weekends.title).toBe("Show Weekends");
+    expect(calendar.refetched).toBe(1);
   });
 
   it("toggles event overlap, remembers it and relabels the button", async () => {
@@ -685,12 +689,73 @@ describe("calendar options", () => {
       },
     });
 
-    expect(el.classList.contains("fade-in")).toBe(true);
     expect(el.classList.contains("admin-created-unavailability")).toBe(true);
     expect(el.getAttribute("style")).toBe("background: #123456");
-    expect(tooltips[0].options.title).toBe(
+    const content = tooltips[0].options.title;
+    expect(content.innerHTML).toBe(
       "&lt;b&gt;Shift&lt;/b&gt;<br><i>&lt;img src=x&gt;</i>",
     );
+  });
+
+  it("shows an unavailability by name only, its whole title kept for screen readers", async () => {
+    const calendar = await boot();
+    const event = {
+      title: "🚫 Ann <b> - Lecture",
+      extendedProps: { staffName: "Ann <b>" },
+    };
+    const drawn = (type, timeText = "9:00 - 12:00") =>
+      calendar.options
+        .eventContent({ event, timeText, view: { type } })
+        .domNodes.map((node) => node.textContent);
+    const { domNodes } = calendar.options.eventContent({
+      event,
+      timeText: "",
+      view: { type: "timeGridWeek" },
+    });
+
+    expect(drawn("timeGridWeek")).toEqual([
+      "Ann <b>",
+      "9:00 - 12:00 🚫 Ann <b> - Lecture",
+    ]);
+    expect(drawn("dayGridMonth", "9a")).toEqual([
+      "9a Ann <b>",
+      "9a 🚫 Ann <b> - Lecture",
+    ]);
+    // a whole day has no time to say
+    expect(drawn("dayGridMonth", "")).toEqual([
+      "Ann <b>",
+      "🚫 Ann <b> - Lecture",
+    ]);
+    expect(domNodes[0].getAttribute("aria-hidden")).toBe("true");
+    expect(domNodes[1].className).toBe("visually-hidden");
+    expect(
+      calendar.options.eventContent({
+        event: { title: "Shift", extendedProps: {} },
+      }),
+    ).toBe(true);
+  });
+
+  it("fades an unavailability into the page, and leaves its ink to the stylesheet", async () => {
+    const calendar = await boot();
+    const el = document.createElement("div");
+    // happy-dom does not read color-mix(), so what is set is kept as written
+    const style = { backgroundColor: "" };
+    Object.defineProperty(el, "style", { value: style });
+    calendar.options.eventDidMount({
+      el,
+      timeText: "9:00 - 12:00",
+      event: {
+        title: "Away",
+        backgroundColor: "#ffd700",
+        extendedProps: { staffName: "Ann" },
+      },
+    });
+    expect(tooltips.at(-1).options.title.textContent).toBe("9:00 - 12:00 Away");
+
+    expect(style.backgroundColor).toBe(
+      "color-mix(in srgb, #ffd700 30%, var(--bs-body-bg))",
+    );
+    expect(el.dataset.ink).toBeUndefined();
   });
 
   it("leaves a plain event undecorated", async () => {
@@ -703,7 +768,7 @@ describe("calendar options", () => {
 
     expect(el.classList.contains("admin-created-unavailability")).toBe(false);
     expect(el.getAttribute("style")).toBeNull();
-    expect(tooltips[0].options.title).toBe("Plain");
+    expect(tooltips[0].options.title.innerHTML).toBe("Plain");
   });
 
   it("keeps the date in the address, fills the range fields and names the draft buttons for the view", async () => {

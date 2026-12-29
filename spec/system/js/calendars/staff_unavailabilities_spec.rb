@@ -535,12 +535,14 @@ RSpec.describe "Staff unavailabilities page", type: :system do
     it "refuses a link that is not http or https and changes nothing", js: true, skip_bullet: true do
       create(:staff_external_unavailability, user: staff, ics_url: "https://feeds.example.org/a.ics")
       open_page
+      # the address the page keeps: the week shown, unless that is the browser's current one
+      shown = URI(page.current_url).request_uri
       click_button "New Calendar"
       within("#link-container") { all("input").last.set("ftp://feeds.example.org/b.ics") }
       click_button "Save Calendars"
 
-      expect(page).to have_current_path(staff_unavailabilities_path)
-      expect(page).to have_css("#link-container input", count: 1)
+      expect(page).to have_css("#link-container input", count: 1) # the page as it comes back, not the one sent from
+      expect(page).to have_current_path(shown)
       expect(StaffExternalUnavailability.where(user: staff).pluck(:ics_url)).to eq(["https://feeds.example.org/a.ics"])
     end
   end
