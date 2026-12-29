@@ -8,8 +8,10 @@ import { oncePerElement } from "./on_page.js";
 export function addInputRow(addButton: HTMLElement): Element {
   const row = addButton.parentElement!;
   const copy = row.cloneNode(true) as HTMLElement;
-  (copy.children[0] as HTMLInputElement).value = null!;
-  const remove = copy.children[1];
+  // A multiple file field of a form builder has a hidden field before it.
+  copy.querySelector<HTMLInputElement>('input:not([type="hidden"])')!.value =
+    null!;
+  const remove = copy.querySelector("button")!;
   remove.removeAttribute("id");
   const label = addButton.dataset.removeLabel;
   if (label) remove.setAttribute("aria-label", label);

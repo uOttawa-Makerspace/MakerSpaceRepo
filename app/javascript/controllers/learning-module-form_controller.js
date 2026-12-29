@@ -1,33 +1,15 @@
 import { Controller } from "@hotwired/stimulus";
 
+import { bindInputRows } from "../src/input_rows.js";
+
 // Behaviour of the new/edit learning module form. It reads and changes only
 // the form it is attached to, so it works however the page was reached.
 export default class extends Controller {
   static targets = ["scormToggle", "scormSection", "regularSection"];
 
   connect() {
+    bindInputRows(this.element.querySelector("#new-photo-input"));
     this.toggleScorm();
-  }
-
-  // Clone the photo input row, turning the + button into a remove button
-  addPhoto(event) {
-    const row = event.currentTarget.parentElement;
-    const clone = row.cloneNode(true);
-
-    const input = clone.querySelector('input[type="file"]');
-    input.value = null;
-
-    const button = clone.querySelector("button");
-    button.removeAttribute("id");
-    button.className = "btn btn-danger";
-    button.querySelector("i").className = "fa-solid fa-trash-can";
-    button.dataset.action = "learning-module-form#removePhotoRow";
-
-    row.parentElement.appendChild(clone);
-  }
-
-  removePhotoRow(event) {
-    event.currentTarget.parentElement.remove();
   }
 
   removeImage(event) {
