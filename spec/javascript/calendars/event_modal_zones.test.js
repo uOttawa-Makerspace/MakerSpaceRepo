@@ -9,6 +9,9 @@ import { EVENT_MODAL_HTML } from "./event_modal_fixture.js";
 
 vi.mock("bootstrap", () => ({
   Modal: class {
+    static getOrCreateInstance(el) {
+      return new this(el);
+    }
     show() {}
   },
   Collapse: class {

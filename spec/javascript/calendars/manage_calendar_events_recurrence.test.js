@@ -70,6 +70,7 @@ afterEach(() => vi.useRealTimers());
 describe("all day", () => {
   it("restores a one hour entry when all day is switched off", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("start_time_field").value = "2027-03-17T10:30";
     $("all_day_checkbox").checked = true;
     fire($("all_day_checkbox"), "change");
@@ -83,6 +84,7 @@ describe("all day", () => {
 
   it("keeps an all day entry at midnight when the start date changes", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("all_day_checkbox").checked = true;
     $("start_time_field").value = "2027-03-20T15:00";
     fire($("start_time_field"), "change");
@@ -92,6 +94,7 @@ describe("all day", () => {
 
   it("ticks the weekday of an all day weekly entry", async () => {
     await load(ada());
+    fire($("eventModal"), "show.bs.modal");
     $("recurrence_frequency").value = "WEEKLY";
     $("start_time_field").value = "2027-03-17T10:00"; // a Wednesday
     $("all_day_checkbox").checked = true;
@@ -202,6 +205,7 @@ describe("staff picker", () => {
   it("replaces the picker when the modal opens again", async () => {
     await load(ada());
     fire($("eventModal"), "show.bs.modal");
+    fire($("eventModal"), "hidden.bs.modal");
     fire($("eventModal"), "show.bs.modal");
     expect(tomInstances).toHaveLength(2);
     expect(tomInstances[0].destroyed).toBe(true);

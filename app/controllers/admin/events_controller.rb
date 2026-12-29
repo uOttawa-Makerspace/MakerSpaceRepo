@@ -240,7 +240,7 @@ class Admin::EventsController < AdminAreaController
     replacement.validate!
     split = nil
     saved = refusing_invalid("failed_saves.event_update") do
-      split = @event.split_occurrence!(excluded, replacement, staff_ids, by: current_user, opened: opened)
+      split = @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
     end
     return unless saved
     return refuse_gone_occurrence unless split
@@ -267,12 +267,8 @@ class Admin::EventsController < AdminAreaController
     new_event.google_calendar_id = nil
     new_event.updated_by = nil
     new_event.save!
-
-    event.event_assignments.each do |assignment|
-      new_event.event_assignments.create!(
-        assignment.attributes.except("id", "event_id", "created_at", "updated_at")
-      )
-    end
+    # `users` leaves out deleted accounts, who cannot be planned any more
+    new_event.assign_staff!(event.users.order("event_assignments.id").ids)
   end
 
   def shorten_event_series(notice, change)
@@ -303,10 +299,10 @@ class Admin::EventsController < AdminAreaController
       course_name_id: event_params[:course_name] }
   end
 
-  # Updates the event with the dialog's fields and `changes`, then replaces its staff and pushes it to Google.
+  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google.
   def save_edit(**changes)
     saved = refusing_invalid("failed_saves.event_update") do
-      @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_ids)
+      @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_choice)
     end
     return unless saved
 
@@ -314,9 +310,16 @@ class Admin::EventsController < AdminAreaController
     dialog_done(notice: "Event updated successfully.")
   end
 
-  def staff_ids
-    Array.wrap(params[:staff_select].presence)
+  def staff_ids = posted_ids(:staff_select)
+
+  # The staff picked, and whom the dialog showed as assigned (nil from a page that does not send it).
+  def staff_choice
+    Event::StaffChoice.new(chosen: staff_ids, shown: (posted_ids(:shown_staff) if params.key?(:shown_staff)))
   end
+
+  # The user ids a field of the dialog posted. A blank one only says that the field was there. What does not start
+  # with a number becomes 0, nobody, whom a save refuses.
+  def posted_ids(field) = Array.wrap(params[field]).compact_blank.map { |id| id.to_s.to_i }
 
   # Runs the write and returns true; when a record in it is refused, answers with the refusal (the text at `key`
   # and the record's messages) and returns false. The write is all or none, so nothing was kept.

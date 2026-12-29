@@ -309,6 +309,15 @@ RSpec.describe "Admin events outcomes", type: :request do
       expect(copies.pluck(:title)).to eq(["Empty rule"])
     end
 
+    it "copies the people in the order they were assigned, without an account that is deleted" do
+      first, deleted, last = create_list(:user, 3, :staff)
+      source = event_at("Staffed", Time.utc(2027, 4, 7, 14))
+      [last, deleted, first].each { |user| create(:event_assignment, event: source, user: user) }
+      deleted.update_columns(deleted: true)
+      post copy_admin_events_path, params: form
+      expect(copies.sole.event_assignments.order(:id).pluck(:user_id)).to eq([last.id, first.id])
+    end
+
     it "gives the copied assignments their own creation time" do
       staff = create(:user, :staff)
       source = event_at("Staffed", Time.utc(2027, 4, 7, 14))

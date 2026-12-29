@@ -48,7 +48,8 @@ RSpec.describe Admin::EventsController, type: :controller do
             recurrence_rule: "",
             space_id: space.id
           },
-          staff_select: [staff_members.last.id]
+          staff_select: [staff_members.last.id],
+          shown_staff: ["", staff_members.first.id]
         }
 
         expect(event.reload.title).to eq("Updated Event")

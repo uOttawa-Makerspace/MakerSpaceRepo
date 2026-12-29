@@ -548,6 +548,8 @@ RSpec.describe Event, "staff writes", type: :model do
       start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11) }
   end
 
+  def choice(ids, shown: nil) = Event::StaffChoice.new(chosen: ids, shown: shown)
+
   it "creates the event with its staff" do
     event = described_class.create_with_staff!(attributes, [staff.id])
     expect(event).to be_persisted
@@ -560,14 +562,102 @@ RSpec.describe Event, "staff writes", type: :model do
     expect(EventAssignment.count).to eq(0)
   end
 
-  it "replaces the staff on update, and keeps the old staff when the new ones are refused" do
+  it "changes the staff on update, and keeps the old staff when the new ones are refused" do
     event = described_class.create_with_staff!(attributes, [staff.id])
     other = create(:user, :staff)
-    event.update_with_staff!({ title: "Renamed" }, [other.id])
+    event.update_with_staff!({ title: "Renamed" }, choice([other.id], shown: [staff.id]))
     expect(event.reload.users).to eq([other])
-    expect { event.update_with_staff!({ title: "Again" }, [0]) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect { event.update_with_staff!({ title: "Again" }, choice([0], shown: [other.id])) }
+      .to raise_error(ActiveRecord::RecordInvalid)
     expect(event.reload).to have_attributes(title: "Renamed")
     expect(event.users).to eq([other])
+  end
+
+  it "gives somebody named twice one assignment" do
+    event = described_class.create_with_staff!(attributes, [staff.id, staff.id])
+
+    expect(event.event_assignments.pluck(:user_id)).to eq([staff.id])
+  end
+
+  it "assigns somebody another event has too" do
+    2.times { described_class.create_with_staff!(attributes, [staff.id]) }
+
+    expect(EventAssignment.pluck(:user_id)).to eq([staff.id, staff.id])
+  end
+
+  describe "#update_with_staff!" do
+    let(:event) { described_class.create_with_staff!(attributes, [staff.id]) }
+    let(:other) { create(:user, :staff) }
+
+    def assignments = EventAssignment.where(event_id: event.id).order(:id).pluck(:id, :user_id)
+
+    it "takes off who was shown and is not chosen any more, and keeps the assignment of everybody else" do
+      unseen = create(:event_assignment, event: event, user: other)
+
+      event.update_with_staff!({}, choice([], shown: [staff.id]))
+
+      expect(assignments).to eq([[unseen.id, other.id]])
+    end
+
+    it "gives one assignment to who is chosen anew, and none to who was assigned already" do
+      kept = assignments
+
+      event.update_with_staff!({}, choice([other.id, staff.id, other.id], shown: []))
+
+      expect(assignments.first).to eq(kept.sole)
+      expect(assignments.map(&:last)).to eq([staff.id, other.id])
+    end
+
+    it "does not bring back who was taken off since the dialog opened" do
+      event.event_assignments.destroy_all
+
+      event.update_with_staff!({}, choice([staff.id, other.id], shown: [staff.id]))
+
+      expect(assignments.map(&:last)).to eq([other.id])
+    end
+
+    it "takes off only the space's present staff when the page does not say whom it showed" do
+      create(:staff_space, user: other, space: space)
+      create(:event_assignment, event: event, user: other)
+
+      event.update_with_staff!({}, choice([creator.id]))
+
+      expect(assignments.map(&:last)).to eq([staff.id, creator.id])
+    end
+
+    it "compares with the staff of the space the event was in" do
+      create(:staff_space, user: staff, space: space)
+
+      event.update_with_staff!({ space_id: create(:space).id }, choice([]))
+
+      expect(assignments).to be_empty
+    end
+
+    it "writes only what differs from the event as it was loaded, so another save made since then stands" do
+      loaded = described_class.find(event.id)
+      moved = { start_time: Time.utc(2027, 4, 1, 12), end_time: Time.utc(2027, 4, 1, 13) }
+      described_class.find(event.id).update!(moved)
+
+      posted = { title: "Renamed", start_time: loaded.start_time, end_time: loaded.end_time }
+      loaded.update_with_staff!(posted, choice([]))
+
+      expect(event.reload).to have_attributes(title: "Renamed", **moved)
+    end
+
+    it "says so when the event is gone" do
+      loaded = described_class.find(event.id)
+      event.destroy!
+
+      expect { loaded.update_with_staff!({}, choice([])) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+
+    it "leaves an assignment without a person as it is" do
+      create(:event_assignment, event: event, user: other).update_columns(user_id: nil)
+
+      event.update_with_staff!({}, choice([], shown: [staff.id]))
+
+      expect(assignments.map(&:last)).to eq([nil])
+    end
   end
 
   it "destroys the drafts in the range together and hands back their Google copies" do
@@ -655,6 +745,7 @@ end
 
 RSpec.describe Event, "#split_occurrence!", type: :model do
   let(:staff) { create(:user, :staff) }
+  def choice(ids, shown: nil) = Event::StaffChoice.new(chosen: ids, shown: shown)
   let(:editor) { create(:user, :admin) }
   let(:series) do
     create(:event, :recurring, start_time: Time.utc(2025, 5, 5, 15), end_time: Time.utc(2025, 5, 5, 16))
@@ -664,25 +755,80 @@ RSpec.describe Event, "#split_occurrence!", type: :model do
   let(:replacement) { build(:event, space: series.space, title: "Moved") }
 
   it "gives the series the rule, records the editor and saves the replacement with its staff" do
-    series.split_occurrence!(excluded, replacement, [staff.id], by: editor)
+    series.split_occurrence!(excluded, replacement, choice([staff.id]), by: editor)
 
     expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: editor)
     expect(replacement.reload.users).to eq([staff])
   end
 
+  context "with people assigned to the series" do
+    let(:shown) { create_list(:user, 2, :staff) }
+    let(:deleted) { create(:user, :staff) }
+    let(:unseen) { create(:user, :staff) }
+    let!(:assigned) { [*shown, deleted, unseen].map { |user| create(:event_assignment, event: series, user: user) } }
+
+    before { deleted.update_columns(deleted: true) }
+
+    def assigned_to(event) = EventAssignment.where(event_id: event.id).order(:id).pluck(:user_id)
+
+    it "gives the replacement the people the series would have after the same save, and leaves the series its own" do
+      assigned.second.touch # a row written again lies last in the table: only the query can order them
+      left = choice([shown.last.id, staff.id], shown: shown.map(&:id))
+      series.split_occurrence!(excluded, replacement, left, by: editor)
+
+      expect(assigned_to(replacement)).to eq([shown.last.id, deleted.id, unseen.id, staff.id])
+      expect(EventAssignment.where(event_id: series.id).order(:id)).to eq(assigned)
+    end
+
+    it "takes off only the space's present staff when the page does not say whom it showed" do
+      create(:staff_space, user: shown.first, space: series.space)
+
+      series.split_occurrence!(excluded, replacement, choice([shown.last.id]), by: editor)
+
+      expect(assigned_to(replacement)).to eq([shown.last.id, deleted.id, unseen.id])
+    end
+
+    it "does not bring back who was taken off since the dialog opened" do
+      series.event_assignments.destroy_all
+
+      series.split_occurrence!(excluded, replacement, choice(shown.map(&:id), shown: shown.map(&:id)), by: editor)
+
+      expect(assigned_to(replacement)).to be_empty
+    end
+
+    it "gives one assignment for a person the series holds twice, and none for one without a person" do
+      create(:event_assignment, event: series, user: unseen)
+      assigned.first.update_columns(user_id: nil)
+
+      series.split_occurrence!(excluded, replacement, choice([], shown: []), by: editor)
+
+      expect(assigned_to(replacement)).to eq([shown.last.id, deleted.id, unseen.id])
+    end
+
+    it "gives nobody when the series' only assignment is without a person" do
+      assigned.drop(1).each(&:destroy!)
+      assigned.first.update_columns(user_id: nil)
+
+      series.split_occurrence!(excluded, replacement, choice([], shown: []), by: editor)
+
+      expect(assigned_to(replacement)).to be_empty
+    end
+  end
+
   it "says it saved, for the opened occurrence too" do
-    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(true)
+    saved = series.split_occurrence!(excluded, replacement, choice([staff.id]), by: editor, opened: excluded)
+    expect(saved).to be(true)
   end
 
   it "says it saved when no opened occurrence is named" do
-    expect(series.split_occurrence!(excluded, replacement, [], by: editor)).to be(true)
+    expect(series.split_occurrence!(excluded, replacement, choice([]), by: editor)).to be(true)
   end
 
   it "keeps what was excluded from the series since it was loaded" do
     series
     Event.find(series.id).update!(recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20250519T150000Z")
 
-    series.split_occurrence!(excluded, replacement, [], by: editor)
+    series.split_occurrence!(excluded, replacement, choice([]), by: editor)
 
     expect(series.reload.recurrence_rule).to end_with("\nEXDATE:20250519T150000Z\nEXDATE:20250512T150000Z")
   end
@@ -691,7 +837,8 @@ RSpec.describe Event, "#split_occurrence!", type: :model do
     series
     Event.find(series.id).update!(recurrence_rule: rule)
 
-    expect(series.split_occurrence!(excluded, replacement, [staff.id], by: editor, opened: excluded)).to be(false)
+    saved = series.split_occurrence!(excluded, replacement, choice([staff.id]), by: editor, opened: excluded)
+    expect(saved).to be(false)
     expect(series.reload).to have_attributes(recurrence_rule: rule, updated_by: nil)
     expect(replacement).to be_new_record
   end
@@ -699,7 +846,8 @@ RSpec.describe Event, "#split_occurrence!", type: :model do
   it "keeps the series as it was, and no replacement, when a staff member is refused" do
     original = series.recurrence_rule
 
-    expect { series.split_occurrence!(excluded, replacement, [0], by: editor) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect { series.split_occurrence!(excluded, replacement, choice([0]), by: editor) }
+      .to raise_error(ActiveRecord::RecordInvalid)
 
     expect(series.reload).to have_attributes(recurrence_rule: original, updated_by: nil)
     expect(described_class.where(title: "Moved")).to be_empty

@@ -310,6 +310,7 @@ fr:
     dates_required: "Les dates de début et de fin sont requises."
     start_date_required: "La date de début est requise."
     occurrence_gone: "Ce jour ne fait plus partie de la série ; rien n'a été modifié. Actualisez la page pour voir les jours actuels."
+    person_required: "Choisissez une personne pour l'indisponibilité. Rien n'a été enregistré."
   key_request_mailer:
     denied:
       subject: "Demande de clé refusée"

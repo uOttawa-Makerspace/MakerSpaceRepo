@@ -5,6 +5,9 @@ import { EVENT_MODAL_HTML } from "./event_modal_fixture.js";
 const shown = [];
 vi.mock("bootstrap", () => ({
   Modal: class {
+    static getOrCreateInstance(el) {
+      return new this(el);
+    }
     constructor(el) {
       this.el = el;
     }
@@ -149,6 +152,19 @@ describe("eventClick", () => {
     expect(shown).toEqual([]);
     expect($("eventModalLabel").textContent).toBe("Add Event");
   });
+
+  // a key pressed twice reaches the entry again before the dialog has the focus
+  it.each(["opening", "true", "closing"])(
+    "leaves a dialog that is opening, open or closing alone (shown: %s)",
+    (state) => {
+      $("eventModal").dataset.shown = state;
+
+      eventClick(fcEvent());
+
+      expect(shown).toEqual([]);
+      expect($("eventModalLabel").textContent).toBe("Add Event");
+    },
+  );
 
   it("opens the modal in edit mode for an event", () => {
     eventClick(fcEvent({ props: { description: "Weekly" } }));

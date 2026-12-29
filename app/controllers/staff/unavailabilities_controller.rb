@@ -4,6 +4,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
   include CalendarDialog
   layout "staff_area"
 
+  before_action :require_a_named_person, only: %i[create update]
+
   def index
     @external_unavailabilities = StaffExternalUnavailability.where(user_id: current_user.id)
   end
@@ -129,6 +131,14 @@ class Staff::UnavailabilitiesController < StaffAreaController
     params.require(:staff_unavailability).permit(
       :user_id, :title, :description, :utc_start_time, :utc_end_time, :recurrence_rule, :event_type
     )
+  end
+
+  # The admin calendar's form names the person in `user_id`, empty when nobody was chosen: refused. A staff member's
+  # own page sends none.
+  def require_a_named_person
+    return unless current_user.admin? && params.key?(:staff_unavailability) && staff_params[:user_id] == ""
+
+    dialog_done(alert: t("admin_events.person_required"))
   end
 
   # Returns the user whose unavailability is being managed
