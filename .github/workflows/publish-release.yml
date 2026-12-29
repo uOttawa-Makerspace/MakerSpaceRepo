@@ -76,6 +76,7 @@ jobs:
           configuration: .github/release-changelog-config.json
           fromTag: ${{ steps.target.outputs.previous }}
           toTag: ${{ steps.target.outputs.shipped }}
+          failOnError: true
 
       - name: Write the release notes
         env:
