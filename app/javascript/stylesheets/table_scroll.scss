@@ -1,0 +1,21 @@
+// TableComponent: below 1200px a wide table scrolls inside its own box. Wider
+// screens and printing show the table as it is.
+@media screen and (max-width: 1199.98px) {
+  .table-scroll {
+    overflow-x: auto;
+    // Hidden inputs and popups inside the table stay in the box with it.
+    position: relative;
+  }
+
+  // DataTables puts its search box and page links around the table, so the
+  // cell it makes for the table scrolls instead.
+  .table-scroll:has(.dt-container) {
+    overflow-x: visible;
+    position: static;
+  }
+
+  .table-scroll .dt-layout-table > * {
+    overflow-x: auto;
+    position: relative;
+  }
+}

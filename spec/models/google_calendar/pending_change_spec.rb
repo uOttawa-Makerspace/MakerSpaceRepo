@@ -113,7 +113,8 @@ RSpec.describe GoogleCalendar::PendingChange do
       it "reports #{error} and keeps the row when the queue cannot take the job" do
         allow(GoogleCalendar::EventPushJob).to receive(:perform_later).and_raise(error, "queue down")
         change = described_class.ask_push(7)
-        expect(Rails.error).to receive(:report).with(instance_of(error), hash_including(handled: true))
+        expect(Rails.error).to receive(:report)
+          .with(instance_of(error), handled: true, context: hash_including(calendar_action: "push", event_id: 7))
         expect(change.enqueue).to be(false)
         expect(described_class.exists?(change.id)).to be(true)
       end
@@ -140,7 +141,8 @@ RSpec.describe GoogleCalendar::PendingChange do
     it "reports the change on its last try and stops queuing it after that" do
       change = described_class.ask_push(7)
       change.update_columns(updated_at: 20.minutes.ago, attempts: described_class::MAX_RESENDS - 1)
-      expect(Rails.error).to receive(:report).with(instance_of(RuntimeError), hash_including(context: hash_including(event_id: 7))).once
+      expect(Rails.error).to receive(:report).once
+        .with(instance_of(RuntimeError), hash_including(context: hash_including(calendar_action: "push", event_id: 7)))
       expect { described_class.resend_due }.to have_enqueued_job(GoogleCalendar::EventPushJob)
       expect { expect(described_class.resend_due).to eq(0) }.not_to have_enqueued_job(GoogleCalendar::EventPushJob)
     end
@@ -159,6 +161,20 @@ RSpec.describe GoogleCalendar::PendingChange do
       change.update_columns(updated_at: 20.minutes.ago)
       expect(described_class.resend_due).to eq(0)
       expect(change.reload.attempts).to eq(1)
+    end
+  end
+
+  describe ".given_up and .retrying" do
+    it "split the changes resent at least once by whether they reached MAX_RESENDS" do
+      max = described_class::MAX_RESENDS
+      waiting = described_class.ask_push(7)
+      retrying = described_class.ask_push(8).tap { |change| change.update_columns(attempts: 1) }
+      last_try = described_class.ask_push(9).tap { |change| change.update_columns(attempts: max - 1) }
+      given_up = described_class.ask_push(10).tap { |change| change.update_columns(attempts: max) }
+
+      expect(described_class.retrying).to contain_exactly(retrying, last_try)
+      expect(described_class.given_up).to contain_exactly(given_up)
+      expect(described_class.retrying.or(described_class.given_up)).not_to include(waiting)
     end
   end
 end

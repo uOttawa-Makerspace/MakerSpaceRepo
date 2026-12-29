@@ -55,6 +55,21 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       end
     end
 
+    it "refuses the settings of the lockers page to guests and non-admins, and stores nothing" do
+      save_settings = lambda do |target|
+        expect { put price_lockers_path, params: { value: "9" } }.not_to change(LockerOption, :count)
+        expect(response).to redirect_to(target)
+        expect { put enabled_lockers_path, params: { value: "t" } }.not_to change(LockerOption, :count)
+        expect(response).to redirect_to(target)
+      end
+
+      save_settings.call(login_path)
+      [regular, staff].each do |user|
+        log_in!(user)
+        save_settings.call("/")
+      end
+    end
+
     it "refuses to delete a locker size that has lockers, redirecting with the reason" do
       log_in!(create(:user, :admin))
       locker = create(:locker)
@@ -92,7 +107,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(response.body).to include("A-100")
     end
 
-    it "GET index shows the store product and variant images with an empty alt, beside their visible titles" do
+    it "GET index shows the store photos with an empty alt beside their visible titles, loaded when in view" do
       variant = { title: "Small", sku: "S1", id: "gid://shopify/ProductVariant/1", price: "10.00",
                   displayName: "Lockers - Small", image: "https://img.example.test/variant.png" }
       allow(LockerOption).to receive(:locker_product_info).and_return(
@@ -104,7 +119,23 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       product = page.at_css("img[src='https://img.example.test/product.png']")
       variant_img = page.at_css("img[src='https://img.example.test/variant.png']")
       expect([product&.[]("alt"), variant_img&.[]("alt")]).to eq(["", ""])
+      expect([product["loading"], variant_img["loading"]]).to eq(%w[lazy lazy])
       expect(page.text).to include("Lockers", "Small")
+    end
+
+    it "GET index shows a price for each variant and none for the main product, which has none" do
+      gid = "gid://shopify/Product/1"
+      LockerOption.locker_product_link = gid
+      allow(LockerOption).to receive(:locker_product_info).and_call_original
+      allow(Payments::ShopifyCatalog).to receive(:product).with(gid).and_return(
+        shopify_locker_product(gid, variants: [shopify_locker_variant("v1", price: "10.00")])
+      )
+      get lockers_path
+
+      cards = "#collapseLockerOptions .card .card-body > p.card-text:last-of-type"
+      main, variant = Nokogiri::HTML(response.body).css(cards)
+      expect(main.text.squish).to eq("Status ACTIVE Product ID #{gid} Variants attached 1")
+      expect(variant.text.squish).to include("Received pricing 10.00 CAD")
     end
 
     it "GET show renders a locker" do
@@ -417,6 +448,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
     it "PUT price stores the product gid; PUT enabled toggles the sitewide switch" do
       put price_lockers_path, params: { value: "12345" }
       expect(response).to redirect_to(lockers_path)
+      expect(flash[:alert]).to be_nil
       expect(LockerOption.find_by(name: "locker_product_link").value).to eq("gid://shopify/Product/12345")
 
       put enabled_lockers_path, params: { value: "t" }
@@ -424,6 +456,44 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       put enabled_lockers_path, params: { value: "nope" }
       expect(response).to redirect_to(lockers_path)
       expect(LockerOption.lockers_enabled).to be false
+    end
+
+    it "pages that only read the settings store nothing" do
+      expect do
+        get root_path
+        get lockers_path
+      end.not_to change(LockerOption, :count).from(0)
+      expect(response).to have_http_status(:ok)
+    end
+
+    describe "PUT price with something that is not a product link" do
+      before do
+        put price_lockers_path, params: { value: "12345" }
+        allow(Rails.error).to receive(:report)
+      end
+
+      {
+        "an empty value, as the page sends for a link without a product number" => { value: "" },
+        "no value" => {},
+        "letters" => { value: "abc" },
+        "a list" => { value: ["1"] },
+        "a hash" => { value: { id: "1" } }
+      }.each do |sent, params|
+        it "says why and keeps the stored product, for #{sent}" do
+          put price_lockers_path, params: params
+
+          expect(response).to redirect_to(lockers_path)
+          expect(flash[:alert]).to eq("That is not a Shopify product link. The locker product was not changed.")
+          expect(LockerOption.locker_product_link).to eq("gid://shopify/Product/12345")
+          expect(Rails.error).not_to have_received(:report)
+        end
+      end
+
+      it "says it in French" do
+        put price_lockers_path, params: { value: "", locale: "fr" }
+
+        expect(flash[:alert]).to eq("Ce n'est pas un lien de produit Shopify. Le produit des casiers n'a pas changé.")
+      end
     end
   end
 

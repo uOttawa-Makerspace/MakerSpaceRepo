@@ -5,6 +5,8 @@ class MakesController < SessionsController
   before_action :signed_in
   before_action :set_repository
   before_action -> { ensure_repository_unlocked(@repository) }
+  # After the lock, as on the project's own pages
+  before_action :require_owner_address
 
   # A make is just another repository that points to another one
   def create
@@ -46,13 +48,7 @@ class MakesController < SessionsController
   end
 
   def set_repository
-    @repository =
-      Repository.includes(:owner).find_by!(
-        owner: {
-          username: params[:user_username]
-        },
-        id: params[:id]
-      )
+    @repository = Repository.find(params[:id])
   end
 
   # The files the make form posts as images[] (each becomes a Photo checked by

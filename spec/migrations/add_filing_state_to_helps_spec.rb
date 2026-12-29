@@ -1,5 +1,6 @@
 require "rails_helper"
 require Rails.root.join("db/migrate/20261115120000_add_filing_state_to_helps")
+require Rails.root.join("db/migrate/20261222100000_add_type_of_request_to_helps")
 
 # DDL is transactional in the test database, so each example takes the columns off first and the rollback restores
 # the real schema afterwards.
@@ -22,7 +23,11 @@ RSpec.describe AddFilingStateToHelps do
 
   def columns = connection.columns(:helps).map(&:name)
 
-  before { migrate(:down) }
+  # The later type of request column comes off first, so the table is as this migration left it.
+  before do
+    ActiveRecord::Migration.suppress_messages { AddTypeOfRequestToHelps.new.migrate(:down) }
+    migrate(:down)
+  end
 
   it "marks every existing row filed and mailed at its creation, and changes nothing else" do
     filed = legacy_row("17")

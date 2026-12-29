@@ -55,11 +55,4 @@ RSpec.describe "Action colour markers", type: :system, skip_bullet: true do
       .to eq(["rgb(226, 72, 41)", "rgb(255, 255, 255)", "700"])
     expect(style_of(".room-pill", "fontSize").to_f).to be >= 18.66
   end
-
-  it "fills the volunteer hours edit button with the secondary grey and white text in the dark theme" do
-    create(:volunteer_hour, :not_processed, user: admin)
-    open_page(volunteer_hours_path, "dark")
-    expect(%w[backgroundColor color].map { |p| style_of(".visit-button", p) })
-      .to eq(["rgb(112, 112, 112)", "rgb(255, 255, 255)"])
-  end
 end

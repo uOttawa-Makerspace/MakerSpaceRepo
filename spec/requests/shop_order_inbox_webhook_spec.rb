@@ -7,7 +7,11 @@ require "rails_helper"
 # touches memberships, CC Money or lockers (what applying does: apply_processed_order_job_spec.rb).
 # Every POST is signed with the test secret (spec/support/shopify_webhook_helpers.rb); wrongly signed or unsigned
 # POSTs are rejected with 401 (HMAC examples below).
-RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expression: "CustomWebhooksController*" do
+RSpec.describe "Shopify order webhooks (inbox)", type: :request,
+  mutant_expression: [
+    "CustomWebhooksController*",
+    "ProcessedOrder.receive!",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
   include ActiveJob::TestHelper
 
@@ -30,7 +34,7 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
 
   def queued_ids = enqueued_jobs.select { |j| j["job_class"] == "ApplyProcessedOrderJob" }.map { |j| j["arguments"].first }
 
-  describe "orders/paid", mutant_expression: "CustomWebhooksController#orders_paid" do
+  describe "orders/paid", mutant_expression: ["CustomWebhooksController#orders_paid", "ProcessedOrder.receive!"] do
     it "answers 200 with an empty body, stores the verified body as received and queues the job" do
       signed_orders_paid(membership_order)
       expect(response).to have_http_status(:ok)
@@ -146,7 +150,11 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
     end
   end
 
-  describe "orders/fulfilled", mutant_expression: "CustomWebhooksController#orders_fulfilled" do
+  describe "orders/fulfilled",
+    mutant_expression: [
+      "CustomWebhooksController#orders_fulfilled",
+      "ProcessedOrder.receive!",
+    ] do
     let(:fulfilled) { { id: 9020, financial_status: "pending", tags: [LockerRental.draft_order_operating_tag] } }
 
     it "stores a pending locker order as its own unit (ref '<id>/fulfilled') and queues the job" do
@@ -178,7 +186,8 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
   end
 
   describe "orders/cancelled",
-    mutant_expression: ["CustomWebhooksController#orders_cancelled", "CustomWebhooksController#orders_fulfilled"] do
+    mutant_expression: ["CustomWebhooksController#orders_cancelled", "CustomWebhooksController#orders_fulfilled",
+                        "ProcessedOrder.receive!"] do
     let(:cancelled) do
       { id: 9030, name: "#9030", financial_status: "voided", cancelled_at: "2026-11-15T10:00:00-05:00",
         cancel_reason: "customer", tags: [LockerRental.draft_order_operating_tag] }
@@ -305,9 +314,12 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
         expect(CcMoney.count).to eq(0)
       end
 
-      it "reports (Rails.error + Airbrake) at most once per 10 minutes per process, yet refuses every request" do
+      it "reports once to Airbrake per 10 minutes and process, yet refuses every request" do
         reported = []
-        allow(Rails.error).to receive(:report) { |e, **opts| reported << [e, opts] }
+        allow(Rails.error).to receive(:report).and_wrap_original do |report, e, **opts|
+          reported << [e, opts]
+          report.call(e, **opts)
+        end
         allow(Airbrake).to receive(:configured?).and_return(true)
         allow(Airbrake).to receive(:notify)
 
@@ -330,11 +342,12 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
           expect(response).to have_http_status(:service_unavailable)
           expect(reported.size).to eq(2)
         end
-        expect(Airbrake).to have_received(:notify).with(an_instance_of(ShopifyWebhookSecret::MissingSecret)).twice
+        expect(Airbrake).to have_received(:notify)
+          .with(an_instance_of(ShopifyWebhookSecret::MissingSecret), any_args).twice
       end
 
       it "still reports to Rails.error and refuses (503) when Airbrake is not configured" do
-        allow(Rails.error).to receive(:report)
+        allow(Rails.error).to receive(:report).and_call_original
         allow(Airbrake).to receive(:configured?).and_return(false)
         allow(Airbrake).to receive(:notify)
 

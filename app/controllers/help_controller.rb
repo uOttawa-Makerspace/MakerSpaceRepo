@@ -2,7 +2,7 @@ class HelpController < SessionsController
   include TurnstileHelper
   before_action :current_user
 
-  HELP_FIELDS = %i[name email subject comments].freeze
+  HELP_FIELDS = %i[name email subject comments type_of_request].freeze
 
   # send_email opens a GitHub issue per call; the React app sends no captcha, so it is rate limited
   rate_limit to: 5, within: 1.hour, only: :send_email, name: 'send-email',

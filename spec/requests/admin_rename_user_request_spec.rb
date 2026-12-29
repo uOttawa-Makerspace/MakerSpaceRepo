@@ -60,6 +60,16 @@ RSpec.describe "Admin renames a user", type: :request,
       expect(rename_tab).not_to include("Rename user to:", "Delete User")
       expect(response.body).to include('value="Renommer"')
     end
+
+    it "says that a deleted account is hidden, keeps what the person did and can be restored" do
+      said = %w[en fr].map do |locale|
+        get user_path(member.username, locale: locale)
+        rename_tab
+      end
+
+      expect(said.first).to include("Deleting an account hides it. Nothing the person did is deleted.", "can restore")
+      expect(said.last).to include("Rien de ce que la personne a fait n'est supprimé.", "peut restaurer le compte")
+    end
   end
 
   describe "the mail to the member" do

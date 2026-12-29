@@ -1,4 +1,6 @@
 class CategoryOption < ApplicationRecord
+  include ProjectLabel
+
   has_many :categories
   validates :name, presence: true
   def in_use?

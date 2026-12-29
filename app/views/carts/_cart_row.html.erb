@@ -1,11 +1,11 @@
 <tr>
-  <td class="border-0 align-middle"><span style="font-size: 18px">Proficient Project: <strong><%= link_to proficient_project.localized_title, proficient_project %></strong></span></td>
+  <td class="border-0 align-middle"><span style="font-size: 18px"><%= t('carts.proficient_project') %> <strong><%= link_to proficient_project.localized_title, proficient_project %></strong></span></td>
   <td class="border-0 align-middle"><strong><%= order_item.quantity.to_i %></strong></td>
   <% if charge %>
-    <td class="border-0 align-middle"><strong><%= vite_image_tag 'images/cc.png', alt: 'CC', class: 'ccs hidden', id: 'myCcBlack' %><%= order_item.unit_price.to_i %></strong></td>
-    <td class="border-0 align-middle"><strong><%= vite_image_tag 'images/cc.png', alt: 'CC', class: 'ccs hidden', id: 'myCcBlack' %><%= charge %></strong></td>
+    <td class="border-0 align-middle"><strong><%= vite_image_tag 'images/cc.png', alt: t('carts.cc'), class: 'ccs hidden', id: 'myCcBlack' %><%= order_item.unit_price.to_i %></strong></td>
+    <td class="border-0 align-middle"><strong><%= vite_image_tag 'images/cc.png', alt: t('carts.cc'), class: 'ccs hidden', id: 'myCcBlack' %><%= charge %></strong></td>
   <% else %>
-    <td class="border-0 align-middle text-danger" colspan="2"><strong>No longer available: please remove this item</strong></td>
+    <td class="border-0 align-middle text-danger" colspan="2"><strong><%= t('carts.unavailable') %></strong></td>
   <% end %>
   <td class="border-0 align-middle">
     <%= form_for order_item, url: order_item_path(order_item.id), method: :delete do |f| %>

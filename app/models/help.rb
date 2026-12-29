@@ -2,7 +2,7 @@
 
 # A help request sent from the web help form (source help_page) or from the apps (PUT /send_email and
 # POST /api/v1/support_requests, source app). The request that sends it only saves the row and queues
-# HelpFilingJob (submit); the job then mails the copies and opens the public GitHub issue (file!).
+# HelpFilingJob (submit); the job then mails the copies and opens the GitHub issue (file!).
 #
 # Each step is done once: a run first claims the step in one UPDATE, does it with no transaction or lock open, and
 # only then records it (mailed_at, filed_at). A step that fails gives its claim back; a claim older than
@@ -19,6 +19,10 @@ class Help < ApplicationRecord
   # Longest typed name and address kept (the /api/v1 contract uses the same limits). Subject, comments and app version
   # are kept in full on every path; /api/v1 caps them itself, and the GitHub issue gets a bounded copy.
   MAX_LENGTH = { name: 200, email: 254 }.freeze
+  # The help form's "Type of request". The value stored is the one the form posts, in English whatever the page
+  # language; the key names its label (help.show.request_types).
+  REQUEST_TYPES = { general: "General question", technical: "Technical issue", feature: "Feature request",
+                    other: "Other" }.freeze
   # GitHub refuses a title over 256 or a body over 65536 characters; the issue text is cut below that (after
   # defanging, which lengthens it) and says so. The mails always carry the full text.
   ISSUE_TITLE_MAX = 250
@@ -37,6 +41,9 @@ class Help < ApplicationRecord
   # Rows saved before the filing job existed have no source; the request that saved them did their work.
   UNFINISHED = "source IS NOT NULL AND (filed_at IS NULL OR mailed_at IS NULL)"
 
+  # A blank type counts as none: the apps send none, and older requests have none.
+  normalizes :type_of_request, with: ->(type) { type.presence }
+
   # A typed name and address are checked; an account's own (from the apps) were checked when the account saved them.
   with_options unless: :sender_from_account? do
     validates :name, presence: true, length: { minimum: 2, maximum: MAX_LENGTH[:name] }
@@ -46,14 +53,27 @@ class Help < ApplicationRecord
   validates :subject, presence: true, length: { minimum: 10 }
   validates :comments, presence: true
   validates :source, inclusion: { in: [HELP_PAGE, APP] }
+  validates :type_of_request, inclusion: { in: REQUEST_TYPES.values }, allow_nil: true
 
   scope :unfinished, -> { where(UNFINISHED) }
+  # Unfinished requests sent since `since` that were queued again more than MAX_RESENDS times: the sweep reported them
+  # and gave up.
+  scope :given_up, ->(since:) { unfinished.where("resends > ?", MAX_RESENDS).where(created_at: since..) }
+  # Unfinished requests the sweep is still queueing again: not given up, and unchanged for more than RESEND_AFTER
+  # (the same updated_at window the sweep claims on, so a request whose job is still running is not counted).
+  scope :retrying, -> { unfinished.where(resends: ..MAX_RESENDS).where(updated_at: ...RESEND_AFTER.ago) }
 
   # Keeps the text readable: a zero-width joiner after @ and # (and GH-) stops GitHub from
-  # linking, and < > & are escaped so no raw HTML gets through.
+  # linking, and < > & are escaped so no raw HTML gets through. The issues repository is private, but a mention left
+  # as it is would notify the people who can read it.
   def self.defang(text)
     text.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
         .gsub(/@(?=\w)/, "@#{ZWJ}").gsub(/#(?=\w)/, "##{ZWJ}").gsub(/\bGH-(?=\d)/i) { |m| "#{m}#{ZWJ}" }
+  end
+
+  # The label of a stored type of request, in the current language.
+  def self.request_type_label(type)
+    I18n.t("help.show.request_types.#{REQUEST_TYPES.key(type)}")
   end
 
   # A request from +user+ (nil for a guest). From the apps a signed-in sender's name and email are the account's;
@@ -121,7 +141,7 @@ class Help < ApplicationRecord
     end
   end
 
-  # Opens the public GitHub issue (text defanged, title and body bounded) and stores its number; once. Returns whether the issue exists.
+  # Opens the GitHub issue (text defanged, title and body bounded) and stores its number; once. Returns whether the issue exists.
   def file_issue
     run_once(:filed_at, :filing_claimed_at) do
       issue = GithubIssuesService.new.create_issue(**issue_fields)
@@ -145,7 +165,14 @@ class Help < ApplicationRecord
     defang = self.class.method(:defang)
     { reporter: defang.(name),
       title: defang.(subject).truncate(ISSUE_TITLE_MAX, omission: TRUNCATED_TITLE),
-      body: defang.(comments.to_plain_text).truncate(ISSUE_BODY_MAX, omission: TRUNCATED_BODY) }
+      body: issue_body(defang.(comments.to_plain_text)) }
+  end
+
+  # The type of request, when there is one (a value of REQUEST_TYPES, never other typed text), then the typed text;
+  # the two are bounded together.
+  def issue_body(text)
+    type_line = "**Type of request:** #{type_of_request}\n\n" if type_of_request
+    "#{type_line}#{text}".truncate(ISSUE_BODY_MAX, omission: TRUNCATED_BODY)
   end
 
   def sender_from_account?
@@ -219,15 +246,24 @@ class Help < ApplicationRecord
   # Reply-To.
   def mails
     text = comments.to_plain_text
-    return [MsrMailer.issue_email_to_team(name, email, subject, text, app_version, via: via)] unless user
+    return [guest_mail(text)] unless user
 
     args = [name, user.email, subject, text, share_email, app_version]
     %i[issue_email_copy_to_team issue_email].map { |mail| MsrMailer.public_send(mail, *args, **account_mail_options) }
   end
 
+  def guest_mail(text)
+    MsrMailer.issue_email_to_team(name, email, subject, text, app_version, via: via, **type_option)
+  end
+
   # The typed address is the contact address; the web form's mails also show the account.
   def account_mail_options
-    { contact_email: email, account: (user if source == HELP_PAGE) }
+    { contact_email: email, account: (user if source == HELP_PAGE), **type_option }
+  end
+
+  # Left out when there is none, so the queued mail also runs on a version that does not know the option.
+  def type_option
+    { type_of_request: type_of_request }.compact
   end
 
   def via

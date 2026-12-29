@@ -5,7 +5,8 @@ require "rails_helper"
 # The job that creates a shift's Google event and the cancelling of the shift both work on the shift's row lock.
 # Without it, a cancel that ran between the job reading the shift and inserting the event removed nothing
 # (Google had no event yet), destroyed the shift, and the job then left an event nobody removes.
-RSpec.describe ShadowingHour, "creating the event while the shift is cancelled", type: :model do
+RSpec.describe ShadowingHour, "creating the event while the shift is cancelled",
+               type: :model, mutant_expression: ["ShadowingHour#cancel", "ShadowingHour#publish_to_calendar"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).

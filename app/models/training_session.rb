@@ -2,6 +2,7 @@
 
 class TrainingSession < ApplicationRecord
   include DateRangeFilterable
+  include DisplayUser
 
   belongs_to :training, optional: true
   # The instructor, including one whose account was soft-deleted: past sessions keep their instructor.
@@ -15,6 +16,8 @@ class TrainingSession < ApplicationRecord
   # This used to be a has_many
   #has_many :users, through: :training_sessions_users, uniq: true
   has_and_belongs_to_many :users
+  # Every trainee, deleted accounts included: what the staff pages and reports list and count.
+  display_users_for :users
   belongs_to :course_name, optional: true
 
   validates :training, presence: true
@@ -158,12 +161,12 @@ class TrainingSession < ApplicationRecord
   end
 
   # `failed` lists the trainees whose certification could not be saved and `reasons` maps each of them
-  # to why.
-  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, keyword_init: true) do
+  # to why. `deleted_skipped` counts the enrolled accounts that are deleted.
+  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, :deleted_skipped, keyword_init: true) do
     def certified? = failed.empty?
   end
 
-  # Certifies every enrolled user at the session level. The single implementation behind
+  # Certifies every enrolled user whose account is not deleted at the session level. The single implementation behind
   # Staff::TrainingSessionsController#certify_trainees and the /api/v1 certifications endpoint.
   #
   # The session row is locked for the whole check-then-create loop, so two concurrent calls
@@ -179,25 +182,48 @@ class TrainingSession < ApplicationRecord
   # The instructor (user_id, admins included) is never certified by their own session: if they
   # are among the trainees they are skipped and `self_skipped` is true. That is neither a
   # failure nor a duplicate, so `certified?` is unaffected.
+  #
+  # A deleted account stays enrolled and is not certified; certifying again after it is restored adds it.
+  # `deleted_skipped` says how many there are, which is neither a failure nor a duplicate.
   def certify_trainees!
     duplicates = 0
     failed = {}
     self_skipped = false
+    deleted_skipped = display_users.where(deleted: true).count
     # requires_new: the rollback below must hold even when a caller has its own transaction open.
     with_lock(requires_new: true) do
-      users.each do |graduate|
+      # By username, so the refusals are named in the same order every time.
+      users.order(:username).each do |graduate|
         if graduate.id == user_id
           self_skipped = true
         elsif Certification.held_by(graduate.id, training_id, level).exists?
           duplicates += 1
         else
           cert = Certification.new(user_id: graduate.id, training_session_id: id, level: level)
-          failed[graduate] = cert.errors.full_messages.to_sentence unless cert.save
+          failed[graduate] = ErrorSentences.of(cert) unless cert.save
         end
       end
       raise ActiveRecord::Rollback if failed.any?
     end
-    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
+    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped,
+                      deleted_skipped: deleted_skipped)
+  end
+
+  # The enrolled users, deleted accounts included, by name as staff lists of people sort them (the letters' case and
+  # accents aside), then by account age. Sorts what is loaded, so a preloaded list costs no query.
+  def trainees_by_name
+    display_users.sort_by { |user| [StaffSpace.name_order(user.name), user.id] }
+  end
+
+  # The session's exams by the id of the user who took them, each user's oldest first.
+  def exams_by_user
+    exams.order(:created_at).group_by(&:user_id)
+  end
+
+  # The ids of the enrolled users, deleted accounts included, who already hold the session's training at its level
+  # (Certification.held_by).
+  def holder_ids
+    Certification.held_by(display_user_ids, training_id, level).pluck(:user_id).to_set
   end
 
   # Whether the session's training has questions at the session's level, so an exam can be drawn from them.

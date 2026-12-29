@@ -154,15 +154,19 @@ class Event < ApplicationRecord
     end
   end
 
-  # Ends this series at one occurrence: the series gets `rule` (its rule with the occurrence excluded) and a new
-  # one-off `replacement` (a new, unsaved event) with `staff_ids` takes the occurrence's place, all or none. A refused
+  # Takes one occurrence out of this series: the rule gets `excluded`, the instant that occurrence starts, and a new
+  # one-off `replacement` (a new, unsaved event) with `staff_ids` takes its place, all or none. A refused
   # series, replacement or staff member raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes
-  # both events to Google after this returns.
-  def split_occurrence!(rule, replacement, staff_ids, by:)
-    transaction do
-      update!(recurrence_rule: rule, updated_by: by)
+  # both events to Google after this returns true; false, and nothing kept, when the occurrence the dialog was opened on
+  # (`opened`) is gone.
+  def split_occurrence!(excluded, replacement, staff_ids, by:, opened: nil)
+    with_lock do
+      return false if occurrence_gone?(opened)
+
+      update!(recurrence_rule: rule_without(excluded), updated_by: by)
       replacement.save!
       replacement.assign_staff!(staff_ids)
+      true
     end
   end
 

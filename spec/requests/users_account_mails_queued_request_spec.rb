@@ -12,7 +12,10 @@ RSpec.describe "Account change mails are queued after the write",
 
   let(:password) { "asa32A353#" }
   let(:new_pw) { "Brand-new-pw-7731!" }
-  let(:expired_alert) { "This link has expired or has already been used. Please request a new one." }
+  let(:expired_alert) do
+    "This link has expired or has already been used. If your email is already confirmed, just sign in. " \
+      "Otherwise, request a new link."
+  end
 
   let(:deliveries) { ActionMailer::Base.deliveries }
 
@@ -58,7 +61,8 @@ RSpec.describe "Account change mails are queued after the write",
     end
   end
 
-  describe "POST /confirm_edited_email" do
+  describe "POST /confirm_edited_email",
+    mutant_expression: ["UsersController#apply_edited_email", "UsersController#email_updated_notice"] do
     let(:user) { login!(create(:user, :regular_user)) }
 
     it "delivers the notice to the old address once the queued job runs" do
@@ -79,9 +83,15 @@ RSpec.describe "Account change mails are queued after the write",
       expect(queued_mail_jobs.size).to eq(1)
     end
 
-    it "refuses the token the second time and queues no second mail" do
+    it "shows the same notice the second time, changes nothing more and queues no second mail" do
       token = user.generate_email_change_token("bob@bob.ca")
-      2.times { post confirm_edited_email_users_path, params: { token: token } }
+      post confirm_edited_email_users_path, params: { token: token }
+      follow_redirect! # shows and clears the first notice
+      expect { post confirm_edited_email_users_path, params: { token: token } }
+        .not_to(change { user.reload.updated_at })
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq("The email has been updated to bob@bob.ca !")
+      expect(flash[:alert]).to be_nil
       expect(user.reload.email).to eq("bob@bob.ca")
       expect(queued_mail_jobs.size).to eq(1)
     end

@@ -15,8 +15,13 @@ module FieldErrorMarkup
 
     field_id = html_tag[OPENING_TAG][/\sid="([^"]+)"/, 1]
     error_id = "#{field_id}_error" if field_id
-    feedback = view.tag.div(view.sanitize(messages.join(", ")), class: "invalid-feedback", id: error_id)
+    feedback = view.tag.div(one_per_line(view, messages), class: "invalid-feedback", id: error_id)
     mark_invalid(html_tag) { |opening| invalid_field(opening, error_id) } + feedback
+  end
+
+  # Under a field each problem has its own line, as messages there are often fragments; alerts use ErrorSentences.
+  def one_per_line(view, messages)
+    view.safe_join(messages.compact_blank.uniq.map { |message| view.sanitize(message) }, view.tag.br)
   end
 
   # Adds is-invalid to the tag's opening, then whatever the block adds.

@@ -62,6 +62,8 @@ RSpec.describe "The language switch", type: :request, mutant_expression: ["Local
       patch locale_path, params: { locale: "fr" }, without_csrf_token: true
 
       expect(response).to have_http_status(:see_other)
+      # The refusal reads in the language the press asked for, although the choice is not kept.
+      expect(flash[:alert]).to eq("Votre session a changé; veuillez réessayer.")
       expect(user.reload.locale).to be_nil
     end
   end

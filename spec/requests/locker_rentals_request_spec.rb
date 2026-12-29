@@ -16,9 +16,8 @@ require "rails_helper"
 # * `LockerOption` is a persisted name/value config table shared across
 #   requests; each example resets the two locker keys so behavior starts from
 #   the "fresh install" default (lockers_enabled => false).
-# * SHOPIFY IS NETWORK-REACHABLE FROM TESTS (config/credentials.yml.enc ships a
-#   :test shopify config). Every example that can reach a
-#   Shopify edge stubs exactly the seam the code itself uses:
+# * The test environment has a made-up Shopify config, so every example that can
+#   reach a Shopify edge stubs exactly the seam the code itself uses:
 #   `LockerRental#checkout_link` (invoice-URL boundary used by the
 #   await_payment show view).
 # * Rails 8.1 maps `config.action_dispatch.show_exceptions = false` to
@@ -68,6 +67,50 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
   # ----------------------------------------------------------- auth gates
 
   describe "auth gates" do
+    it "keeps the staff pages for staff" do
+      mine = create(:locker_rental, :active, rented_by: owner)
+      create(:locker_rental, :active, rented_by: other, owned_until: 1.week.ago)
+      log_in!(owner)
+
+      paths = [{}, { id: mine.id }].flat_map do |query|
+        [expired_locker_rentals_path(query), admin_locker_rentals_path(query), assign_locker_locker_rentals_path(query),
+         admin_locker_rentals_path(query.merge(format: :json))]
+      end
+      paths.each do |path|
+        get path
+        expect(response).to redirect_to(locker_rentals_path), path
+        expect(flash[:alert]).to eq(I18n.t("lockers.access_denied")), path
+        expect(response.body).not_to include(other.username), path
+      end
+    end
+
+    it "opens the staff pages to staff" do
+      rental = create(:locker_rental, :active, rented_by: other, owned_until: 1.week.ago)
+      log_in!(staff)
+
+      [{}, { id: rental.id }, { id: 0 }].each do |query|
+        paths = [expired_locker_rentals_path(query), admin_locker_rentals_path(query),
+                 assign_locker_locker_rentals_path(query)]
+        paths.each do |path|
+          get path
+          expect(response).to have_http_status(:ok), path
+        end
+      end
+    end
+
+    it "takes a renter's own fields for a new request, never its state" do
+      log_in!(owner)
+
+      [{}, { id: 0 }].each do |query|
+        fields = { requested_as: "general", notes: "near the door", state: "active" }
+        post locker_rentals_path(query), params: { locker_rental: fields }
+
+        rental = owner.locker_rentals.sole
+        expect(rental).to have_attributes(state: "reviewing", requested_as: "general", notes: "near the door")
+        rental.destroy!
+      end
+    end
+
     it "sends guests to login?back_to=... with NO flash on every locker_rentals action" do
       get locker_rentals_path
       expect(response).to redirect_to(login_path(back_to: "/locker_rentals"))
@@ -328,6 +371,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
         expect(rental.rented_by).to eq(sneaky_user)
       end
 
+      it "stores a new request without the contacted mark, which only staff set" do
+        log_in!(owner)
+
+        expect do
+          post locker_rentals_path,
+               params: { locker_rental: { requested_as: "general", contacted_for_clearance: "1" } }
+        end.to change(LockerRental, :count).by(1)
+        expect(LockerRental.order(:id).last.contacted_for_clearance).to eq(false)
+      end
+
       it "forces rented_by_id to the signed-in user (cannot request for someone else)" do
         expect do
           post locker_rentals_path,
@@ -412,6 +465,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     context "as staff (manual assignment flows)",
       mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#update"] do
       before { log_in!(staff) }
+
+      it "keeps the contacted mark staff send with a new rental and with an edit" do
+        fields = { requested_as: "general", rented_by_id: other.id, contacted_for_clearance: "1" }
+        post locker_rentals_path, params: { locker_rental: fields }
+        rental = other.locker_rentals.sole
+        expect(rental.contacted_for_clearance).to eq(true)
+
+        patch locker_rental_path(rental), params: { locker_rental: { contacted_for_clearance: "0" } }
+        expect(rental.reload.contacted_for_clearance).to eq(false)
+      end
 
       it "assigns an ACTIVE rental directly: defaults owned_until to end of semester, sets decided_by, emails locker_assigned" do
         tenant = create(:user)
@@ -646,6 +709,40 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(response.body).to include("Locker Inventory")
     end
 
+    describe "of a renter whose account was deleted" do
+      let(:renter) { create(:user, :regular_user, username: "gonerenter", email: "gone.renter@example.test") }
+      let!(:rental) { reviewing_rental!(tenant: renter) }
+
+      before do
+        renter.update_columns(deleted: true)
+        log_in!(staff)
+      end
+
+      it "names them as the other staff pages do" do
+        get locker_rental_path(rental)
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.text.squish).to include("gonerenter (deleted account)")
+        expect(page.css("a[href$='/gonerenter']")).to be_empty
+        expect(response.body).not_to include("gone.renter@example.test")
+        expect(page.css("li.list-group-item span.text-muted").map { |label| label.text.strip })
+          .not_to include(I18n.t("lockers.contact"))
+      end
+
+      it "shows a live renter as before" do
+        renter.update_columns(deleted: false)
+
+        get locker_rental_path(rental)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("a[href$='/gonerenter']").map { |link| link.text.strip }).to include("gonerenter")
+        expect(page.css("a[href='mailto:gone.renter@example.test']")).to be_present
+        expect(page.css("li.list-group-item span.text-muted").map { |label| label.text.strip })
+          .to include(I18n.t("lockers.contact"))
+      end
+    end
+
     it "renders the confirming staff action buttons disabled until the page script enables them" do
       log_in!(staff)
       get locker_rental_path(reviewing_rental!)
@@ -721,8 +818,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     describe "for an await_payment rental (checkout CTA)", mutant_expression: "LockerRentalsController#show" do
       before do
         # Shipped seam: show.html.erb dereferences LockerRental#checkout_link,
-        # a Shopify draft-order invoice URL (network-backed; the committed
-        # credentials make real network REACHABLE in this env). We stub the
+        # a Shopify draft-order invoice URL (network-backed). We stub the
         # model boundary exactly like the JobOrders chunk pins its pay page.
         allow_any_instance_of(LockerRental).to receive(:checkout_link)
           .and_return("https://checkout.example/invoice-1")
@@ -918,7 +1014,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.parsed_body["locker"]).to be_present
-        expect(response.parsed_body["error"]).to start_with("Failed to update locker rental ")
+        expect(response.parsed_body["error"]).to start_with("Failed to update locker rental. ")
       end
 
       it "collects validation failures into one redirect alert (HTML)" do
@@ -928,8 +1024,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
               params: { locker_rental: { state: "active", locker_id: "" } }
 
         expect(response).to redirect_to(locker_rentals_path)
-        expect(flash[:alert]).to start_with("Failed to update locker rental")
-        expect(flash[:alert]).to include("Locker This field is required.")
+        expect(flash[:alert]).to eq("Failed to update locker rental. Locker This field is required.")
         expect(rental.reload.state).to eq("reviewing")
       end
 
@@ -1200,8 +1295,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     describe "Shopify sync boundary (cancel path)", mutant_expression: "LockerRentalsController#update" do
       # SEAM: LockerRental#sync_shopify_draft_order_after_commit (called by the controller after commit) destroys the Shopify draft
       # order when state flips to :cancelled. On cancel, Payments::ShopifyAdapter::DraftRemoval starts
-      # the Shopify session then runs draftOrderDelete GraphQL. Because the
-      # committed credentials make that call REAL network, we pin the
+      # the Shopify session then runs draftOrderDelete GraphQL. Because
+      # that is an HTTP call, we pin the
       # trigger contract at the seam level here and cover the GraphQL side in
       # the MODEL contract spec with a response-object stub.
       it "cancels a rental that never had a draft order (sync calls destroy... and it no-ops false)" do
@@ -1963,26 +2058,72 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
   # ------------------------------------------------ PATCH toggle_contacted
 
   describe "PATCH /locker_rentals/:id/toggle_contacted",
-    mutant_expression: "LockerRentalsController#toggle_contacted" do
-    it "toggles contacted_for_clearance for staff via update_column (204, no body)" do
+    mutant_expression: %w[LockerRentalsController#toggle_contacted LockerRental#record_contacted] do
+    def send_box(rental, value)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: value }
+    end
+
+    it "stores the state of the box for staff (204, no body)" do
       rental = create(:locker_rental, :active, contacted_for_clearance: false)
       log_in!(staff)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      send_box(rental, "1")
 
       expect(response).to have_http_status(:no_content)
       expect(response.body).to be_blank
       expect(rental.reload.contacted_for_clearance).to eq(true)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      send_box(rental, "0")
+      expect(response).to have_http_status(:no_content)
       expect(rental.reload.contacted_for_clearance).to eq(false)
+    end
+
+    it "keeps a mark stored by somebody else when the box of an older page is ticked" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: false)
+      log_in!(staff)
+      rental.update_columns(contacted_for_clearance: true)
+
+      send_box(rental, "1")
+
+      expect(rental.reload.contacted_for_clearance).to eq(true)
+    end
+
+    it "keeps the mark when the box is ticked twice" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: false)
+      log_in!(staff)
+
+      2.times { send_box(rental, "1") }
+
+      expect(rental.reload.contacted_for_clearance).to eq(true)
+    end
+
+    it "leaves the mark off when the box of an older page is unticked after somebody else removed it" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: true)
+      log_in!(staff)
+      rental.update_columns(contacted_for_clearance: false)
+
+      send_box(rental, "0")
+
+      expect(rental.reload.contacted_for_clearance).to eq(false)
+    end
+
+    it "refuses a request without the state of the box, or with another value, and changes nothing" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: true)
+      log_in!(staff)
+
+      [{}, { contacted: "" }, { contacted: "yes" }, { contacted: ["1"] }].each do |fields|
+        patch toggle_contacted_locker_rental_path(rental), params: fields
+
+        expect(response).to have_http_status(:bad_request), fields.inspect
+        expect(rental.reload.contacted_for_clearance).to eq(true), fields.inspect
+      end
     end
 
     it "is forbidden for owners that are not staff (403, unchanged)" do
       rental = create(:locker_rental, :active, rented_by: owner)
       log_in!(owner)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: "1" }
 
       expect(response).to have_http_status(:forbidden)
       expect(rental.reload.contacted_for_clearance).to eq(false)
@@ -1992,7 +2133,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       rental = create(:locker_rental, :active, rented_by: owner)
       log_in!(other)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: "1" }
 
       expect(response).to redirect_to(locker_rentals_path)
       expect(flash[:alert]).to eq(I18n.t("lockers.access_denied"))
@@ -2001,11 +2142,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
     it "runs as a raw update_column: validations and state callbacks do not participate" do
       rental = create(:locker_rental, :active)
+      rental.update_columns(updated_at: 3.days.ago)
+      updated_at = rental.reload.updated_at
       log_in!(staff)
+      ActionMailer::Base.deliveries.clear
 
-      patch toggle_contacted_locker_rental_path(rental)
-      expect(rental.reload.contacted_for_clearance).to eq(true)
-      expect(rental.reload.state).to eq("active")
+      perform_enqueued_jobs { send_box(rental, "1") }
+
+      expect(rental.reload).to have_attributes(contacted_for_clearance: true, state: "active", updated_at: updated_at,
+                                               notified_of_cancellation_at: nil)
+      expect(deliveries).to be_empty
     end
   end
   # ------------------------------------------------ delivered-mail outcomes

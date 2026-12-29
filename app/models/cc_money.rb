@@ -99,7 +99,19 @@ class CcMoney < ApplicationRecord
   # The signed token in the claim link mailed to the buyer (see CcMoneysController#link_cc_to_user). It
   # expires after CLAIM_TOKEN_LIFETIME and stops working when the row's generation moves on.
   def claim_token
-    self.class.claim_verifier.generate([id, claim_token_generation], purpose: CLAIM_TOKEN_PURPOSE, expires_in: CLAIM_TOKEN_LIFETIME)
+    sign_link(:cc_claim, link_payload(:cc_claim), expires_at: CLAIM_TOKEN_LIFETIME.from_now)
+  end
+
+  # What MailedLink asks of a record: a claimed row takes no new claim link, and the link is made of the row's id
+  # and generation.
+  def link_open? = unclaimed?
+
+  def link_payload(_purpose) = [id, claim_token_generation]
+
+  def link_lifetime(_purpose) = CLAIM_TOKEN_LIFETIME
+
+  def sign_link(_purpose, payload, expires_at:)
+    self.class.claim_verifier.generate(payload, purpose: CLAIM_TOKEN_PURPOSE, expires_at:)
   end
 
   def current_claim_generation?(generation) = claim_token_generation == generation
@@ -110,7 +122,7 @@ class CcMoney < ApplicationRecord
   end
 
   # Revokes the claim links sent so far (raises the generation) so the caller can mail a new one
-  # (`claim_token`), all under the row lock so two resends, or a resend and a claim, cannot interleave.
+  # (MailedLink), all under the row lock so two resends, or a resend and a claim, cannot interleave.
   # Records `email` as the purchase address when the row has none; an address already recorded is never
   # replaced. Returns :sent, or the reason nothing was changed: :already_linked, :email_invalid or
   # :email_mismatch (not the recorded purchase address). A :sent resend is recorded (CcMoneyClaimEmailResend)
@@ -130,7 +142,7 @@ class CcMoney < ApplicationRecord
 
   # An admin fixes the purchase email of an unclaimed row (a mistyped address at checkout). Under the row lock it
   # writes the normalised address, raises the generation so every link sent before stops working, and records who
-  # changed what in a CcMoneyEmailCorrection. The caller then mails a new link (`claim_token`) to the new address.
+  # changed what in a CcMoneyEmailCorrection. The caller then mails a new link to the new address.
   # Returns :corrected, or the reason nothing was changed: :already_linked, :email_invalid or :email_unchanged.
   def correct_purchase_email(new_email, by:)
     address = self.class.normalize_value_for(:purchaser_email, new_email.to_s)

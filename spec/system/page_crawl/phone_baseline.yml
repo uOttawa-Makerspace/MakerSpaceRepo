@@ -1,0 +1,7 @@
+# Known problems of the browser page crawl on a 390px phone (spec/support/phone_check.rb,
+# spec/support/page_crawl_browser.rb): view (or route, for a page no view renders; the path,
+# for a role of PageCrawl::Browser::AREA_PAGES) => role
+# => what is wrong, one line for each occurrence. This list may only shrink. A problem that is not listed fails the
+# crawl, and so does a listed one that no longer occurs: after a fix, remove its line.
+# Names are tag#id.classes, with digits in ids written N; an element with neither is named after what it is in.
+{}

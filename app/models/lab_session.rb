@@ -27,6 +27,13 @@ class LabSession < ApplicationRecord
   # A user's newest session is the one created last (highest id), whichever space it was in.
   scope :newest_first, -> { order(id: :desc) }
 
+  # The latest sign in time in each space, in one query: [[space name, time], ...] by space name. Grouped by the
+  # space id, not its name. Sessions without a space are left out.
+  def self.last_sign_in_per_space
+    joins(:space).group("spaces.id", "spaces.name").order("spaces.name", "spaces.id").maximum(:sign_in_time)
+                 .map { |(_id, name), time| [name, time] }
+  end
+
   # { the visitor's shown faculty (see User#shown_faculty) => number of visits }, in one query. A
   # visit with no user counts as unknown. In alphabetical order of the faculty, a missing one last.
   def self.count_by_shown_faculty

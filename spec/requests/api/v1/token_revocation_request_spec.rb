@@ -80,7 +80,8 @@ RSpec.describe "/api/v1 token revocation on token_version bumps",
     expect(response).to have_http_status(:unauthorized)
   end
 
-  describe "User#bump_token_version!", mutant_expression: "User#bump_token_version!" do
+  describe "User#bump_token_version!",
+    mutant_expression: ["User#bump_token_version!", "User#write_and_bump_token_version"] do
     it "increments in SQL (a stale instance cannot lower or repeat a version), revokes tokens, closes cables" do
       stale = User.find(user.id)
       User.where(id: user.id).update_all("token_version = token_version + 5")

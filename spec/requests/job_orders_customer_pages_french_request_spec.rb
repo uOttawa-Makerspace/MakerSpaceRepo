@@ -133,7 +133,6 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
       expect(page_text).not_to include("Invoice #", "Base Fee", "CAD", "Payment Method")
     end
 
-    # A deleted account is hidden from every user lookup, so the order has no customer to name.
     it "names a deleted customer in each language" do
       order
       owner.soft_delete!
@@ -141,11 +140,11 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
 
       get job_order_invoice_path(order)
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Client : [DELETED USER]", "Total: CAD $65.50")
+      expect(page_text).to include("Client : Owner Person (deleted account)", "Total: CAD $65.50")
 
       get job_order_invoice_path(order), params: fr
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Client : [UTILISATEUR SUPPRIMÉ]", "Total : 65,50 $ CA")
+      expect(page_text).to include("Client : Owner Person (compte supprimé)", "Total : 65,50 $ CA")
     end
 
     it "names a customer whose account is gone in each language" do
@@ -154,11 +153,11 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
 
       get job_order_invoice_path(order)
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Client : [DELETED USER]")
+      expect(page_text).to include("Client : Deleted user")
 
       get job_order_invoice_path(order), params: fr
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Client : [UTILISATEUR SUPPRIMÉ]")
+      expect(page_text).to include("Client : Utilisateur supprimé")
     end
   end
 
@@ -222,11 +221,11 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
       session_login!(staff)
 
       get job_order_path(order)
-      expect(page_text).to include("[DELETED USER]")
+      expect(page_text).to include("Deleted user")
 
       get job_order_path(order), params: fr
-      expect(page_text).to include("[UTILISATEUR SUPPRIMÉ]")
-      expect(page_text).not_to include("[DELETED USER]")
+      expect(page_text).to include("Utilisateur supprimé")
+      expect(page_text).not_to include("Deleted user")
     end
   end
 

@@ -12,7 +12,7 @@ RSpec.describe "Labels point at their controls", type: :system do
     /admin/job_types/new /admin/job_options/new /admin/job_services/new /admin/job_service_groups/new
     /admin/uni_programs /admin/add_new_staff /printers /job_orders/:id /key_requests/new
     /staff/unavailabilities /volunteers/new_event /volunteer_tasks/new /volunteer_tasks/:id/edit
-    /volunteer_hours/new /volunteer_hours/:id/edit /announcements/new /announcements/:id/edit
+    /announcements/new /announcements/:id/edit
     /:username /:user_username/new /:user_username/:id/edit /:user_username/:id
     /makes/:user_username/:id/new /project_proposals/new /project_proposals/:id/edit /admin/job_types/:id/edit /admin/settings
     ]

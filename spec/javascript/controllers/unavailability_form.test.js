@@ -480,6 +480,17 @@ describe("openForEdit", () => {
   });
 });
 
+describe("saving one occurrence", () => {
+  it("sends the occurrence start the feed sent with the edit form", () => {
+    controller().openForEdit(
+      entry({ occurrenceStart: "2027-03-17T17:00:00.000Z" }),
+    );
+    expect(new FormData(form()).get("start_date")).toBe(
+      "2027-03-17T17:00:00.000Z",
+    );
+  });
+});
+
 describe("returning focus", () => {
   it("focuses the opening button once the dialog is hidden, and only then", () => {
     const button = document.createElement("button");

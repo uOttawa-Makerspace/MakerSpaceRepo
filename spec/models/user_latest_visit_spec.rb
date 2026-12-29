@@ -35,6 +35,12 @@ RSpec.describe "User latest visit", type: :model do
       expect(user.latest_lab_session_in(lab)).to eq(older)
     end
 
+    it "names the newest visit in one space from loaded visits without another query" do
+      loaded = User.includes(:lab_sessions).find(user.id)
+
+      expect(count_queries { expect(loaded.latest_lab_session_in(lab)).to eq(older) }).to eq(0)
+    end
+
     it "names the visit before the newest" do
       expect(User.includes(:lab_sessions).find(user.id).previous_lab_session).to eq(older)
     end

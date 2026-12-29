@@ -71,11 +71,12 @@ RSpec.describe "Calendar times whatever the server process zone",
             expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written}\nEXDATE:#{stamp(c['instant'])}")
           end
 
-          it "ends the series a day before #{c['label']}" do
+          it "ends the series with the day before #{c['label']}" do
             series = create(:event, space: space, start_time: series_start, end_time: series_start + 1.hour,
                                     recurrence_rule: series_rule)
             delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: c["instant"] }
-            until_stamp = (Time.iso8601(c["instant"]) - 1.day).utc.strftime("%Y%m%dT%H%M%SZ")
+            day = Time.iso8601(c["instant"]).in_time_zone("America/Toronto").beginning_of_day
+            until_stamp = (day - 1.second).utc.strftime("%Y%m%dT%H%M%SZ")
             expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written};UNTIL=#{until_stamp}")
           end
         end
@@ -105,11 +106,12 @@ RSpec.describe "Calendar times whatever the server process zone",
             expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written}\nEXDATE:#{stamp(c['instant'])}")
           end
 
-          it "ends the series a day before #{c['label']}" do
+          it "ends the series with the day before #{c['label']}" do
             series = create(:staff_unavailability, user: staff, start_time: series_start, end_time: series_start + 1.hour,
                                                    recurrence_rule: series_rule)
             delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: c["instant"] }
-            until_stamp = (Time.iso8601(c["instant"]) - 1.day).utc.strftime("%Y%m%dT%H%M%SZ")
+            day = Time.iso8601(c["instant"]).in_time_zone("America/Toronto").beginning_of_day
+            until_stamp = (day - 1.second).utc.strftime("%Y%m%dT%H%M%SZ")
             expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written};UNTIL=#{until_stamp}")
           end
         end

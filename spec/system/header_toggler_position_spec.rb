@@ -78,8 +78,46 @@ RSpec.describe "Header menu toggler on a phone", type: :system, skip_bullet: tru
     expect_toggler_opening("volunteerNavbarContent", I18n.t("volunteers.navbar.my_stats"))
   end
 
+  it "shows the Volunteer bar without a toggler to someone outside the program, who has no menu to open" do
+    page.driver.browser.manage.window.resize_to(390, 900)
+    log_in_as(create(:user, :regular_user), to: volunteers_path)
+    bar = page.find("nav", text: "Volunteer Program")
+    expect(bar).to have_css(".navbar-brand")
+    expect(bar).to have_no_css(".navbar-toggler", visible: :all)
+  end
+
   it "puts the Development Program header's toggler at the end of the bar, and it opens the menu" do
     open_at_phone_width(development_programs_path)
     expect_toggler_opening("devprog-nav", I18n.t("layouts.development_program_header.learning_area"))
+  end
+
+  # The menu opened at the path, then another page loaded with the first link of it.
+  def leave_by_the_menu(path, menu_id)
+    open_at_phone_width(path)
+    wait_for_app_js
+    open_menu(menu_id)
+    first("##{menu_id} a.nav-link:not(.dropdown-toggle)[href^='/']:not([href='#{path}'])").click
+    expect(page).to have_no_current_path(path)
+  end
+
+  def expect_menu_closed_on_return(path, menu_id)
+    leave_by_the_menu(path, menu_id)
+    visit path
+    wait_for_app_js
+
+    expect(page).to have_css("##{menu_id}", visible: :all)
+    expect(page).to have_no_css("##{menu_id}", visible: :visible)
+  end
+
+  it "starts the main menu closed again after a link in it was followed" do
+    expect_menu_closed_on_return(explore_path, "navbarSupportedContent")
+  end
+
+  it "starts an area menu closed again after a link in it was followed" do
+    expect_menu_closed_on_return(staff_training_sessions_path, "staffNavbarContent")
+  end
+
+  it "starts the Job Orders menu closed again after a link in it was followed" do
+    expect_menu_closed_on_return(landing_job_orders_path, "navbarJobOrders")
   end
 end

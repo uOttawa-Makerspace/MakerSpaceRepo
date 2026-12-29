@@ -116,13 +116,17 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       it "alerts with the validation message when the times are missing" do
         expect { post staff_unavailabilities_path, params: { staff_unavailability: { title: "x" } } }.not_to change(StaffUnavailability, :count)
         expect(response).to redirect_to(staff_unavailabilities_path)
-        expect(flash[:alert]).to eq("Failed to create unavailability: Start time This field is required. and End time This field is required.")
+        expect(flash[:alert]).to eq(
+          "Failed to create unavailability: Start time This field is required. End time This field is required."
+        )
       end
 
       it "alerts with the validation message when the times are not times" do
         expect { post staff_unavailabilities_path, params: payload(utc_start_time: "abc", utc_end_time: "nope") }.not_to change(StaffUnavailability, :count)
         expect(response).to redirect_to(staff_unavailabilities_path)
-        expect(flash[:alert]).to eq("Failed to create unavailability: Start time This field is required. and End time This field is required.")
+        expect(flash[:alert]).to eq(
+          "Failed to create unavailability: Start time This field is required. End time This field is required."
+        )
       end
 
       it "redirects home with the ParameterMissing message without the nested hash" do
@@ -138,7 +142,12 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
     end
 
-    describe "update", mutant_expression: "Staff::UnavailabilitiesController#update" do
+    describe "update",
+      mutant_expression: %w[
+        Staff::UnavailabilitiesController#update
+        Staff::UnavailabilitiesController#update_this_occurrence
+        Staff::UnavailabilitiesController#split_opened_occurrence
+      ] do
       let!(:record) { create(:staff_unavailability, user: staff, title: "Old", start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "edits a non-recurring record as a whole when the scope 'this' is posted" do
@@ -155,6 +164,16 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(flash[:notice]).to eq("Unavailability updated successfully.")
         expect(record.reload).to have_attributes(title: "New")
         expect(record.start_time.utc.iso8601).to eq("2027-03-02T10:00:00Z")
+      end
+
+      it "answers a post without its fields as create does" do
+        post staff_unavailabilities_path
+        of_create = [response.status, response.location, flash[:alert]]
+
+        patch staff_unavailability_path(record)
+        expect([response.status, response.location, flash[:alert]]).to eq(of_create)
+        expect(flash[:alert]).to include("staff_unavailability")
+        expect(record.reload.title).to eq("Old")
       end
 
       it "opens the failure message in French for a French request" do
@@ -256,6 +275,38 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
           expect(series.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270301T143000\nRRULE:FREQ=WEEKLY;BYDAY=MO")
         end
 
+        it "scope 'all' at another time keeps a deleted day deleted" do
+          delete delete_with_scope_staff_unavailability_path(series),
+                 params: { scope: "single", start_date: "2027-03-15T14:00:00Z" }
+          later = { title: "Later", utc_start_time: "2027-03-01T16:00:00Z", utc_end_time: "2027-03-01T17:00:00Z",
+                    recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+          patch staff_unavailability_path(series), params: payload(later).merge(update_scope: "all")
+
+          window = Time.utc(2027, 3, 1)..Time.utc(2027, 3, 30)
+          occurrences = RecurringSeries.for_record(series.reload).occurrences_starting_in(window, limit: 10).occurrences
+          starts = occurrences.map(&:starts_at)
+          expect(starts.map { |time| time.strftime("%-d %H:%M") }).to eq(["1 11:00", "8 11:00", "22 11:00", "29 11:00"])
+        end
+
+        it "scope 'all' on a series cut the old way keeps its excluded day" do
+          start = "DTSTART;TZID=America/Toronto:20270301T100000"
+          old_cut = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270321T140000Z"
+          series.update!(recurrence_rule: "#{start}\n#{old_cut}\nEXDATE:20270308T150000Z")
+          posted = "#{start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T035959Z"
+          renamed = payload(title: "Renamed", recurrence_rule: posted)
+          patch staff_unavailability_path(series), params: renamed.merge(update_scope: "all", keep_series_times: "1")
+
+          expect(series.reload.recurrence_rule).to eq("#{posted}\nEXDATE:20270308T150000Z")
+        end
+
+        it "scope 'all' with an end that holds no date gets the repeat rule's message" do
+          posted = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=T"
+          patch staff_unavailability_path(series), params: payload(recurrence_rule: posted).merge(update_scope: "all")
+
+          expect(flash[:alert]).to eq("Failed to update unavailability: Recurrence rule is not a valid repeat rule")
+          expect(series.reload.recurrence_rule).to eq(RULE)
+        end
+
         # The dialog sends keep_series_times when its time fields are as it filled them from the clicked occurrence:
         # the series then keeps its own start and length, even where that occurrence's times differ from the series'.
         {
@@ -337,17 +388,44 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(series.reload.recurrence_rule).to eq("#{RULE_AS_WRITTEN}\nEXDATE:20270308T150000Z")
       end
 
-      it "following ends the series the day before the chosen start" do
+      it "following ends the series with the day before the chosen start" do
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
         expect(flash[:notice]).to eq("This and following deleted.")
-        expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270314T150000Z")
+        expect(series.reload.recurrence_rule)
+          .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z")
       end
 
       it "following replaces an existing UNTIL" do
         series.update!(recurrence_rule: "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20271201T000000Z")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
-        expect(series.reload.recurrence_rule).to include("UNTIL=20270314T150000Z")
+        expect(series.reload.recurrence_rule).to include("UNTIL=20270315T035959Z")
         expect(series.recurrence_rule).not_to include("20271201")
+      end
+
+      it "following keeps the day before when it cuts on the day the clocks go forward" do
+        series.update!(recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY")
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "following", start_date: "2027-03-14T14:00:00Z" }
+
+        get json_staff_unavailabilities_path, params: { start: "2027-03-12", end: "2027-03-17" }
+        starts = response.parsed_body.map { |row| row["start"] }
+        expect(starts).to eq(%w[2027-03-12T10:00:00-05:00 2027-03-13T10:00:00-05:00])
+        expect(response.parsed_body.first.dig("extendedProps", "series", "until")).to eq("2027-03-13")
+      end
+
+      it "single and following work from the stored rule, not from one loaded before an earlier change" do
+        series.update!(recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO")
+        stale = StaffUnavailability.find(series.id)
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "single", start_date: "2027-03-08T15:00:00Z" }
+        allow(StaffUnavailability).to receive(:find).and_return(stale)
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "following", start_date: "2027-03-22T14:00:00Z" }
+
+        expect(StaffUnavailability.where(id: series.id).pick(:recurrence_rule).split("\n")).to eq(
+          ["DTSTART;TZID=America/Toronto:20270301T100000", "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T035959Z",
+           "EXDATE:20270308T150000Z"]
+        )
       end
 
       it "refuses a start_date that is not a time like a missing one and leaves the series as it was" do
@@ -631,6 +709,25 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(flash[:notice]).to eq("External calendar links updated.")
         expect(StaffExternalUnavailability.where(user: staff).pluck(:ics_url)).to match_array(%w[https://new.test/a.ics https://new.test/b.ics])
         expect(StaffExternalUnavailability.exists?(theirs.id)).to be(true)
+      end
+
+      it "queues a download of the user's links once they are saved, and nothing when they are refused" do
+        expect { patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: ["https://new.test/a.ics"] } }
+          .to have_enqueued_job(ImportedCalendarRefreshJob).with(user_id: staff.id)
+        expect { patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: ["nope"] } }
+          .not_to have_enqueued_job(ImportedCalendarRefreshJob)
+      end
+
+      it "forgets a remembered failure of the links saved again, so the next load downloads them" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        link = "https://new.test/a.ics"
+        empty = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+        stub_request(:get, link).to_return({ status: 500 }, { body: empty })
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).to be_failed
+
+        patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: [link] }
+
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).not_to be_failed
       end
 
       it "accepts a scalar param and clears all links when none are sent" do

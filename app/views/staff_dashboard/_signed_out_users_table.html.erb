@@ -1,7 +1,9 @@
 <%# The recently signed-out table. The live updates replace it whole (table_broadcast). %>
 <div class="table-responsive" id="signed-out-users" data-controller="datatable">
   <table class="table table-striped table-sort" data-datatable-target="table" data-order="[]">
-    <caption class="text-center fs-3" align="top"><%= t('staff_dashboard.recently_signed_out', space: space.name) %></caption>
+    <caption class="text-center fs-3" align="top">
+      <div class="table-caption-in-view"><%= t('staff_dashboard.recently_signed_out', space: space.name) %></div>
+    </caption>
     <thead class="table-primary">
       <tr>
         <th class="name-header"><%= t('staff_dashboard.columns.name') %></th>

@@ -68,7 +68,8 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
       expect(response.body).to include("Room A")
     end
 
-    it "counts each training's sessions and active certifications, across spaces, without a query per session" do
+    it "counts each training's sessions and active certifications, across spaces, without a query per session",
+       mutant_expression: %w[Admin::SpacesController#count_training_records Admin::SpacesController*] do
       laser = create(:training, name_en: "Laser", spaces: [space])
       create(:training, name_en: "Mill", spaces: [space])
       sessions = [space, space, create(:space)].map { |where| create(:training_session, training: laser, space: where) }
@@ -170,12 +171,26 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(names).to eq(["Room A", "Room B", "Room C"])
       end
 
+      it "offers the skills by name, each with its own value, in the new training form" do
+        zulu = create(:skill, name: "Zulu skill")
+        alpha = create(:skill, name: "Alpha skill")
+
+        get edit_admin_space_path(space)
+
+        form = Nokogiri::HTML(response.body).at_css("form[action='/admin/trainings']")
+        options = form.css("select[name='training[skill_id]'] option")
+        offered = options.map { |option| [option.text, option["value"].to_i] }
+        mine = offered.select { |name, _id| name.end_with?("skill") }
+        expect(mine).to eq([["Alpha skill", alpha.id], ["Zulu skill", zulu.id]])
+      end
+
       it "offers an empty new training form for this space" do
         get edit_admin_space_path(space)
 
         form = Nokogiri::HTML(response.body).at_css("form[action='/admin/trainings']")
-        expect(form.at_css("input[name='training[name]']")["value"]).to be_nil
-        expect(form.at_css("input[name='training[space_id]']")["value"]).to eq(space.id.to_s)
+        expect(form.at_css("input[name='training[name_en]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[name_fr]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[space_ids][]']")["value"]).to eq(space.id.to_s)
       end
 
       it "offers a select-an-admin prompt first, then only the admins by name ignoring case" do
@@ -190,6 +205,20 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
                           .map { |option| [option.text, option["value"].to_i] }
         expect(options).to eq([["Select an Admin", -1], ["Alpha Admin", upper.id], ["bravo admin", lower.id],
                                ["Zed Admin", admin.id]])
+      end
+
+      it "says what deleting a space needs and takes along, and that the second confirmation deletes it" do
+        said = %w[en fr].map do |locale|
+          get edit_admin_space_path(space, locale: locale)
+          page = Nokogiri::HTML(response.body)
+          button = page.at_css("input.btn-danger[name=commit]")
+          [page.at_css("span.text-danger").text, button["data-confirmation-message-value"]]
+        end
+
+        expect(said.first).to all(include("the second confirmation deletes the space"))
+        expect(said.first.first).to include("only when nothing is recorded for it any more", "deleted with it")
+        expect(said.last).to all(include("la deuxième confirmation supprime l'espace"))
+        expect(said.last.first).to include("que lorsque plus rien n'y est enregistré", "supprimés avec lui")
       end
     end
 
@@ -236,7 +265,17 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
       end
     end
 
-    describe "sub spaces" do
+    describe "sub spaces",
+      mutant_expression: %w[
+        Admin::SpacesController#create_sub_space
+        Admin::SpacesController#delete_sub_space
+        Admin::SpacesController#change_sub_space_default_public
+        Admin::SpacesController#update_sub_space
+        Admin::SpacesController#update_sub_space_limit
+        Admin::SpacesController#set_max_booking_duration
+        Admin::SpacesController#set_max_automatic_approval_hour
+        Admin::SpacesController*
+      ] do
       it "creates a sub space, with approval_required only when the param is '1'" do
         put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room B", approval_required: "1" }
         expect(response).to redirect_to(root_path)
@@ -254,7 +293,7 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room D", approval_required: "1" }
         expect(SubSpace.count).to eq(count)
         expect(flash[:notice]).to be_nil
-        expect(flash[:alert]).to eq("The sub space was not created. Name A name is required for the space")
+        expect(flash[:alert]).to eq("The sub space was not created. A name is required for the space")
       end
 
       it "alerts when the name is blank and 404s for an unknown space" do
@@ -279,6 +318,7 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
 
       describe "approval toggle", mutant_expression: "Admin::SpacesController#change_sub_space_approval" do
         it "refuses to switch to automatic without space contact info" do
+          create(:contact_info, space_id: create(:space).id)
           put admin_space_change_sub_space_approval_path(space_id: space.id, id: room.id)
           expect(response).to redirect_to(root_path)
           expect(flash[:alert]).to eq("Please add contact information for the associated space disabling automatic booking.")
@@ -375,6 +415,44 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(flash[:notice]).to eq("Sub Space deleted!")
         expect(SubSpace.exists?(room.id)).to be(false)
       end
+
+      it "creates a sub space that needs no approval when the box was not ticked" do
+        put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room E" }
+        expect(SubSpace.find_by!(name: "Room E").approval_required).to be(false)
+      end
+
+      it "asks for a name when a new or renamed sub space sends none" do
+        expect { put admin_space_create_sub_space_path(space_id: space.id) }.not_to change(SubSpace, :count)
+        expect(flash[:alert]).to eq("Please enter a name for the sub space")
+        patch admin_space_update_sub_space_path(space_id: space.id, id: room.id)
+        expect(flash[:alert]).to eq("Sub Space name cannot be blank.")
+        expect(room.reload.name).to eq("Room A")
+      end
+
+      it "reads an empty hours field as not entered" do
+        room.update!(maximum_booking_duration: 3)
+        missing = "Choose a sub space and enter the number of hours for the "
+        duration = admin_space_set_max_booking_duration_path(space_id: space.id, sub_space_id: room.id)
+        [{ max_hours: "" }, { max_hours: "", max_weekly_hours: "" }].each do |params|
+          patch duration, params: params
+          expect(response).to redirect_to(edit_admin_space_path(id: space.id))
+          expect(flash[:alert]).to eq("#{missing}limit you want to change.")
+        end
+        patch admin_space_set_max_automatic_approval_hour_path(space_id: space.id, sub_space_id: room.id),
+              params: { auto_approve_hours: "" }
+        expect(response).to redirect_to(edit_admin_space_path(id: space.id))
+        expect(flash[:alert]).to eq("#{missing}automatic approval limit.")
+        expect(room.reload.maximum_booking_duration).to eq(3)
+      end
+
+      it "sets the limit of the chosen sub space only, reading a leading zero as a decimal number" do
+        other = create(:sub_space, space: space, name: "Room B", maximum_booking_duration: 2)
+        patch admin_space_set_max_booking_duration_path(space_id: space.id, sub_space_id: room.id),
+              params: { max_hours: "08" }
+        expect(response).to redirect_to(edit_admin_space_path(id: space.id, anchor: "sub_space_area"))
+        expect(room.reload.maximum_booking_duration).to eq(8)
+        expect(other.reload.maximum_booking_duration).to eq(2)
+      end
     end
 
     describe "space attributes",
@@ -452,6 +530,22 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(SpaceManagerJoin.count).to eq(1)
       end
 
+      it "goes back to the list, or the page it came from, when no admin is chosen" do
+        patch add_space_manager_admin_spaces_path, params: { space_id: space.id, space_manager_id: -1 }
+        expect(response).to redirect_to(admin_spaces_path)
+        referer = "http://www.example.com/admin/spaces/#{space.id}/edit"
+        patch add_space_manager_admin_spaces_path, params: { space_id: space.id, space_manager_id: -1 },
+                                                   headers: { "HTTP_REFERER" => referer }
+        expect(response).to redirect_to(referer)
+        expect(SpaceManagerJoin.count).to eq(0)
+      end
+
+      it "says the manager is unknown when none is named" do
+        patch remove_space_manager_admin_spaces_path
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("Cannot find space manager")
+      end
+
       it "removes a manager, or alerts when the join is unknown" do
         join = SpaceManagerJoin.create!(user: manager, space: space)
         patch remove_space_manager_admin_spaces_path, params: { space_manager_join_id: join.id }
@@ -464,7 +558,13 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
       end
     end
 
-    describe "destroy (two-admin approval)", mutant_expression: "Admin::SpacesController#destroy" do
+    describe "destroy (two-admin approval)",
+      mutant_expression: %w[
+        Admin::SpacesController#destroy
+        Admin::SpacesController#advance_space_deletion
+        Admin::SpacesController#confirm_space_deletion
+        Admin::SpacesController#refuse_space_deletion_request
+      ] do
       # The route is DELETE /admin/spaces/:space_id/edit but the action reads params[:id].
       def destroy_space(input, id: space.id)
         delete admin_space_destroy_path(space_id: space.id), params: { id: id, admin_input: input }
@@ -472,6 +572,22 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
 
       it "rejects wrong confirmation text" do
         destroy_space("alpha")
+        expect(response).to redirect_to(admin_spaces_path)
+        expect(flash[:alert]).to eq("The text you typed does not match the space name, so nothing was deleted.")
+        expect(space.reload.destroy_admin_id).to be_nil
+      end
+
+      it "detaches only the deleted space's pi readers" do
+        other = create(:pi_reader, space: create(:space))
+        create(:pi_reader, space: space)
+        space.update!(destroy_admin_id: create(:user, :admin).id)
+        destroy_space("ALPHA")
+        expect(Space.exists?(space.id)).to be(false)
+        expect(other.reload.space_id).to be_present
+      end
+
+      it "asks for the confirmation text when none is sent" do
+        delete admin_space_destroy_path(space_id: space.id), params: { id: space.id }
         expect(response).to redirect_to(admin_spaces_path)
         expect(flash[:alert]).to eq("The text you typed does not match the space name, so nothing was deleted.")
         expect(space.reload.destroy_admin_id).to be_nil
@@ -509,6 +625,57 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(reader.reload.space_id).to eq(space.id)
       end
 
+      it "clears the admin's own pending request once the space has history" do
+        space.update!(destroy_admin_id: admin.id)
+        create(:event, space: space)
+
+        destroy_space("ALPHA")
+
+        expect(flash[:alert]).to eq("Cannot delete record because dependent events exist")
+        expect(space.reload.destroy_admin_id).to be_nil
+      end
+
+      # One record of each kind that keeps a space, with the name the message gives it.
+      history = {
+        "contact entries" => -> { create(:contact_info, space_id: space.id) },
+        "events" => -> { create(:event, space: space) },
+        "shadowing hours" => -> { create(:shadowing_hour, space: space) },
+        "kiosk sign-ins" => lambda do
+          user = create(:user)
+          KioskSignEvent.create!(actor: user, visitor: user, space: space, action: "sign_in", created_at: Time.current)
+        end,
+        "card reader logs" => -> { TapBoxLog.create!(event_type: TapBoxLog::INFO, message: "tap", space: space) },
+        "trainings first created for this space" => -> { create(:training, space_id: space.id) },
+        "keys" => -> { create(:key, :regular_key_type, space: space) },
+        "key requests" => -> { create(:key_request, :all_questions_answered, space: space) },
+        "old staff shifts" => lambda do
+          Shift.create!(space_id: space.id, start_datetime: 1.day.ago, end_datetime: 1.hour.ago)
+        end
+      }
+
+      history.each do |name, make|
+        it "refuses both the request and the confirmation while the space has #{name}, and changes nothing" do
+          record = instance_exec(&make)
+          reader = create(:pi_reader, space: space)
+
+          refusal = "Cannot delete record because dependent #{name} exist"
+
+          destroy_space("ALPHA")
+          expect(flash[:alert]).to eq(refusal)
+          expect(space.reload.destroy_admin_id).to be_nil
+
+          space.update!(destroy_admin_id: admin.id)
+          sign_in_as(:admin)
+          expect { destroy_space("ALPHA") }.not_to(change { [Space.count, SubSpace.count, record.reload.attributes] })
+
+          expect(response).to redirect_to(admin_spaces_path)
+          expect(flash[:alert]).to eq("The space was not deleted. #{refusal}")
+          expect(flash[:notice]).to be_nil
+          expect(space.reload.destroy_admin_id).to be_nil
+          expect(reader.reload.space_id).to eq(space.id)
+        end
+      end
+
       it "records no request and says why when the space no longer saves (a blank name stored earlier)" do
         space.update_columns(name: "")
 
@@ -516,7 +683,7 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
 
         expect(response).to redirect_to(admin_spaces_path)
         expect(flash[:notice]).to be_nil
-        expect(flash[:alert]).to eq("The deletion request was not recorded. Name A name is required for the space")
+        expect(flash[:alert]).to eq("The deletion request was not recorded. A name is required for the space")
         expect(space.reload.destroy_admin_id).to be_nil
       end
 
@@ -534,6 +701,30 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         put update_staff_needed_calendars_admin_spaces_path, params: { space_id: space_id }.merge(extra)
       end
 
+      it "queues a download of the space's links once they are saved, and nothing when they are refused" do
+        expect { save_calendars(staff_needed_calendar: [url]) }
+          .to have_enqueued_job(ImportedCalendarRefreshJob).with(space_id: space.id.to_s)
+        expect { save_calendars(staff_needed_calendar: [url], staff_needed_calendar_role: ["bogus"]) }
+          .not_to have_enqueued_job(ImportedCalendarRefreshJob)
+      end
+
+      it "forgets a remembered failure of the links saved again, so the next load downloads them" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        link = "https://new.test/a.ics"
+        empty = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+        stub_request(:get, link).to_return({ status: 500 }, { body: empty })
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).to be_failed
+
+        save_calendars(staff_needed_calendar: [link])
+
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).not_to be_failed
+      end
+
+      it "answers a value that is not a text as any other link" do
+        save_calendars(staff_needed_calendar: [{ link: "x" }])
+        expect(flash[:notice]).to eq("Calendars updated successfully.")
+      end
+
       it "alerts when space_id is missing" do
         put update_staff_needed_calendars_admin_spaces_path
         expect(response).to redirect_to(root_path)
@@ -549,6 +740,45 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(StaffNeededCalendar.exists?(old.id)).to be(false)
         expect(StaffNeededCalendar.where(space: space).count).to eq(1)
         expect(StaffNeededCalendar.last).to have_attributes(calendar_url: url, name: "Cal", color: "#112233", role: nil)
+      end
+
+      it "replaces the calendars of the chosen space only" do
+        elsewhere = StaffNeededCalendar.create!(space: create(:space), calendar_url: "https://old.test/other.ics")
+        save_calendars(staff_needed_calendar: [url])
+        expect(StaffNeededCalendar.exists?(elsewhere.id)).to be(true)
+        expect(StaffNeededCalendar.where(space: space).map(&:calendar_url)).to eq([url])
+      end
+
+      it "keeps the calendars after a blank url, and takes one opening-hours calendar" do
+        save_calendars(staff_needed_calendar: ["", url], staff_needed_calendar_name: ["", "Hours"],
+                       staff_needed_calendar_role: ["", "open_hours"])
+        expect(flash[:notice]).to eq("Calendars updated successfully.")
+        expect(StaffNeededCalendar.where(space: space).map { |c| [c.name, c.role] }).to eq([["Hours", "open_hours"]])
+      end
+
+      it "stores nothing when the space field is empty" do
+        expect { save_calendars(space_id: "", staff_needed_calendar: [url]) }.not_to change(StaffNeededCalendar, :count)
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(I18n.t("errors.admin.spaces.calendar_space_missing", locale: :en))
+      end
+
+      it "goes back to the page it came from, whether the calendars were saved or not" do
+        referer = "http://www.example.com/admin/spaces/#{space.id}/edit"
+        [{ staff_needed_calendar: [url] }, { space_id: "" },
+         { staff_needed_calendar: [url], staff_needed_calendar_role: ["bogus"] },
+         { staff_needed_calendar: [url, url], staff_needed_calendar_role: %w[open_hours open_hours] }].each do |params|
+          put update_staff_needed_calendars_admin_spaces_path, params: { space_id: space.id }.merge(params),
+                                                               headers: { "HTTP_REFERER" => referer }
+          expect(response).to redirect_to(referer)
+        end
+      end
+
+      it "goes home after a refusal when the page it came from is unknown" do
+        [{ space_id: "" }, { staff_needed_calendar: [url], staff_needed_calendar_role: ["bogus"] },
+         { staff_needed_calendar: [url, url], staff_needed_calendar_role: %w[open_hours open_hours] }].each do |params|
+          put update_staff_needed_calendars_admin_spaces_path, params: { space_id: space.id }.merge(params)
+          expect(response).to redirect_to(root_path)
+        end
       end
 
       it "clears everything when saved with no urls" do

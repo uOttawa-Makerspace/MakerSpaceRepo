@@ -1,0 +1,171 @@
+# What broke a rule of spec/config/schema_rules_spec.rb when the rule was written, each line with why. A line goes
+# when its case is fixed (the spec fails for a line that no longer matches), and a new line is an edited check: say why
+# in the pull request. "to decide" marks a case where it is not settled whether it should be fixed.
+# "Schema checks" in doc/maintenance.md.
+primary_key:
+  job_options_types: "link table made without a key"
+  job_orders_services: "link table made without a key"
+  questions_trainings: "link table made without a key"
+  repositories_users: "link table made without a key"
+  shifts_users: "link table made without a key"
+  spaces_trainings: "link table made without a key"
+  training_sessions_users: "link table made without a key"
+  uni_programs: "imported list of programs, loaded without a key"
+
+foreign_key_index:
+  google_calendar_pending_changes.shadowing_hour_id: "stands fourth in the unique identity index only"
+  order_items.order_id: "no index yet"
+  order_items.proficient_project_id: "no index yet"
+  orders.order_status_id: "no index yet"
+  "payment_ledger_entries.provider,provider_ref,reversed_entry_id,reversed_entry_kind": "the unique index on reversed_entry_id already finds the one row"
+
+foreign_key:
+  api_refresh_tokens.replaced_by_id: "left without a key on purpose: pruning may delete a successor while the replaced token is kept"
+  booking_status_reconciliations.now_booking_status_id: "history: keeps the id of a row that may be gone"
+  booking_status_reconciliations.sub_space_booking_id: "history: keeps the id of a row that may be gone"
+  booking_status_reconciliations.was_booking_status_id: "history: keeps the id of a row that may be gone"
+  counter_recount_corrections.row_id: "id in one of several tables, named beside it"
+  google_calendar_pending_changes.event_id: "a removal waits for Google after its event is deleted"
+  job_orders.job_order_quote_id: "points into job_order_quotes, which is archived out of the app schema"
+  job_orders.legacy_print_order_id: "points into print_orders, which is archived out of the app schema"
+  job_task_quote_repairs.job_task_quote_id: "record of a data change: keeps the id of a row that may be gone"
+  job_task_restorations.job_task_id: "record of a data change: keeps the id of a row that may be gone"
+  job_task_restorations.job_task_quote_id: "record of a data change: keeps the id of a row that may be gone"
+  learning_module_tracks_merged.keeper_id: "record of a data change: keeps the id of a row that may be gone"
+  learning_module_tracks_merged.merged_id: "id of a row the merge removed"
+  membership_duplicate_closures.kept_membership_id: "the record outlives a membership deleted with its user"
+  membership_duplicate_closures.membership_id: "the record outlives a membership deleted with its user"
+  nullified_references.row_id: "id in one of several tables, named beside it"
+  payment_checkout_backfills.locker_rental_id: "record of a data change: keeps the id of a row that may be gone"
+  payment_checkout_backfills.payment_checkout_id: "record of a data change: keeps the id of a row that may be gone"
+  payment_ledger_backfills.locker_payment_id: "record of a data change: keeps the id of a row that may be gone"
+  payment_ledger_backfills.payment_ledger_entry_id: "record of a data change: keeps the id of a row that may be gone"
+  questions.training_id: "to decide: an old column; a question now has its trainings through questions_trainings"
+  recurrence_rule_rewrites.record_id: "id in one of several tables, named beside it"
+  restored_rows.parent_id: "id in one of several tables, named beside it"
+  restored_rows.category_option_id: "record of a data change: keeps the id of a row that may be gone"
+  restored_rows.row_id: "id in one of several tables, named beside it"
+  spaces.destroy_admin_id: "to decide: the admin who asked to delete the space, a user with no key"
+  sub_space_booking_status_settlements.sub_space_booking_id: "history: keeps the id of a row that may be gone"
+  training_sessions_users.training_session_id: "a real reference with no key yet"
+  training_skill_list_changes.training_id: "history: keeps the id of a row that may be gone"
+  unhashed_password_replacements.user_id: "the record outlives a deleted account"
+  volunteer_hour_date_backfills.volunteer_hour_id: "record of a data change: keeps the id of a row that may be gone"
+  volunteer_task_join_duplicate_endings.kept_join_id: "record of a data change: keeps the id of a row that may be gone"
+  volunteer_task_join_duplicate_endings.old_state_changed_by_id: "record of a data change: keeps the id of a row that may be gone"
+  volunteer_task_join_duplicate_endings.volunteer_task_join_id: "record of a data change: keeps the id of a row that may be gone"
+  volunteer_task_join_state_changes.volunteer_task_join_id: "record of a data change: keeps the id of a row that may be gone"
+
+# A column may be wider than its key (bigint beside the integer keys of the old tables).
+foreign_key_type: {}
+
+# Each is the start of a longer index of its table.
+redundant_index:
+  announcement_dismisses.index_announcement_dismisses_on_user_id: "starts the same as a longer index"
+  job_task_quote_options.index_job_task_quote_options_on_job_task_quote_id: "starts the same as a longer index"
+  lab_sessions.index_lab_sessions_on_user_id: "starts the same as a longer index"
+  likes.index_likes_on_user_id: "starts the same as a longer index"
+  programs.index_programs_on_user_id: "starts the same as a longer index"
+  repositories.index_repositories_on_user_id: "starts the same as a longer index"
+  staff_spaces.index_staff_spaces_on_user_id: "starts the same as a longer index"
+  upvotes.index_upvotes_on_user_id: "starts the same as a longer index"
+  volunteer_task_joins.index_volunteer_task_joins_on_volunteer_task_id: "starts the same as a longer index"
+  walk_in_safety_sheets.index_walk_in_safety_sheets_on_user_id: "starts the same as a longer index"
+
+not_validated:
+  repositories_users.fk_rails_60ca176a9d: "a row points at a project that is gone"
+  volunteer_hours.volunteer_hours_date_of_task_present_check: "added NOT VALID: older hours have no date of task"
+
+# Grouped by table: each of these columns may be empty today.
+boolean_not_null:
+  announcements: { reason: "made without NOT NULL", columns: [active] }
+  answers: { reason: "made without NOT NULL", columns: [correct] }
+  cc_moneys: { reason: "made without NOT NULL", columns: [linked] }
+  certifications: { reason: "made without NOT NULL", columns: [active] }
+  chat_messages: { reason: "made without NOT NULL", columns: [is_read] }
+  contact_infos: { reason: "made without NOT NULL", columns: [show_hours] }
+  design_days:
+    {
+      reason: "made without NOT NULL",
+      columns: [is_live, show_floorplans, show_floorplans_day2],
+    }
+  events: { reason: "made without NOT NULL", columns: [draft] }
+  exam_responses: { reason: "made without NOT NULL", columns: [correct] }
+  helps:
+    {
+      reason: "empty when the box is not ticked, and on rows saved before the column",
+      columns: [share_email],
+    }
+  job_orders: { reason: "made without NOT NULL", columns: [is_deleted] }
+  job_service_groups: { reason: "made without NOT NULL", columns: [multiple] }
+  job_services: { reason: "made without NOT NULL", columns: [user_created] }
+  lockers: { reason: "made without NOT NULL", columns: [staff_only] }
+  printer_sessions: { reason: "made without NOT NULL", columns: [in_use] }
+  printer_types: { reason: "made without NOT NULL", columns: [available] }
+  printers: { reason: "made without NOT NULL", columns: [maintenance] }
+  proficient_projects:
+    { reason: "made without NOT NULL", columns: [has_project_kit, is_virtual] }
+  programs: { reason: "made without NOT NULL", columns: [active] }
+  project_kits: { reason: "made without NOT NULL", columns: [delivered] }
+  repositories:
+    { reason: "made without NOT NULL", columns: [deleted, featured] }
+  shifts: { reason: "made without NOT NULL", columns: [pending] }
+  staff_availabilities:
+    { reason: "made without NOT NULL", columns: [recurring] }
+  sub_space_bookings:
+    { reason: "made without NOT NULL", columns: [blocking, public] }
+  sub_spaces:
+    {
+      reason: "made without NOT NULL",
+      columns: [approval_required, default_public],
+    }
+  trainings: { reason: "made without NOT NULL", columns: [has_badge] }
+  uoeng_profiles:
+    {
+      reason: "empty on purpose: the service may not answer it",
+      columns: [current_semester, full_time],
+    }
+  upvotes: { reason: "made without NOT NULL", columns: [downvote] }
+  user_booking_approvals:
+    {
+      reason: "empty meant pending before the status column; the model fills it now",
+      columns: [approved],
+    }
+  users:
+    {
+      reason: "made without NOT NULL",
+      columns:
+        [
+          active,
+          booking_approval,
+          confirmed,
+          flagged,
+          locked,
+          read_and_accepted_waiver_form,
+          terms_and_conditions,
+        ],
+    }
+  volunteer_hours:
+    { reason: "empty on purpose: not decided yet", columns: [approval] }
+  volunteer_task_join_duplicate_endings:
+    { reason: "a copy of a value that could be empty", columns: [old_active] }
+  volunteer_task_joins: { reason: "made without NOT NULL", columns: [active] }
+  volunteer_task_requests:
+    { reason: "empty on purpose: not decided yet", columns: [approval] }
+  walk_in_safety_sheets:
+    { reason: "made without NOT NULL", columns: [is_minor] }
+
+timestamps_not_null: {}
+
+no_float:
+  popular_hours.mean: "an average of counts, not money"
+  popular_hours.previous_mean: "an average of counts, not money"
+
+unique_link:
+  job_options_types: "no unique index over the pair yet"
+  job_orders_services: "no unique index over the pair yet"
+  questions_trainings: "no unique index over the pair yet"
+  repositories_users: "no unique index over the pair yet"
+  shifts_users: "no unique index over the pair yet"
+  spaces_trainings: "no unique index over the pair yet"
+  training_sessions_users: "no unique index over the pair yet"

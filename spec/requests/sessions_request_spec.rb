@@ -799,7 +799,8 @@ RSpec.describe "Sessions (HTTP contract)", type: :request, mutant_expression: "S
     end
   end
 
-  describe "last_seen_at (ApplicationController#set_last_seen_at)" do
+  describe "last_seen_at (ApplicationController#set_last_seen_at)",
+    mutant_expression: "ApplicationController#set_last_seen_at" do
     it "is set on the first request after login" do
       login!(user)
       expect(user.reload.last_seen_at).to be_nil

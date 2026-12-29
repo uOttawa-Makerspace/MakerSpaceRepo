@@ -4,6 +4,12 @@ class StaffExternalUnavailability < ApplicationRecord
   validates :ics_url, presence: true
   validate :ics_url_is_fetchable, if: -> { ics_url.present? }
 
+  # Those of staff and admins, whose calendars the pages show; a deleted account is not one.
+  scope :of_current_staff, -> { where(user_id: User.staff.select(:id)) }
+
+  # The distinct links of these records.
+  def self.links = pluck(:ics_url).uniq
+
   # The name the pages show for the linked calendar of `owner_name`.
   def self.display_name_for(owner_name) = "#{owner_name} External Unavailability"
 

@@ -6,8 +6,8 @@ require "rails_helper"
 # at the original (there is no Make model). This is also where the repository's
 # GitHub columns are copied; no GitHub HTTP call is made anywhere in the flow.
 #
-# Gates: `signed_in`; the original is looked up by (owner username, id) via
-# Repository's default_scope, so soft-deleted originals are not found.
+# Gates: `signed_in`; the original is looked up by id via Repository's default_scope, so soft-deleted
+# originals are not found; then its password; then the owner's name in the address.
 RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "MakesController*" do
   include ContentSpecHelpers
 
@@ -53,6 +53,52 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
       original.update_columns(deleted: true)
       content_login!(maker)
       get makes_new_path(owner.username, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "of a project whose owner is gone", mutant_expression: "MakesController#set_repository" do
+    let(:ownerless) { Repository::OWNERLESS_ADDRESS_NAME }
+
+    before do
+      content_login!(maker)
+      owner.update_columns(deleted: true)
+    end
+
+    it "shows the form at the project's own address and stores the make" do
+      get makes_new_path(ownerless, original.id)
+      expect(response).to have_http_status(:ok)
+
+      expect { post makes_create_path(ownerless, original.id), params: make_params }
+        .to change(Repository, :count).by(1)
+      expect(Repository.unscoped.order(:id).last).to have_attributes(make_id: original.id, user_id: maker.id)
+    end
+
+    it "answers 404 under any other name, the gone owner's included" do
+      get makes_new_path(owner.username, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "still asks for the password of a private one, and hides a deleted one" do
+      original.update_columns(share_type: "private")
+      get makes_new_path(ownerless, original.id)
+      expect(response).to redirect_to(password_entry_repository_path(ownerless, original.id))
+
+      original.update_columns(share_type: "public", deleted: true)
+      get makes_new_path(ownerless, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "the owner's name in the address",
+    mutant_expression: ["MakesController#set_repository", "SessionsController#require_owner_address"] do
+    it "is matched whatever the case, and the project needs no other" do
+      content_login!(maker)
+
+      get makes_new_path(owner.username.upcase, original.id)
+      expect(response).to have_http_status(:ok)
+
+      get makes_new_path(Repository::OWNERLESS_ADDRESS_NAME, original.id)
       expect(response).to have_http_status(:not_found)
     end
   end
@@ -226,7 +272,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
         .not_to change(Repository, :count)
       expect(response).to have_http_status(:ok)
       expect(flash[:alert]).to start_with("The make was not saved.")
-      expect(flash[:alert]).to include("Photos")
+      expect(flash[:alert]).to include("A project must have between 1 and 10 photos")
       expect(original.reload.make).to eq(0)
       expect(maker.reload.reputation).to eq(0)
     end
@@ -236,7 +282,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
       expect { post makes_create_path(owner.username, original.id), params: make_params(title: "") }
         .not_to change(Repository, :count)
       expect(response).to have_http_status(:ok)
-      expect(flash[:alert]).to eq("The make was not saved. Title Project title is required.")
+      expect(flash[:alert]).to eq("The make was not saved. Project title is required.")
       expect(original.reload.make).to eq(0)
     end
 
@@ -277,6 +323,25 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
         expect { post makes_create_path(owner.username, secret.id), params: secret_params }
           .not_to change(Repository, :count)
         expect(response).to redirect_to(password_entry_repository_path(owner.username, secret.id))
+      end
+
+      it "checks a project in the same order as its own pages" do
+        content_login!(maker)
+        [owner.username, "somebody-else"].each do |name|
+          get makes_new_path(name, secret.id)
+          expect(response).to redirect_to(password_entry_repository_path(name, secret.id))
+          expect { post makes_create_path(name, secret.id), params: secret_params }.not_to change(Repository, :count)
+          expect(response).to redirect_to(password_entry_repository_path(name, secret.id))
+        end
+      end
+
+      it "answers 404 under another name once the project is open to the caller" do
+        content_login!(owner)
+        get makes_new_path("somebody-else", secret.id)
+        expect(response).to have_http_status(:not_found)
+        expect { post makes_create_path("somebody-else", secret.id), params: secret_params }
+          .not_to change(Repository, :count)
+        expect(response).to have_http_status(:not_found)
       end
 
       it "lets the owner, a collaborator, admin and a user who entered the password make it" do

@@ -67,11 +67,15 @@ RSpec.describe "Repository attachments on update", type: :request do
       expect(repo.reload.repo_files.count).to eq(2)
     end
 
-    it "drops the removed file from the downloadable zip" do
-      update_repo(repo_files_attributes: { "0" => { id: removed.id, _destroy: "1" } })
-      get download_files_repositories_path(owner.username, repo.reload.id)
-      names = Zip::File.open_buffer(StringIO.new(response.body)).map(&:name)
-      expect(names).to eq(["kept.pdf"])
+    context "with the download cache" do
+      include_context "own zip cache folder"
+
+      it "drops the removed file from the downloadable zip" do
+        update_repo(repo_files_attributes: { "0" => { id: removed.id, _destroy: "1" } })
+        get download_files_repositories_path(owner.username, repo.reload.id)
+        names = Zip::File.open_buffer(StringIO.new(response.body)).map(&:name)
+        expect(names).to eq(["kept.pdf"])
+      end
     end
   end
 

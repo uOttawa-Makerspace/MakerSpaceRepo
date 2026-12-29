@@ -17,9 +17,10 @@ class Admin::CcMoneyPurchaseEmailsController < AdminAreaController
 
   private
 
-  # The generation was raised under the row lock, so this token replaces every link sent before.
+  # The generation was raised under the row lock, so this link replaces every link sent before.
   def send_claim_mail(cc_money)
-    MsrMailer.send_cc_money_email(cc_money.purchaser_email, cc_money.cc, cc_money.claim_token).deliver_later
+    link = MailedLink.request(cc_money, :cc_claim)
+    MsrMailer.send_cc_money_email(cc_money.purchaser_email, cc_money.cc, link).deliver_later
   end
 
   def corrected_notice(cc_money)

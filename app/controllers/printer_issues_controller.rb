@@ -5,14 +5,17 @@ class PrinterIssuesController < StaffAreaController
   before_action :ensure_admin, only: :update_notification_email
 
   def index
-    @issues = PrinterIssue.includes(:reporter).order(:printer_id)
+    @issues = PrinterIssue.order(:printer_id)
     @issues_summary = PrinterIssue.group_by_summary(@issues.filter(&:active))
 
     @maintenance_email = Setting.maintenance_email
 
     respond_to do |format|
-      format.html { preload_printers(@issues) }
+      format.html do
+        preload_for_list({ printer: :printer_type }, :display_reporter)
+      end
       format.json do
+        preload_for_list(:reporter)
         render json: {
           issues: @issues.map do |issue|
             {
@@ -118,9 +121,10 @@ class PrinterIssuesController < StaffAreaController
 
   private
 
-  # The page names each issue's printer; the JSON list does not, so only the page loads them.
-  def preload_printers(issues)
-    ActiveRecord::Associations::Preloader.new(records: issues.to_a, associations: { printer: :printer_type }).call
+  # Loaded onto the records already read for the summary, so the summary shares them. The page names each issue's
+  # printer and shows deleted reporters (:display_reporter); the JSON list names no printer and leaves them out.
+  def preload_for_list(*associations)
+    ActiveRecord::Associations::Preloader.new(records: @issues.to_a, associations: associations).call
   end
 
   def printer_issue_params

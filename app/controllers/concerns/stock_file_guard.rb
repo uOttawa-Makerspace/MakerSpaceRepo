@@ -10,7 +10,8 @@
 # Any other file is served as before.
 #
 # The controllers inherit from ActionController::Base, not ApplicationController, so the session user
-# is read here, through the same SessionAuthenticator rule as DirectUploadAuthentication. The filter
+# is read here, through the same SessionAuthenticator rule as DirectUploadAuthentication (an admin's
+# previewed role, RolePreview, applies as on the pages). The filter
 # is prepended so it runs before the proxy controllers switch the session off.
 #
 # Cost: one primary-key lookup of the blob (the engine looks it up again afterwards: the filter has to run
@@ -64,6 +65,6 @@ module StockFileGuard
     return false if session[:user_id].blank?
 
     user = User.find_by(id: session[:user_id])
-    SessionAuthenticator.valid_for?(session, user) && user.admin?
+    SessionAuthenticator.valid_for?(session, user) && RolePreview.apply(session, user).admin?
   end
 end

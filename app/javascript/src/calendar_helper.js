@@ -384,7 +384,7 @@ function showForm(id, shown, action) {
   form.style.display = shown ? "block" : "none";
 }
 
-// The start of the clicked occurrence for deletion: its instant as the feed
+// The start of the clicked occurrence, to delete or replace it: its instant as the feed
 // sent it (unavailabilities) or as the calendar draws it (events).
 function deletionStart(eventImpl) {
   return (
@@ -399,9 +399,11 @@ function showDeletion(recordPath, repeats, startDate) {
   ["delete_following_form", "delete_all_form"].forEach((id) => {
     byId(id).style.display = repeats ? "block" : "none";
   });
-  document.querySelectorAll(".delete_start_date").forEach((input) => {
-    input.value = startDate;
-  });
+  document
+    .querySelectorAll(".delete_start_date, .occurrence_start")
+    .forEach((input) => {
+      input.value = startDate;
+    });
   ["delete_single_form", "delete_following_form", "delete_all_form"].forEach(
     (id) => (byId(id).action = `${recordPath}/delete_with_scope`),
   );

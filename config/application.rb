@@ -23,6 +23,10 @@ module MakerSpaceRepo
     # (User#deactivated_at, OrderItem#proficient_project_id, WalkInSafetySheet#supervisor_names and #supervisor_contacts).
     config.active_record.raise_on_assign_to_attr_readonly = true
 
+    # Lets a locale file set how an attribute's errors read in full: the whole sentences listed in
+    # config/locales/model-error-sentences.yml are shown without the attribute's name in front.
+    config.active_model.i18n_customize_full_message = true
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
@@ -67,4 +71,11 @@ module MakerSpaceRepo
     # config.i18n.load_path += Dir[Rails.root.join('my', 'locales', '*.{rb,yml}').to_s]
     # config.i18n.default_locale = :de
   end
+end
+
+# The test environment has made-up credentials (config/test_credentials.rb). Set here rather than in
+# config/environments/test.rb, which a rake task has not loaded yet when it reads database.yml.
+if Rails.env.test?
+  require_relative "test_credentials"
+  Rails.application.credentials = TestCredentials.new
 end

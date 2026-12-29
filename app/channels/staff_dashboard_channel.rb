@@ -72,7 +72,7 @@ class StaffDashboardChannel < ApplicationCable::Channel
       space: space,
       signed_in_users: signed_in_users,
       unlinked_cards: space.unlinked_cards_for(signed_in_users),
-      signed_out_users: space.recently_signed_out_users_with_history
+      signed_out_users: space.recently_signed_out_users
     }
   end
 end

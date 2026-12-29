@@ -7,7 +7,8 @@ require "rails_helper"
 
 RSpec.describe "StaffSpaces",
   type: :request,
-  mutant_expression: ["StaffSpacesController*", "StaffSpacesController#bulk_add_users"] do
+  mutant_expression: ["StaffSpacesController*", "StaffSpacesController#bulk_add_users",
+                      "User.promote_and_add_spaces!", "User.promote_to_staff!"] do
   include SpacesSpecHelpers
 
   let!(:space_a) { create(:space) }

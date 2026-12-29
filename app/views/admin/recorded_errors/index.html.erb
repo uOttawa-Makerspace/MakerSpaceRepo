@@ -1,0 +1,54 @@
+<% provide(:title, t('admin_pages.recorded_errors.title')) %>
+<section>
+  <div class="pb-4">
+    <h2 class="fw-bold py-3 text-center"><%= t('admin_pages.recorded_errors.title') %></h2>
+    <p class="text-center"><%= t('admin_pages.recorded_errors.intro') %></p>
+
+    <%= form_with url: admin_recorded_errors_path, method: :get, class: 'input-group mb-4' do %>
+      <%= label_tag :reference, t('admin_pages.recorded_errors.reference'), class: 'visually-hidden' %>
+      <%= text_field_tag :reference, @reference, placeholder: t('admin_pages.recorded_errors.reference'), class: 'form-control', autocomplete: 'off' %>
+      <%= submit_tag t('admin_pages.recorded_errors.search'), name: nil, class: 'btn btn-primary' %>
+    <% end %>
+
+    <h3 class="h5">
+      <%= @reference ? t('admin_pages.recorded_errors.matching', reference: @reference) : t('admin_pages.recorded_errors.latest', count: RecordedError::LATEST_COUNT) %>
+    </h3>
+
+    <% if @recorded_errors.empty? %>
+      <p><%= @reference ? t('admin_pages.recorded_errors.none_matching') : t('admin_pages.recorded_errors.empty') %></p>
+    <% else %>
+      <div class="table-responsive">
+        <table class="table table-striped">
+          <thead class="table-primary">
+            <tr>
+              <th><%= t('admin_pages.recorded_errors.occurred_at') %></th>
+              <th><%= t('admin_pages.recorded_errors.reference') %></th>
+              <th><%= t('admin_pages.recorded_errors.error') %></th>
+              <th><%= t('admin_pages.recorded_errors.request') %></th>
+              <th><%= t('admin_pages.recorded_errors.user') %></th>
+              <th><%= t('admin_pages.recorded_errors.handled') %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @recorded_errors.each do |recorded_error| %>
+              <tr>
+                <td class="text-nowrap"><%= l(recorded_error.occurred_at, format: :admin_date_seconds) %></td>
+                <td><code><%= recorded_error.reference %></code></td>
+                <td><strong><%= recorded_error.error_class %></strong><br><%= recorded_error.message %></td>
+                <td><code><%= recorded_error.http_method %> <%= recorded_error.path %></code><br><%= recorded_error.source %></td>
+                <td>
+                  <% if recorded_error.user %>
+                    <%= link_to recorded_error.user.username, admin_user_path(recorded_error.user) %><%= render DeletedAccountBadgeComponent.new(user: recorded_error.user) %>
+                  <% else %>
+                    <%= t('admin_pages.recorded_errors.no_user') %>
+                  <% end %>
+                </td>
+                <td><%= recorded_error.handled? ? t('admin_pages.recorded_errors.handled_yes') : t('admin_pages.recorded_errors.handled_no') %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </div>
+</section>

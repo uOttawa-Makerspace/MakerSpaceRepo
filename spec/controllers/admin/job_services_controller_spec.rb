@@ -8,6 +8,11 @@ RSpec.describe Admin::JobServicesController, type: :controller do
     session[:user_id] = admin.id
   end
 
+  # The record the form is shown with again.
+  def assigns_service
+    controller.instance_variable_get(:@job_service)
+  end
+
   describe "GET #new" do
     it "returns 200" do
       get :new
@@ -52,22 +57,23 @@ RSpec.describe Admin::JobServicesController, type: :controller do
   end
 
   describe "PATCH #update when the edit is refused" do
-    it "alerts, creates no copy and keeps the service live and unchanged" do
+    it "shows the errors, creates no copy and keeps the service live and unchanged" do
       patch :update, params: { id: job_service.id, job_service: { name: "" } }
 
-      expect(response).to redirect_to(settings_job_orders_path)
-      expect(flash[:alert]).to start_with("The service was not updated.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(assigns_service.errors.full_messages).to include("Name This field is required.")
       expect(JobService.count).to eq(1)
       expect(job_service.reload).to have_attributes(is_deleted: false, name: job_service.name)
     end
 
-    it "alerts and keeps one live service when the old row is refused" do
+    it "shows the errors and keeps one live service when the old row is refused" do
       job_service.files.attach(io: StringIO.new("hello"), filename: "a.txt", content_type: "text/plain")
       job_service.files.first.blob.update_columns(content_type: "image/png") # rubocop:disable Rails/SkipsModelValidations
 
       patch :update, params: { id: job_service.id, job_service: { internal_price: 12 } }
 
-      expect(flash[:alert]).to start_with("The service was not updated.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(assigns_service.errors[:files]).to be_present
       expect(JobService.not_deleted.pluck(:id)).to eq([job_service.id])
       expect(job_service.reload.internal_price).to eq(10)
     end

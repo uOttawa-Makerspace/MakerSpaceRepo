@@ -17,6 +17,9 @@ class User < ApplicationRecord
   include SniffedUploadValidation
   include DateRangeFilterable
   include SearchableByText
+  include MailedLinks
+  include EmailRequests
+  include Flaggable
 
   # ============================================
   # Constants
@@ -64,6 +67,8 @@ class User < ApplicationRecord
   ROLES = %w[regular_user admin staff volunteer].freeze
   # Roles an admin may assign from the admin screen or the API, in display order.
   ASSIGNABLE_ROLES = %w[admin staff regular_user volunteer].freeze
+  # Roles an admin may preview the site as (RolePreview).
+  PREVIEWABLE_ROLES = %w[staff regular_user].freeze
 
   # Raised by User.change_roles! when the change would leave no usable admin.
   class LastAdminError < StandardError; end
@@ -142,15 +147,18 @@ class User < ApplicationRecord
            class_name: 'Certification',
            foreign_key: 'demotion_staff_id'
   has_many :lab_sessions
+  has_many :tap_box_logs # history: see the note above :certifications
   has_many :project_proposals
   has_many :project_joins, dependent: :destroy
   has_many :printer_sessions # history: see the note above :certifications
 
   # The printer sessions this user has in use, oldest first, with their printer loaded (the staff dashboard's
-  # Assigned Printers column).
-  def printer_sessions_in_use
-    printer_sessions.where(in_use: true).includes(printer: :printer_type).order(:id)
-  end
+  # Assigned Printers column). An association, so that column preloads them for all its rows.
+  has_many :printer_sessions_in_use,
+           -> { where(in_use: true).includes(printer: :printer_type).order(:id) },
+           class_name: "PrinterSession",
+           inverse_of: :user,
+           dependent: nil
 
   has_many :volunteer_hours
   has_many :volunteer_tasks
@@ -193,6 +201,8 @@ class User < ApplicationRecord
   # Booking access requests this user made, the ones this user (as staff) approved, and the ones
   # this user answered (approved, declined or revoked).
   has_many :user_booking_approvals, inverse_of: :user
+  # The change history of this account (record_change!). Kept for good: an account with history is never destroyed.
+  has_many :admin_changes, foreign_key: :subject_id, inverse_of: :subject, dependent: :restrict_with_exception
   has_many :approved_booking_requests, class_name: 'UserBookingApproval', foreign_key: :staff_id, inverse_of: :staff
   has_many :decided_booking_requests, class_name: 'UserBookingApproval', foreign_key: :decided_by_id,
                                       inverse_of: :decided_by
@@ -202,6 +212,9 @@ class User < ApplicationRecord
   has_many :staff_external_unavailabilities, dependent: :destroy
   has_many :walk_in_safety_sheets
   has_many :memberships, dependent: :destroy
+  # History, read by the admin user inspection: see the note above :certifications.
+  has_many :sub_space_bookings
+  has_many :help_requests, class_name: 'Help'
   
   has_and_belongs_to_many :repositories
   # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
@@ -330,6 +343,8 @@ class User < ApplicationRecord
   normalizes :email, with: ->(email) { email.strip.downcase }
   # A blank form field means no id, so an older student row without one is not seen as changed.
   normalizes :student_id, with: ->(student_id) { student_id.strip.presence }
+  # A name is words with single spaces between them.
+  normalizes :name, with: ->(name) { name.squish }
 
   before_validation :translate_faculty
 
@@ -379,6 +394,7 @@ class User < ApplicationRecord
 
       request.approve!(by: by)
       update!(booking_approval: true)
+      record_change!(:booking_access_approved, by, request_id: request.id)
       request.id
     end
   end
@@ -391,6 +407,10 @@ class User < ApplicationRecord
     with_lock do
       approval.reload.deny!(by: by, reason: reason)
       revoke_booking_access(by: by, reason: reason) if approval.revoked?
+      if approval.saved_change_to_status?
+        action = approval.revoked? ? :booking_access_revoked : :booking_access_declined
+        record_change!(action, by, request_id: approval.id)
+      end
       approval
     end
   end
@@ -418,7 +438,7 @@ class User < ApplicationRecord
   def self.email_shape_error(address)
     probe = new
     EmailValidator.new(attributes: [:email], typo_check: false).validate_each(probe, :email, address)
-    probe.errors.full_messages_for(:email).to_sentence.presence
+    ErrorSentences.join(probe.errors.full_messages_for(:email)).presence
   end
 
   REPORT_FACULTY_LABELS = { '' => 'None', 'Génie' => 'Engineering' }.freeze
@@ -491,9 +511,10 @@ class User < ApplicationRecord
   EMAIL_CHANGE_VERIFIER = -> { Rails.application.message_verifier(:email_change) }
 
   # purpose-scoped, expiring reset token that dies with the
-  # password it was issued for (the digest changes on every reset).
+  # password it was issued for (the digest changes on every reset)
+  # and with the email address it was mailed to (letter case aside). The token holds a keyed digest of the two.
   generates_token_for :password_reset, expires_in: 2.hours do
-    password&.last(10)
+    MailedLink.keyed_digest([password&.last(10), self.class.normalize_value_for(:email, email)])
   end
 
   # confirmation (3 days, dies once confirmed) and unlock (1 hour, dies
@@ -506,8 +527,8 @@ class User < ApplicationRecord
     [locked, locked_until&.to_i]
   end
 
-  # Whether a password reset or unlock link is still accepted: the same lookup the links' pages use, so the
-  # mailer (at delivery) and the controller (at click) cannot disagree.
+  # Whether a password reset or unlock link is still accepted: the lookup the links' pages use, and the one the
+  # mailer uses for a mail queued with a ready token.
   def self.password_reset_link_valid?(token)
     find_by_token_for(:password_reset, token).present?
   end
@@ -577,8 +598,13 @@ class User < ApplicationRecord
   def self.picker_search(term, viewer)
     return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
-    columns = picker_fields(viewer).map { |field| "users.#{field}" }
-    matching_text(term, *columns).by_name.limit(PICKER_LIMIT)
+    matching_picker_text(term, viewer).by_name.limit(PICKER_LIMIT)
+  end
+
+  # The users in the current scope that a "choose a user" picker would find for this viewer by the text typed.
+  # A blank text keeps every user.
+  def self.matching_picker_text(term, viewer)
+    matching_text(term, *picker_fields(viewer).map { |field| "users.#{field}" })
   end
 
   # Staff-facing substring search over name, email and username (accent- and
@@ -667,10 +693,10 @@ class User < ApplicationRecord
   # training) stays as it was. Raises LastAdminError for the last usable admin. Returns false, doing nothing,
   # if the account was already deleted by another request. With an actor, the actor's role is read
   # again once the admin rows are locked, and NotAdminError is raised if they are no longer an admin.
-  def self.delete_account!(user, actor:)
+  def self.delete_account!(user, by:)
     serialising_account_deletion do
       guarding_last_admin!([user.id]) do
-        raise NotAdminError unless actor && where(id: actor.id, role: "admin").exists?
+        raise NotAdminError unless by && where(id: by.id, role: "admin").exists?
 
         next false if user.lock!(GUARD_LOCK_MODE).deleted?
 
@@ -678,6 +704,7 @@ class User < ApplicationRecord
         LabSession.where(user_id: user.id).active.update_all(sign_out_time: Time.zone.now)
         UoengProfile.where(user_id: user.id).delete_all
         user.soft_delete!
+        user.record_change!(:account_deleted, by)
         true
       end
     end
@@ -686,24 +713,27 @@ class User < ApplicationRecord
   # Brings back what delete_account! hid: the account and the repositories it hid. Repositories
   # handed to another member stay with them. Returns false, doing nothing, if the account is not
   # deleted (already restored by another request).
-  def self.restore_account!(user)
+  def self.restore_account!(user, by: nil)
     serialising_account_deletion do
       next false unless user.lock!(GUARD_LOCK_MODE).deleted?
 
       Repository.restore_hidden_for!(user)
       user.restore!
+      user.record_change!(:account_restored, by)
       true
     end
   end
 
   # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
   # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
-  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist.
-  def self.assign_spaces_to!(space_ids_by_user_id)
+  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist. `by` is the admin, recorded
+  # in the change history. Each staff row is locked while its spaces change; the users are taken in id order, as
+  # change_roles! does, so two admins saving the same staff members in different orders wait instead of deadlocking.
+  def self.assign_spaces_to!(space_ids_by_user_id, by: nil)
     transaction do
-      space_ids_by_user_id.each do |user_id, space_ids|
+      space_ids_by_user_id.sort_by { |user_id, _| user_id.to_i }.each do |user_id, space_ids|
         user = find_by(id: user_id)
-        user.assign_spaces!(clean_space_ids(space_ids)) if user&.staff?
+        user.assign_spaces!(clean_space_ids(space_ids), by: by) if user&.staff?
       end
     end
   end
@@ -712,13 +742,13 @@ class User < ApplicationRecord
   # disconnects fire after commit). Refuses, with LastAdminError, a change that
   # would leave no usable admin (see guarding_last_admin!). Promoting never removes
   # an admin, so it is not checked, but it takes the same locks in the same order.
-  def self.change_roles!(user_ids, new_role, actor: nil)
+  def self.change_roles!(user_ids, new_role, by: nil)
     user_ids = Array(user_ids).map(&:to_i).reject(&:zero?)
     guarding_last_admin!(user_ids, only_if: -> { new_role != "admin" }) do
       # rows already locked (in id order) by the guard
       where(id: user_ids).order(:id).each do |user|
-        Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to '#{new_role}' by Admin##{actor&.id}"
-        user.change_role!(new_role)
+        Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to '#{new_role}' by Admin##{by&.id}"
+        user.change_role!(new_role, by: by)
       end
     end
   end
@@ -726,10 +756,10 @@ class User < ApplicationRecord
   # The role change (when new_role is given) and the spaces assignment (when a hash is given) of one admin request,
   # in ONE transaction: a refused space leaves every role as it was. The cable disconnects of a demotion wait for
   # the outer commit (ActiveRecord.after_all_transactions_commit), so a rolled-back request closes no connection.
-  def self.change_roles_and_spaces!(user_ids, new_role, space_ids_by_user_id, actor: nil)
+  def self.change_roles_and_spaces!(user_ids, new_role, space_ids_by_user_id, by: nil)
     transaction do
-      change_roles!(user_ids, new_role, actor: actor) if new_role
-      assign_spaces_to!(space_ids_by_user_id) if space_ids_by_user_id
+      change_roles!(user_ids, new_role, by: by) if new_role
+      assign_spaces_to!(space_ids_by_user_id, by: by) if space_ids_by_user_id
     end
   end
 
@@ -742,24 +772,24 @@ class User < ApplicationRecord
   # Promotes the users with these usernames to staff (an admin or staff member keeps their role) and adds the spaces
   # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
   # Names that match no user are skipped. Their existing spaces are kept.
-  def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
+  def self.promote_and_add_spaces!(usernames, space_ids, by: nil)
     users = where(username: Array(usernames)).order(:id).to_a
     space_ids = clean_space_ids(space_ids)
     transaction do
-      promote_to_staff!(users.map(&:id), actor: actor)
-      users.each { |user| user.add_spaces!(space_ids) }
+      promote_to_staff!(users.map(&:id), by: by)
+      users.each { |user| user.add_spaces!(space_ids, by: by) }
     end
   end
 
   # Promotes users below staff to staff, re-reading each role once the rows are locked, so a user
   # made staff or admin in the meantime is left as they are. Takes the locks of change_roles! and
   # never removes an admin, so it needs no last-admin check.
-  def self.promote_to_staff!(user_ids, actor: nil)
+  def self.promote_to_staff!(user_ids, by: nil)
     user_ids = Array(user_ids)
     guarding_last_admin!(user_ids, only_if: -> { false }) do
       where(id: user_ids).merge(where(role: nil).or(where.not(role: %w[staff admin]))).order(:id).each do |user|
-        Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to 'staff' by Admin##{actor&.id}"
-        user.change_role!("staff")
+        Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to 'staff' by Admin##{by&.id}"
+        user.change_role!("staff", by: by)
       end
     end
   end
@@ -979,7 +1009,7 @@ class User < ApplicationRecord
   end
 
   def email_held_by_any_account?
-    User.unscoped.exists?(["lower(email) = ?", email.to_s.strip.downcase])
+    User.unscoped.holding_email(email).exists?
   end
 
   # Sets a password typed in a form, where password_confirmation holds what was typed again. Only the hash is
@@ -1074,8 +1104,7 @@ class User < ApplicationRecord
   end
 
   def send_unlock_email
-    user_hash = generate_token_for(:account_unlock)
-    MsrMailer.unlock_account(self, user_hash).deliver_later
+    MsrMailer.unlock_account(self, MailedLink.request(self, :account_unlock)).deliver_later
   end
 
   def token(exp = 14.days.from_now.to_i)
@@ -1089,19 +1118,42 @@ class User < ApplicationRecord
   # bound to this user, the target address, the current address
   # (so it is single-use: it dies once the address changes) and the
   # token_version (so a password change/reset or an admin lock ends a pending
-  # change too); purpose-scoped, valid for 24 hours.
+  # change too); purpose-scoped, valid for EMAIL_CHANGE_LIFETIME.
   def generate_email_change_token(new_email)
-    EMAIL_CHANGE_VERIFIER.call.generate(
-      [id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours
-    )
+    sign_link(:email_change, link_payload(:email_change, new_email:), expires_at: MailedLinks::EMAIL_CHANGE_LIFETIME.from_now)
   end
 
   # Returns [user, new_email] for a live token, nil otherwise.
   def self.email_change_from_token(token)
-    id, new_email, old_email, version = EMAIL_CHANGE_VERIFIER.call.verified(token.to_s, purpose: :email_change)
+    id, new_email, old_email, version = email_change_claim(token)
     user = find_by(id: id) if id
     [user, new_email] if user && user.email == old_email && user.token_version == version
   end
+
+  # What a signed, unexpired email-change token says: [user id, new address, old address, token_version].
+  def self.email_change_claim(token)
+    EMAIL_CHANGE_VERIFIER.call.verified(token.to_s, purpose: :email_change)
+  end
+
+  # Applies the change of address a token stands for to this account. The row is locked and read again, and the
+  # token is checked against it, so two confirmations at the same moment change the address once. Says what
+  # happened: :changed (the caller mails the old address), :already_changed, :refused (the errors say why, when a
+  # validation did) or :stale when the token is not for this account as it is now.
+  def apply_email_change(token)
+    claimed_id, new_email, old_email, version = self.class.email_change_claim(token)
+    with_lock { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
+  rescue ActiveRecord::RecordNotUnique
+    :refused
+  end
+
+  # The part of apply_email_change that runs on the locked row; `account` is the id and token_version claimed.
+  def apply_claimed_email_change(account, old_email, new_email)
+    return :stale unless account == [id, token_version] && [old_email, new_email].include?(email)
+    return :already_changed if email == new_email
+
+    update(email: new_email) ? :changed : :refused
+  end
+  private :apply_claimed_email_change
 
   # True when the only thing stopping a new sign-up is that its email already belongs to an
   # account: a live one (the uniqueness error) or a deleted one, which the default scope hides
@@ -1125,7 +1177,7 @@ class User < ApplicationRecord
   end
 
   def send_password_reset
-    MsrMailer.forgot_password(email, generate_token_for(:password_reset)).deliver_later
+    MsrMailer.forgot_password(email, MailedLink.request(self, :password_reset)).deliver_later
   end
 
   # ============================================
@@ -1142,8 +1194,42 @@ class User < ApplicationRecord
     student? && (new_record? || identity_changed? || student_id_changed?)
   end
 
+  # The role being previewed (RolePreview), for this object only: it is never assigned to `role`, so no
+  # save can store it. Nil when the user previews nothing.
+  attr_reader :previewed_role
+
+  # Makes the role predicates answer for `previewed_role` when the user may preview it; anything else is
+  # ignored. Kept across reload (it is not an attribute).
+  def preview_as(previewed_role)
+    @previewed_role = previewed_role if previewable_role?(previewed_role)
+    self
+  end
+
+  # Only an admin, by the stored role, may preview the site as another role.
+  def can_preview_roles?
+    role == "admin"
+  end
+
+  def previewable_role?(previewed_role)
+    can_preview_roles? && PREVIEWABLE_ROLES.include?(previewed_role)
+  end
+
+  # The user menu offers the previews to an admin who is not previewing already.
+  def can_start_previewing?
+    can_preview_roles? && !previewing_role?
+  end
+
+  def previewing_role?
+    previewed_role.present?
+  end
+
+  # The role the predicates answer for: the previewed one, else the stored one.
+  def effective_role
+    previewed_role || role
+  end
+
   def admin?
-    role == 'admin'
+    effective_role == "admin"
   end
 
   # Who may see the private sections of this user's profile. Each section
@@ -1153,6 +1239,10 @@ class User < ApplicationRecord
   end
 
   def lockers_visible_to?(viewer)
+    viewer == self || viewer.staff?
+  end
+
+  def certifications_visible_to?(viewer)
     viewer == self || viewer.staff?
   end
 
@@ -1189,14 +1279,26 @@ class User < ApplicationRecord
   # reset racing with the lock cannot overwrite it with an equal or lower version.
   # Column writes only (no validations): a row that is invalid for an unrelated
   # legacy reason must still be lockable.
-  def admin_lock!
-    assign_attributes(locked: true, locked_until: 99.years.from_now, auth_attempts: MAX_AUTH_ATTEMPTS)
-    bump_token_version!(:locked, :locked_until, :auth_attempts)
+  # A lock is recorded in the change history with `by`, the admin, unless the stored row was already admin-locked;
+  # a repeated lock still bumps token_version.
+  def admin_lock!(by: nil)
+    transaction do
+      already_locked = admin_locked_in_database?
+      assign_attributes(locked: true, locked_until: 99.years.from_now, auth_attempts: MAX_AUTH_ATTEMPTS)
+      bump_token_version!(:locked, :locked_until, :auth_attempts).tap do
+        record_change!(:account_locked, by) unless already_locked
+      end
+    end
   end
 
-  # Does not restore token_version: sessions and JWTs revoked by the lock stay dead.
-  def admin_unlock!
-    update_columns(locked: false, locked_until: nil, auth_attempts: 0, updated_at: Time.current)
+  # Does not restore token_version: sessions and JWTs revoked by the lock stay dead. Recorded in the change history
+  # with `by` when the stored row was locked (by an admin or by failed sign-ins).
+  def admin_unlock!(by: nil)
+    transaction do
+      was_locked = stored_lock&.first
+      update_columns(locked: false, locked_until: nil, auth_attempts: 0, updated_at: Time.current)
+      record_change!(:account_unlocked, by) if was_locked
+    end
     self
   end
 
@@ -1218,23 +1320,33 @@ class User < ApplicationRecord
   end
 
   # Marks the email confirmed. Skips validations, like change_role!, so a row that no longer passes
-  # them (older data) is still confirmed.
+  # them (older data) is still confirmed. Locks and re-reads the row, so of two confirmations at the same
+  # moment only one returns the user (the caller mails it); the other returns nil.
   def confirm_email!
-    self.confirmed = true
-    save!(validate: false)
-    self
+    with_lock do
+      unless confirmed?
+        self.confirmed = true
+        save!(validate: false)
+        self
+      end
+    end
   end
 
   # Role writes skip validations only (a row that is invalid for an unrelated legacy reason must still be
   # demotable). A demotion from staff or admin closes the user's open websocket connections once the real commit
   # has happened, also when this runs inside an outer transaction (StaffDashboardChannel authorizes at subscribe
-  # time only, so an open connection would otherwise keep receiving broadcasts).
-  def change_role!(new_role)
+  # time only, so an open connection would otherwise keep receiving broadcasts). A role that changes is recorded
+  # in the change history with `by`, the admin; setting the role a user already has records nothing.
+  def change_role!(new_role, by: nil)
     raise ArgumentError, "unknown role #{new_role.inspect}" unless ROLES.include?(new_role)
 
     was_staff = staff?
-    self.role = new_role
-    save!(validate: false)
+    transaction do
+      old_role = role
+      self.role = new_role
+      save!(validate: false)
+      record_change!(:role_changed, by, from: old_role, to: new_role) unless old_role == new_role
+    end
     ActiveRecord.after_all_transactions_commit { disconnect_cable! } if was_staff && !staff?
     self
   end
@@ -1261,19 +1373,28 @@ class User < ApplicationRecord
   # nothing.
   # deactivate! runs inside guarding_last_admin!, so deactivating the last usable
   # admin raises LastAdminError and changes nothing (an already deactivated account is a
-  # no-op, not a removal).
-  def deactivate!
+  # no-op, not a removal). A change is recorded in the change history with `by`, the admin; a no-op is not.
+  def deactivate!(by: nil)
     # Only a target that currently counts as a usable admin can be a removal (usable_admins
     # requires deactivated_at IS NULL, so an already deactivated target is a no-op, and a
     # locked admin is not refused). One read, under the guard's locks. The no-op decision itself is the
     # UPDATE's state condition in change_deactivation!.
     self.class.guarding_last_admin!([id], only_if: -> { self.class.unscoped.merge(self.class.usable_admins).where(id: id).exists? }) do
-      change_deactivation!(true)
+      change_deactivation!(true).tap { |changed| record_change!(:account_deactivated, by) if changed }
     end
   end
 
-  def reactivate!
-    change_deactivation!(false)
+  def reactivate!(by: nil)
+    transaction do
+      change_deactivation!(false).tap { |changed| record_change!(:account_reactivated, by) if changed }
+    end
+  end
+
+  # Records one change to this account in its change history (AdminChange), in the caller's transaction. `by` is
+  # who made it (nil: the system or the console); `details` are ids and changed values only. Every writer of the
+  # history goes through here.
+  def record_change!(action, by, **details)
+    admin_changes.create!(action: action.to_s, actor: by, details: details, occurred_at: Time.current)
   end
 
   # Only an admin may deactivate an account, and never their own.
@@ -1285,8 +1406,42 @@ class User < ApplicationRecord
     deactivated_at.present?
   end
 
+  # Where the user's room booking access stands: :granted (they may book), :pending (a request waits for an
+  # answer) or :none.
+  def booking_access_state
+    return :granted if booking_approval?
+
+    booking_access_pending? ? :pending : :none
+  end
+
+  # The user's highest certification in each training (Certification.highest_certifications), by training name.
+  def highest_certifications_by_training
+    Certification.highest_certifications(id).sort_by { |certification| certification.training.localized_name }
+  end
+
+  # Certifications taken away from the user (demoted or revoked), which the default scope hides.
+  def demoted_certifications
+    Certification.inactive.where(user_id: id)
+  end
+
+  # Why the right password would not sign this account in now, or nil when it would: deleted, a lock still in
+  # effect (a lapsed timed lockout no longer counts), deactivated (:inactive, the name the API error code
+  # account_inactive keeps), then an unconfirmed email. CredentialAuthenticator answers a correct password from
+  # this; the admin user inspection shows it.
+  def sign_in_refusal
+    return :deleted if deleted?
+    return :locked if lock_in_effect?
+    return :inactive if deactivated?
+
+    :unconfirmed unless confirmed?
+  end
+
   def staff?
-    role.in?(%w[staff admin])
+    effective_role.in?(%w[staff admin])
+  end
+
+  def regular_user?
+    effective_role == "regular_user"
   end
 
   def volunteer?
@@ -1355,22 +1510,19 @@ class User < ApplicationRecord
   end
 
   # Makes space_ids the spaces this staff member is assigned to: adds the missing ones and removes the others. Their
-  # saved space is kept: staff and admins work in any space.
-  def assign_spaces!(space_ids)
-    transaction do
-      add_spaces!(space_ids)
+  # saved space is kept: staff and admins work in any space. The spaces added and removed are recorded in the change
+  # history with `by`, the admin (nothing when none changed); so are those of add_spaces!.
+  def assign_spaces!(space_ids, by: nil)
+    recording_space_changes(by) do
+      add_listed_spaces!(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
     end
   end
 
   # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
   # adding nothing, when a chosen space does not exist.
-  def add_spaces!(space_ids)
-    transaction do
-      raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
-
-      add_missing_staff_spaces(space_ids)
-    end
+  def add_spaces!(space_ids, by: nil)
+    recording_space_changes(by) { add_listed_spaces!(space_ids) }
   end
 
   def internal?
@@ -1404,9 +1556,11 @@ class User < ApplicationRecord
     lab_sessions.loaded? ? lab_sessions.max_by(&:id) : lab_sessions.newest_first.first
   end
 
-  # The user's newest session in one space.
+  # The user's newest session in one space. Reads the loaded sessions, as latest_lab_session does.
   def latest_lab_session_in(space)
-    lab_sessions.where(space: space).newest_first.first
+    return lab_sessions.where(space: space).newest_first.first unless lab_sessions.loaded?
+
+    lab_sessions.select { |session| session.space_id == space.id }.max_by(&:id)
   end
 
   # The visit before the newest one; nil for a first visit. Reads the loaded sessions so
@@ -1415,13 +1569,20 @@ class User < ApplicationRecord
     lab_sessions.sort_by(&:id).second_to_last
   end
 
+  # How many visits to the space were recorded in the two calendar months up to now, both ends
+  # included. Counts the loaded sessions, so a listing of many users preloads them once.
+  def visits_in_past_two_months(space)
+    window = 2.months.ago..Time.current
+    lab_sessions.to_a.count { |session| session.space_id == space.id && window.cover?(session.created_at) }
+  end
+
   # ============================================
   # Instance Methods - Certifications & Training
   # ============================================
 
   # Trainings with no active certification (see held_training_ids).
   def remaining_trainings
-    Training.all.where.not(id: held_training_ids)
+    Training.where.not(id: held_training_ids).order(:id)
   end
 
   # Holds an active certification in a training whose English name contains "Shop Fundamentals"
@@ -1477,8 +1638,12 @@ class User < ApplicationRecord
   # Instance Methods - Membership
   # ============================================
 
+  # The paid, unexpired membership that ends last. Reads the loaded memberships, so a listing of
+  # many users preloads them once; otherwise asks the database for just that one.
   def active_membership
-    memberships.active.first
+    return memberships.active.first unless memberships.loaded?
+
+    memberships.select(&:active?).max_by(&:end_date)
   end
 
   def has_active_membership?
@@ -1538,6 +1703,51 @@ class User < ApplicationRecord
 
   # One read for the spaces already assigned, then one row per missing space, so each new row still gets its
   # calendar colour. A row another request adds at the same moment is found and reused.
+  def add_listed_spaces!(space_ids)
+    raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
+
+    add_missing_staff_spaces(space_ids)
+  end
+
+  # This user's row under the row lock the guard uses (GUARD_LOCK_MODE), deleted accounts included.
+  def locked_row
+    self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE)
+  end
+
+  # The stored [locked, locked_until], read under the row lock, so a lock or unlock decides whether it changes
+  # anything from the row as it is, not from a stale copy. nil when the row is gone.
+  def stored_lock
+    locked_row.pick(:locked, :locked_until)
+  end
+
+  # The stored row holds an admin lock (no end, or beyond the failed-login lockout's ceiling).
+  def admin_locked_in_database?
+    locked, locked_until = stored_lock
+    locked == true && (locked_until.nil? || locked_until > TIMED_LOCKOUT_CEILING.from_now)
+  end
+
+  # Runs the block in a transaction and records the spaces it added and removed, if any. The user row is locked
+  # first, so two admins changing the same member's spaces run one after the other and each records only its own
+  # change.
+  def recording_space_changes(by)
+    transaction do
+      locked_row.pick(:id)
+      before = StaffSpace.where(user_id: id).pluck(:space_id)
+      yield
+      after = StaffSpace.where(user_id: id).pluck(:space_id)
+      record_space_changes(by, added: after - before, removed: before - after)
+    end
+  end
+
+  # Each space as id and name, as it is named now: the history shows the name it had when it changed.
+  def record_space_changes(by, added:, removed:)
+    return if added.empty? && removed.empty?
+
+    names = Space.where(id: added + removed).pluck(:id, :name).to_h
+    named = ->(ids) { ids.sort.map { |space_id| { id: space_id, name: names[space_id] } } }
+    record_change!(:spaces_changed, by, added: named.call(added), removed: named.call(removed))
+  end
+
   def add_missing_staff_spaces(space_ids)
     (space_ids.uniq - staff_spaces.where(space_id: space_ids).pluck(:space_id)).each do |id|
       StaffSpace.create_or_find_by(space_id: id, user: self)

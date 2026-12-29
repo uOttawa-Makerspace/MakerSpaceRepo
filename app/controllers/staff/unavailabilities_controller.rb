@@ -27,8 +27,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     authorize_unavailability!(@staff_unavailability)
 
     # Check if trying to change event type (not allowed for unavailabilities)
-    if params[:staff_unavailability][:event_type].present? && 
-       params[:staff_unavailability][:event_type] != "unavailability"
+    if staff_params[:event_type].present? && staff_params[:event_type] != "unavailability"
       return dialog_done(alert: "Cannot change an unavailability to another event type.")
     end
 
@@ -95,6 +94,8 @@ class Staff::UnavailabilitiesController < StaffAreaController
       StaffExternalUnavailability.where(user_id: current_user.id).destroy_all
       records.each(&:save!)
     end
+    ImportedCalendar.forget_failures(calendars)
+    ImportedCalendarRefreshJob.perform_later(user_id: current_user.id)
 
     redirect_to staff_unavailabilities_path, notice: "External calendar links updated."
   end
@@ -207,13 +208,23 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
   def update_this_occurrence
     return alert_unreadable_times if unreadable_times?
+    return refuse_unreadable_start if unreadable_occurrence_start?
 
-    excluded, start, finish = @staff_unavailability.occurrence_after_update(*dialog_times, keep: keep_dialog_times?)
-    @staff_unavailability.split_out_occurrence!(excluded, **dialog_fields, start_time: start, end_time: finish)
+    return refuse_gone_occurrence unless split_opened_occurrence
 
     dialog_done(notice: "This occurrence updated successfully.")
   rescue ActiveRecord::RecordInvalid => e
     dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
+  end
+
+  # Replaces the occurrence the dialog was opened on with a one-off of what it posts; false when the series has no such
+  # occurrence.
+  def split_opened_occurrence
+    opened = opened_occurrence_start
+    excluded, start, finish =
+      @staff_unavailability.occurrence_after_update(*dialog_times, keep: keep_dialog_times?, opened: opened)
+    one_off = { **dialog_fields, start_time: start, end_time: finish }
+    @staff_unavailability.split_out_occurrence!(excluded, opened: opened, **one_off)
   end
 
   def remove_unavailability(notice)

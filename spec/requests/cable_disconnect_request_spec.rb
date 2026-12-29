@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# A10: a user's open websocket connections are closed when the credentials or
+# A user's open websocket connections are closed when the credentials or
 # rights behind them change (the handshake re-checks everything on reconnect).
 RSpec.describe "Cable disconnects",
   type: :request,
@@ -25,7 +25,8 @@ RSpec.describe "Cable disconnects",
     user
   end
 
-  it "disconnects on logout, and does nothing for a guest logout" do
+  it "disconnects on logout, and does nothing for a guest logout",
+     mutant_expression: "SessionsController#logout" do
     get logout_path
     expect(disconnected).to be_empty
     user = login!(create(:user, :regular_user))
@@ -128,7 +129,8 @@ RSpec.describe "Cable disconnect failures",
     expect(Rails.error).to have_received(:report).with(error, handled: true)
   end
 
-  it "reports, and does not raise, when the disconnect call itself fails" do
+  it "reports, and does not raise, when the disconnect call itself fails",
+     mutant_expression: ["User#disconnect_cable!", "UsersController*", "Admin::UsersController*"] do
     remote = double("remote")
     allow(remote).to receive(:disconnect).and_raise(error)
     allow(ActionCable.server.remote_connections).to receive(:where).and_return(remote)
@@ -137,7 +139,8 @@ RSpec.describe "Cable disconnect failures",
     expect(Rails.error).to have_received(:report).with(error, handled: true)
   end
 
-  it "also swallows and reports non-ActiveRecord broadcast errors (e.g. a Timeout)" do
+  it "also swallows and reports non-ActiveRecord broadcast errors (e.g. a Timeout)",
+     mutant_expression: ["User#disconnect_cable!", "UsersController*", "Admin::UsersController*"] do
     timeout = Timeout::Error.new("pool")
     allow(ActionCable.server.remote_connections).to receive(:where).and_raise(timeout)
     expect { create(:user, :regular_user).disconnect_cable! }.not_to raise_error

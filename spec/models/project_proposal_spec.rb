@@ -24,6 +24,24 @@ RSpec.describe ProjectProposal, type: :model do
       end
     end
 
+    context "project_cost" do
+      { en: "Coût prévu du projet invalide / Estimated cost can not be below 0",
+        fr: "Le coût prévu du projet ne peut pas être inférieur à 0." }.each do |locale, message|
+        it "gives the same message for a missing, non-numeric or negative cost in #{locale}" do
+          [nil, "abc", -1].each do |cost|
+            proposal = ProjectProposal.new(project_cost: cost)
+
+            said = I18n.with_locale(locale) do # the message is worded when it is read
+              proposal.validate
+              proposal.errors[:project_cost]
+            end
+
+            expect(said).to eq([message]), "for #{cost.inspect}"
+          end
+        end
+      end
+    end
+
     context "email" do
       it do
         should validate_presence_of(:email).with_message(
@@ -230,6 +248,8 @@ RSpec.describe ProjectProposal, type: :model do
   end
 
   describe ".search ranking" do
+    let(:viewer) { create(:user, :regular_user) }
+
     # Only the order is under test: both proposals are found either way.
     def titled(title)
       create(:project_proposal, title: title, client: "Acme", username: "member", description: "A plain description")
@@ -239,14 +259,14 @@ RSpec.describe ProjectProposal, type: :model do
       plain = titled("Jose thing xx yy")
       accented = titled("Jos\u00e9")
 
-      expect(ProjectProposal.search("jose").to_a).to eq([accented, plain])
+      expect(ProjectProposal.search("jose", viewer:).to_a).to eq([accented, plain])
     end
 
     it "ranks a title containing the text first, a percent sign in the text counting as itself" do
       client_only = create(:project_proposal, title: "Zebra 5000", client: "5% club", username: "member", description: "d")
       in_title = create(:project_proposal, title: "Alpha 5% x", client: "Acme", username: "member", description: "d")
 
-      expect(ProjectProposal.search("5%").to_a).to eq([in_title, client_only])
+      expect(ProjectProposal.search("5%", viewer:).to_a).to eq([in_title, client_only])
     end
   end
 end

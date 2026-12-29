@@ -26,12 +26,10 @@ RSpec.describe RfidTap, "under concurrency", type: :model do
     ).to_i
   end
 
-  def tap_in = described_class.call(card: rfid.card_number, space: space, mac_address: nil)
+  def tap_in(card = rfid) = described_class.call(card: card.card_number, space: space, mac_address: nil)
 
-  # Thread 1 parks inside the toggle, after it opened the session and before it commits. Thread 2
-  # taps the same card: with the user lock it waits for thread 1 to commit and then finds the
-  # session (a repeat); without it, it sees no session and opens a second one.
-  it "two simultaneous taps of one card open one session" do
+  # Holds the first thread that signs in, after it opened the session and before it commits.
+  def pause_first_sign_in
     first = nil
     paused = Queue.new
     resume = Queue.new
@@ -44,22 +42,53 @@ RSpec.describe RfidTap, "under concurrency", type: :model do
       end
       created
     end
+    [->(thread) { first = thread }, paused, resume]
+  end
 
+  def wait_for_a_lock_or_the_end_of(thread)
+    deadline = Time.current + 5
+    Thread.pass until blocked_backends.positive? || !thread.alive? || Time.current > deadline
+  end
+
+  # Thread 1 parks inside the toggle. Thread 2 then does what the block says. Returns whether it
+  # waited for a lock, then both results.
+  def while_the_first_tap_is_signing_in(&second)
+    set_first, paused, resume = pause_first_sign_in
     one = in_thread do
-      first = Thread.current
+      set_first.call(Thread.current)
       tap_in
     end
     ThreadPause.await(paused)
-    two = in_thread { tap_in }
-    deadline = Time.current + 5
-    Thread.pass until blocked_backends.positive? || !two.alive? || Time.current > deadline
-    expect(blocked_backends).to be_positive
+    two = in_thread(&second)
+    wait_for_a_lock_or_the_end_of(two)
+    waited = blocked_backends.positive?
     resume << true
+    [waited, [one.value, two.value]]
+  end
 
-    results = [one.value, two.value]
+  # With RfidTap's user lock the second tap finds the session the first opened (a repeat). Without
+  # it, it sees no session and takes the sign-in path too: LabSession.sign_in's own user lock still
+  # keeps one session, so only the second sign-in row shows the difference.
+  it "two simultaneous taps of one card open one session and record one sign in" do
+    waited, results = while_the_first_tap_is_signing_in { tap_in }
+
+    expect(waited).to be(true)
     expect(results.grep(StandardError)).to be_empty
     expect(results.map(&:outcome)).to eq(%i[sign_in sign_in])
     expect(LabSession.where(user_id: owner.id).active.count).to eq(1)
     expect(LabSession.where(user_id: owner.id).count).to eq(1)
+    expect(TapBoxLog.where(user_id: owner.id, event_type: TapBoxLog::SIGN_IN).count).to eq(1)
+  end
+
+  it "two simultaneous taps of one user's two cards open one session and record one sign in" do
+    second_card = create(:rfid, user: owner)
+    waited, results = while_the_first_tap_is_signing_in { tap_in(second_card) }
+
+    expect(waited).to be(true)
+    expect(results.grep(StandardError)).to be_empty
+    expect(LabSession.where(user_id: owner.id).count).to eq(1)
+    expect(TapBoxLog.where(user_id: owner.id, event_type: TapBoxLog::SIGN_IN).count).to eq(1)
+  ensure
+    Rfid.where(id: second_card&.id).delete_all
   end
 end

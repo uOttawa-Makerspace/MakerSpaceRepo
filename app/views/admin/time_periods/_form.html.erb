@@ -1,16 +1,6 @@
 <section>
   <%= form_for([:admin, @time_period]) do |f| %>
-    <% if @time_period.errors.any? %>
-      <div id="error_explanation">
-        <h2><%= t('admin_pages.time_periods.errors_heading', count: @time_period.errors.count) %></h2>
-
-        <ul>
-          <% @time_period.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% end %>
+    <%= render FormErrorsComponent.new(record: @time_period, heading: t('admin_pages.time_periods.errors_heading', count: @time_period.errors.count)) %>
 
     <div class="text-center">
       <div class="col-lg-6 text-center mx-auto mb-3">

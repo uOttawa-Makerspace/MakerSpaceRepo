@@ -28,7 +28,7 @@ RSpec.describe "Staff calendar: toolbar and events", type: :system do
   around { |ex| travel_to(Time.zone.local(2027, 3, 16, 12)) { ex.run } }
 
   def open_calendar
-    log_in_as(staff, to: staff_my_calendar_index_path, local_storage: { fullCalendarDefaultDateStaffCalendar: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(staff, to: staff_my_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY))
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 14 – 20, 2027")
     expect(page).to have_css(".fc-timegrid-event", text: "My shift", visible: :all)
   end
@@ -77,7 +77,7 @@ RSpec.describe "Staff calendar: toolbar and events", type: :system do
   end
 
   it "names its toolbar buttons in French on a French page", js: true, skip_bullet: true do
-    log_in_as(staff, to: staff_my_calendar_index_path(locale: :fr), local_storage: { fullCalendarDefaultDateStaffCalendar: CalendarJsHelpers::WEEK_MIDDAY })
+    log_in_as(staff, to: staff_my_calendar_index_path(locale: :fr, date: CalendarJsHelpers::WEEK_DAY))
     shifts = ".fc-toggleOthersShifts-button"
     overlap = ".fc-toggleEventOverlap-button"
 
@@ -94,7 +94,7 @@ RSpec.describe "Staff calendar: toolbar and events", type: :system do
     find(".fc-next-button").click
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
 
-    visit staff_my_calendar_index_path
+    page.refresh
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
   end
 

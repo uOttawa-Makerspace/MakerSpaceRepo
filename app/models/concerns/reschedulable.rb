@@ -12,23 +12,52 @@ module Reschedulable
     [start, start + (posted_end - posted_start).to_i]
   end
 
-  # For "update this" on a series: the instant to exclude, and the start and end of the one-off that replaces it.
-  # When `keep`, they are those of the occurrence the dialog was opened on (the one nearest the posted start, which
-  # the dialog's wall-clock fields name only to the hour); otherwise the posted times, excluding the posted date at
-  # the series' clock time.
-  def occurrence_after_update(posted_start, posted_end, keep:)
-    occurrence = keep && occurrence_near(posted_start)
-    return [on_date_at_clock_time(posted_start, start_time), posted_start, posted_end] unless occurrence
+  # For "update this" on a series: the instant to exclude, and the start and end of the one-off that replaces it,
+  # which are those of the excluded occurrence when `keep`, else the posted times. `opened` is the start of the
+  # occurrence the dialog was opened on; the answer is nil when the series has no such occurrence (any more).
+  #
+  # A page opened before the dialog posted `opened` sends none (kept for one release): the occurrence is then the one
+  # nearest the posted start when `keep` (the dialog's wall-clock fields name it only to the hour), and otherwise the
+  # posted date at the series' clock time.
+  def occurrence_after_update(posted_start, posted_end, keep:, opened: nil)
+    occurrence = opened ? occurrence_opened_at(opened) : keep && occurrence_near(posted_start)
+    return replacing(occurrence, posted_start, posted_end, keep: keep) if occurrence
 
-    [occurrence.starts_at, occurrence.starts_at, occurrence.ends_at]
+    [on_date_at_clock_time(posted_start, start_time), posted_start, posted_end] unless opened
   end
 
   private
+
+  def replacing(occurrence, posted_start, posted_end, keep:)
+    times = keep ? [occurrence.starts_at, occurrence.ends_at] : [posted_start, posted_end]
+    [occurrence.starts_at, *times]
+  end
+
+  # For the split, which asks under the row's lock: whether the occurrence the dialog was opened on has left the
+  # series. False for a page that named none.
+  def occurrence_gone?(opened) = opened && !occurrence_opened_at(opened)
+
+  # An appended exclusion reads nothing of the series' start, so none is given.
+  def rule_without(excluded) = RecurrenceRule.new(recurrence_rule, nil).appending_exdate(excluded)
+
+  # The occurrence that starts at `instant`, or nil. The admin calendar draws an event series itself and names an
+  # occurrence in the repeated hour by its first instant, so the two are compared as Toronto wall-clock times.
+  # A stored rule that cannot be expanded answers with `instant` itself: the save then refuses the rule, or, when only
+  # an exclusion cannot be read, takes that instant out.
+  def occurrence_opened_at(instant)
+    nearest = occurrence_near(instant)
+    nearest if nearest && wall_clock(nearest.starts_at) == wall_clock(instant)
+  rescue *RecurringSeries::UNREADABLE_RULE
+    ends_at = instant + (end_time - start_time)
+    RecurringSeries::Occurrence.new(starts_at: instant, ends_at: ends_at, all_day: nil, entry: nil)
+  end
 
   def occurrence_near(instant)
     window = CalendarWindow.new(instant - 1.day, instant + 1.day)
     RecurringSeries.for_record(self).occurrences_in(window).min_by { |occurrence| (occurrence.starts_at - instant).abs }
   end
+
+  def wall_clock(instant) = instant.in_time_zone(RecurrenceRule::ZONE).strftime(RecurrenceRule::WALL_STAMP)
 
   # The date of `date` at the clock time of `clock`, both read in Toronto time (a series keeps its Toronto clock time
   # across clock changes and late evenings, which are already the next day in UTC).

@@ -44,5 +44,51 @@ RSpec.describe Reschedulable do
       gone = build(:staff_unavailability, start_time: first, end_time: first + 1.hour, recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20271107T053000Z")
       expect(gone.occurrence_after_update(*posted, keep: true)).to eq([zone.local(2027, 11, 7, 1, 30), *posted])
     end
+
+    it "replaces the opened occurrence, not one of the posted date" do
+      expect(series.occurrence_after_update(*posted, keep: false, opened: Time.utc(2027, 11, 14, 6, 30)))
+        .to eq([Time.utc(2027, 11, 14, 6, 30), *posted])
+    end
+
+    it "gives the opened occurrence's own times when they are kept" do
+      expect(series.occurrence_after_update(*posted, keep: true, opened: Time.utc(2027, 11, 14, 6, 30)))
+        .to eq([Time.utc(2027, 11, 14, 6, 30), Time.utc(2027, 11, 14, 6, 30), Time.utc(2027, 11, 14, 7, 30)])
+    end
+
+    it "excludes the posted date of an old page even when an occurrence is a day away" do
+      expect(series.occurrence_after_update(Time.utc(2027, 11, 15, 5, 0), Time.utc(2027, 11, 15, 6, 0), keep: false))
+        .to eq([zone.local(2027, 11, 15, 1, 30), Time.utc(2027, 11, 15, 5, 0), Time.utc(2027, 11, 15, 6, 0)])
+    end
+
+    it "compares the opened time as a Toronto wall clock, whatever zone the app is in" do
+      second = Time.utc(2027, 11, 7, 6, 30)
+      night = build(:staff_unavailability, start_time: second.in_time_zone(zone), end_time: second + 1.hour,
+                                           recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=SU")
+
+      answer = Time.use_zone("UTC") do
+        night.occurrence_after_update(*posted, keep: true, opened: Time.utc(2027, 11, 7, 5, 30))
+      end
+
+      expect(answer&.first).to eq(second)
+    end
+
+    it "takes the opened time as it is when the stored rule cannot be expanded, so that the save refuses the rule" do
+      hourly = series.tap { |entry| entry.recurrence_rule = "RRULE:FREQ=HOURLY" }
+      opened = Time.utc(2027, 11, 8, 6, 30)
+
+      answer = hourly.occurrence_after_update(*posted, keep: true, opened: opened)
+
+      expect(answer).to eq([opened, opened, opened + 1.hour])
+    end
+
+    it "is nil when nothing is near the opened time" do
+      opened = Time.utc(2027, 11, 10, 6, 30)
+
+      expect(series.occurrence_after_update(*posted, keep: true, opened: opened)).to be_nil
+    end
+
+    it "is nil when the opened time is no occurrence of the series" do
+      expect(series.occurrence_after_update(*posted, keep: true, opened: Time.utc(2027, 11, 8, 6, 30))).to be_nil
+    end
   end
 end

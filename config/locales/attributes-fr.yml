@@ -23,6 +23,8 @@ fr:
         url: Site web
       training_session:
         user: Formateur
+        training: Formation
+        level: Niveau
       staff_unavailability:
         start_time: Heure de début
         end_time: Heure de fin
@@ -33,6 +35,8 @@ fr:
         space_id: Espace
       job_task:
         job_service: Service
+      job_task_option:
+        job_option: Option
       pi_reader:
         pi_mac_address: Adresse MAC
       api_refresh_token:
@@ -45,9 +49,19 @@ fr:
         level: Niveau
       training_requirement:
         level: Niveau
+      training:
+        name_en: Nom en anglais
+        name_fr: Nom en français
       project_proposal:
         project_type: Type de projet
         client_type: Type de client
+        username: Nom
+        title: Titre
+        email: Adresse courriel
+        client: Client
+        project_cost: Coût du projet
+        photos: Galerie
+        project_files: Fichiers du projet
       volunteer_task_join:
         user_type: Type d'utilisateur
       repository:
@@ -87,7 +101,6 @@ fr:
       volunteer_hour:
         volunteer_task: Tâche de bénévolat
         date_of_task: Date de la tâche
-        total_time: Nombre d'heures
       volunteer_task:
         photos: Photos
       job_service:
@@ -181,6 +194,7 @@ fr:
         comments: Commentaires
         source: Origine
         app_version: Version de l'application
+        type_of_request: Type de demande
       chat_message:
         job_order: Commande
         sender: Expéditeur

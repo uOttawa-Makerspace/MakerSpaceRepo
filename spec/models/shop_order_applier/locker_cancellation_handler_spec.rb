@@ -5,7 +5,8 @@ require "rails_helper"
 # The cancellation of a locker order paid in cash: what is reversed, what staff are told and what is reported (wording
 # and ids), and that the mails and the draft sync run after the commit (shop_order_routing_spec.rb covers the whole
 # flow through the webhook). No Shopify call is made.
-RSpec.describe ShopOrderApplier::LockerCancellationHandler do
+RSpec.describe ShopOrderApplier::LockerCancellationHandler,
+               mutant_expression: ["ShopOrderApplier::LockerCancellationHandler*", "ProcessedOrder#applied?"] do
   include ShopOrderApplierSpecHelpers
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers

@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The metafield lookup against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client runs, so the
 # query on the wire and the reading of every answer shape are pinned. FAILED is retried later; REJECTED is for good.
-RSpec.describe Payments::ShopifyAdapter::Metafields, mutant_expression: "Payments::ShopifyAdapter*" do
+RSpec.describe Payments::ShopifyAdapter::Metafields,
+               mutant_expression: ["Payments::ShopifyAdapter*", "Payments::ShopifyAdapter::Metafields*"] do
   let(:gid) { "gid://shopify/Order/31" }
   let(:failed) { ShopifyConcern::MetafieldLookupFailed }
   let(:rejected) { ShopifyConcern::MetafieldLookupRejected }
@@ -65,6 +66,12 @@ RSpec.describe Payments::ShopifyAdapter::Metafields, mutant_expression: "Payment
   it "fails, naming the error class, when the network times out" do
     stub_request(:post, shopify_graphql_url).to_timeout
     expect { described_class.of(gid) }.to raise_error(failed, /\Ametafield lookup failed \(Net::OpenTimeout\)\z/)
+  end
+
+  it "passes on no cause, so what the client raised does not travel with the failure" do
+    answer({}, status: 500)
+
+    expect { described_class.of(gid) }.to raise_error(failed) { |error| expect(error.cause).to be_nil }
   end
 
   describe "GraphQL errors" do

@@ -5,11 +5,9 @@ tools: Read, Grep, Glob
 model: sonnet
 ---
 
-You review the design and style of one change to MakerRepo, a production Rails app. You report findings; you never edit files, commit, run commands that change anything, or start other agents. Follow the finding rules in `doc/agents/reviews.md`.
+You review the design and style of one change to MakerRepo, a production Rails app. You report findings; you never edit files, commit, run commands that change anything, or start other agents.
 
-## What the caller gives you
-
-The base and the branch of the change, the commit messages, and the diff, each inline or as a file you can read (for example one under `tmp/`), and what the change is meant to do. If the diff or the commit messages are missing, say so and stop.
+Follow `doc/agents/reviews.md`: what the caller supplies, what to read first, step 9 of the order, and the report.
 
 ## What to look for
 
@@ -38,4 +36,4 @@ These are this repository's rules (`AGENTS.md`); never suggest the opposite.
 
 ## Output
 
-Lead with the most important issue. Tag each finding `style` (non-blocking) or `correctness/data` (blocking, only for a real bug or data risk you found on the way), with `file:line` and the rewrite as code. End with "Ship it" or a prioritised list.
+Lead the findings with the most important issue. Tag each one `style` (non-blocking) or `correctness/data` (blocking, only for a real bug or data risk you found on the way), and give the rewrite as code.

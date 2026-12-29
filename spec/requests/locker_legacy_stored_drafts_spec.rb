@@ -32,7 +32,10 @@ RSpec.describe "Legacy stored locker drafts of rentals not awaiting payment", ty
   def untagged_sweep(apply: false) = LockerRental::UntaggedDraftSweep.run(apply: apply).last
 
   { "an active rental with no payment time" => :active, "a cancelled rental" => :cancelled }.each do |label, state|
-    describe label do
+    describe label,
+      mutant_expression: ["LockerRental::CheckoutRecords#void_unrecorded_payable_draft",
+                          "LockerPaymentRecordsCheckJob*", "LockerVoidedDraftCleanupJob*",
+                          "LockerRental::UntaggedDraftSweep*"] do
       let!(:rental) do
         rental = create(:locker_rental, :active)
         rental.update!(state: :cancelled) if state == :cancelled
@@ -53,7 +56,10 @@ RSpec.describe "Legacy stored locker drafts of rentals not awaiting payment", ty
     end
   end
 
-  describe "an active rental with no payment time" do
+  describe "an active rental with no payment time",
+    mutant_expression: ["LockerRental::CheckoutRecords#void_unrecorded_payable_draft",
+                        "LockerPaymentRecordsCheckJob*", "LockerVoidedDraftCleanupJob*",
+                        "LockerRental::UntaggedDraftSweep*"] do
     let!(:rental) { stored(create(:locker_rental, :active)) }
 
     it "is recorded and queued once when the records check and the cleanup run twice" do

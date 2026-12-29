@@ -7,7 +7,8 @@ require "rails_helper"
 RSpec.describe LockerRental, type: :model do
   include ActiveJob::TestHelper
 
-  it "treats a rental with no renter at all as not eligible" do
+  it "treats a rental with no renter at all as not eligible",
+    mutant_expression: ["LockerRental#renter_eligible?", "LockerRental"] do
     rental = build(:locker_rental, rented_by: nil)
     expect(rental.renter_eligible?(lock: false)).to be(false)
     expect(rental.renter_eligible?).to be(false)

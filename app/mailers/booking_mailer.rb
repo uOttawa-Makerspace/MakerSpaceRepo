@@ -115,6 +115,6 @@ class BookingMailer < ApplicationMailer
     user = @booking.display_user
     return @booking.name if user.nil?
 
-    user.deleted? ? I18n.t("users.deleted_account", name: user.name) : user.name
+    DisplayUser.marked(user.name, deleted: user.deleted?)
   end
 end

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Reserved usernames" do
+RSpec.describe "Reserved usernames", mutant_expression: "ReservedUsernames*" do
   def first_segments
     Rails.application.routes.routes.filter_map do |route|
       segment = route.path.spec.to_s.delete_prefix("/").split("/").first.to_s.sub(/\(.*/, "")
@@ -16,7 +16,52 @@ RSpec.describe "Reserved usernames" do
     expect(ReservedUsernames.all).to include("admin", "search", "faq", "help", "login", "staff", "settings")
   end
 
-  describe "User validation" do
+  describe "the list read from the routes" do
+    let(:routes) do
+      ActionDispatch::Routing::RouteSet.new.tap do |set|
+        set.draw do
+          root to: "pages#home"
+          get "/Upper", to: "pages#home"
+          get "/admin/users", to: "pages#home"
+          get "/admin/spaces", to: "pages#home"
+          get "/faq(/:topic)", to: "pages#home"
+          get "/:username", to: "pages#home"
+          get "*path", to: "pages#home"
+        end
+      end
+    end
+
+    before do
+      allow(Rails.application).to receive(:routes).and_return(routes)
+      ReservedUsernames.reset!
+    end
+
+    after { ReservedUsernames.reset! }
+
+    it "holds each first static segment once, in lower case, and nothing dynamic" do
+      expect(ReservedUsernames.first_segments).to eq(%w[upper admin faq])
+      expect(ReservedUsernames.all).to eq(Set["upper", "admin", "faq"])
+      expect(ReservedUsernames.all).to be_frozen
+    end
+
+    it "answers for any case, and no for a free name or no name" do
+      expect(%w[upper UPPER Faq].map { |name| ReservedUsernames.include?(name) }).to eq([true, true, true])
+      expect(ReservedUsernames.include?(:admin)).to be(true)
+      expect(ReservedUsernames.include?("nobody")).to be(false)
+      expect(ReservedUsernames.include?(nil)).to be(false)
+    end
+
+    it "keeps the list it read until it is reset" do
+      expect(ReservedUsernames.include?("later")).to be(false)
+      routes.clear!
+      routes.draw { get "/later", to: "pages#home" }
+      expect(ReservedUsernames.include?("later")).to be(false)
+      ReservedUsernames.reset!
+      expect(ReservedUsernames.include?("later")).to be(true)
+    end
+  end
+
+  describe "User validation", mutant_expression: "User#username_not_reserved" do
     it "rejects a new user named like a route, whatever the case" do
       %w[admin Search FAQ staff Settings].each do |name|
         user = build(:user, :regular_user, username: name)

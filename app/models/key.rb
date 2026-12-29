@@ -12,7 +12,10 @@ class Key < ApplicationRecord
   belongs_to :space, optional: true
   display_user_for :user, :supervisor
   # belongs_to :key_request, optional: true
-  has_many :key_transactions, dependent: :destroy
+  has_many :key_transactions, dependent: :restrict_with_error
+  # The transactions are the only history of who held the key and what was paid, so a key that has any is not
+  # deleted. Runs before the association's own check (prepend).
+  before_destroy :refuse_deletion_while_transactions_exist, prepend: true
 
   enum :status,
        %i[unknown inventory held lost broken unrecoverable],
@@ -117,7 +120,25 @@ class Key < ApplicationRecord
     all.to_a.tap { |keys| ActiveRecord::Associations::Preloader.new(records: keys.select(&:key_type_regular?), associations: :space).call }
   end
 
+  # The code itself, and the key's admin page, are for admins; other staff see its number, with the space of a
+  # regular key or the kind of any other.
+  def keycode_visible_to?(viewer)
+    viewer.admin?
+  end
+
   def get_keycode
     key_type_regular? ? space.keycode : custom_keycode
+  end
+
+  private
+
+  # Locks the key first, so an assign in progress is waited for and its record is seen. exists? asks the database
+  # even when the records were loaded before the lock.
+  def refuse_deletion_while_transactions_exist
+    Key.lock.where(id: id).pick(:id)
+    return unless key_transactions.exists?
+
+    errors.add(:base, :"restrict_dependent_destroy.has_many")
+    throw :abort
   end
 end

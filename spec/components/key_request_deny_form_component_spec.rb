@@ -38,12 +38,12 @@ RSpec.describe KeyRequestDenyFormComponent, type: :component do
 
     expect(page).to have_css("form.d-flex input.form-control.form-control-sm")
     expect(page).to have_css("button.btn-danger", text: "Deny")
-    expect(page).to have_css("button i.bi-x-lg")
+    expect(page).to have_css("button i.fa-solid.fa-xmark[aria-hidden='true']", visible: :all)
   end
 
   it "has no icon by default" do
     render_form
 
-    expect(page).to have_no_css("i.bi-x-lg")
+    expect(page).to have_no_css("button i", visible: :all)
   end
 end

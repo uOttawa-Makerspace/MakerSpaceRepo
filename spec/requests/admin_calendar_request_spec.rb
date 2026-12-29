@@ -409,6 +409,19 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(names).to include("Zed Upper", "amy Lower", "_zeta Mine", "Beta Mine")
     end
 
+    it "sorts an accented name in the colours as its letter, as the sidebar does" do
+      StaffSpace.where(user: [@mine, @beta, admin]).where(space: space).delete_all
+      %w[zed Émile Fay].each do |name|
+        StaffSpace.create!(user: create(:user, :staff, name: name), space: space, color: "#555555")
+      end
+      StaffSpace.create!(user: admin, space: space, color: "#111111")
+
+      get admin_calendar_index_path
+
+      names = page.css("section.colors a").map(&:text) - [admin.name]
+      expect(names).to eq(%w[Émile Fay zed])
+    end
+
     it "fills the event dialog's staff list with the space's staff and their colours" do
       get admin_calendar_index_path
       staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])

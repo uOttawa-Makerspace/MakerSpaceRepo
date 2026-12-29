@@ -62,6 +62,30 @@ RSpec.describe "Learning module form", type: :system do
     expect(page).to have_button("Create Learning Module", disabled: false)
   end
 
+  it "unpacks a SCORM package sent by the form's direct upload, once" do
+    log_in_as(admin, to: new_learning_area_path)
+    wait_for_app_js
+    fill_in "repository_title", with: "Uploaded course"
+    check "SCORM package"
+    # Held until the end of the example: the upload's Tempfile is deleted when its object is collected.
+    package = ScormZipHelper.create_scorm_zip
+    find("input[type=file][data-direct-upload-url]").attach_file(package.path)
+    click_button "Create Learning Module"
+    expect_flash("Learning Module has been successfully created.")
+    perform_enqueued_jobs(only: ExtractScormJob)
+    learning_module = LearningModule.find_by!(title: "Uploaded course")
+
+    visit learning_area_path(learning_module)
+    within_frame(find("iframe[src*='scorm_launch']")) { expect(page).to have_text("SCORM Content") }
+
+    # Saved again without choosing a file, the form sends the current package back.
+    visit edit_learning_area_path(learning_module)
+    click_button "Save Changes"
+    expect_flash("Learning module successfully updated.")
+    expect(ExtractScormJob).not_to have_been_enqueued
+    expect(learning_module.reload).to be_scorm_ready
+  end
+
   it "switches between SCORM and regular file fields on a module edit reached through a Turbo visit" do
     learning_module = create(:learning_module, training: training)
     log_in_as(admin, to: learning_area_index_path)

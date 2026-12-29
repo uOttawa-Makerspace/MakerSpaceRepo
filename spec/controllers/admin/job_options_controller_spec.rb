@@ -10,6 +10,11 @@ RSpec.describe Admin::JobOptionsController, type: :controller do
     session[:user_id] = admin.id
   end
 
+  # The record the form is shown with again.
+  def assigns_option
+    controller.instance_variable_get(:@job_option)
+  end
+
   describe "GET #new" do
     it "returns a successful response" do
       get :new
@@ -30,13 +35,13 @@ RSpec.describe Admin::JobOptionsController, type: :controller do
     end
 
     context "with invalid params" do
-      it "does not create and shows alert" do
+      it "does not create and shows the form again with the errors" do
         expect do
           post :create, params: { job_option: { name: "" } }
         end.not_to change(JobOption, :count)
 
-        expect(response).to redirect_to(settings_job_orders_path)
-        expect(flash[:alert]).to eq("The option was not created. Name This field is required. and Fee This field is required.")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(assigns_option.errors.full_messages).to eq(["Name This field is required.", "Fee This field is required."])
       end
     end
   end
@@ -60,23 +65,24 @@ RSpec.describe Admin::JobOptionsController, type: :controller do
   end
 
   describe "PATCH #update when the edit is refused" do
-    it "alerts, creates no copy and keeps the option live and unchanged" do
+    it "shows the errors, creates no copy and keeps the option live and unchanged" do
       patch :update, params: { id: job_option.id, job_option: { name: "" } }
 
-      expect(response).to redirect_to(settings_job_orders_path)
-      expect(flash[:alert]).to start_with("The option was not updated.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(assigns_option.errors.full_messages).to include("Name This field is required.")
       expect(JobOption.count).to eq(1)
       expect(job_option.reload).to have_attributes(is_deleted: false, name: job_option.name)
     end
 
-    it "alerts and keeps one live option when the old row cannot be renamed for its copy" do
+    it "shows the errors and keeps one live option when the old row cannot be renamed for its copy" do
       freeze_time do
         create(:job_option, name: "#{job_option.name} (copy #{Time.now.to_i})", is_deleted: true)
 
         patch :update, params: { id: job_option.id, job_option: { fee: 9 } }
       end
 
-      expect(flash[:alert]).to start_with("The option was not updated.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(assigns_option.errors.full_messages).to eq(["Name has already been taken"])
       expect(JobOption.not_deleted.pluck(:id)).to eq([job_option.id])
       expect(job_option.reload.fee).to eq(5)
     end

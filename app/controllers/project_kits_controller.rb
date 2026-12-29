@@ -7,10 +7,10 @@ class ProjectKitsController < DevelopmentProgramsController
   before_action :ensure_admin, only: %i[new create destroy mark_delivered populate_kit_users]
 
   def index
-    @pagy, @kits = pagy(current_user.project_kits.includes(:proficient_project).order("delivered ASC"), limit: 20)
+    @pagy, @kits = pagy(current_user.project_kits.includes(:proficient_project).order(:delivered, :id), limit: 20)
 
     if current_user.admin?
-      @pagy_all, @all_kits = pagy(ProjectKit.includes(:proficient_project, :user).order("delivered ASC"), page_key: "page_all", limit: 20)
+      @pagy_all, @all_kits = pagy(ProjectKit.includes(:proficient_project, :display_user).order(:delivered, :id), page_key: "page_all", limit: 20)
     end
   end
 
@@ -49,8 +49,9 @@ class ProjectKitsController < DevelopmentProgramsController
     kit = ProjectKit.find_by(id: params[:project_kit_id])
 
     if kit
-      kit.update(delivered: true)
-      flash[:notice] = "The kit has been marked as delivered."
+      write_flash(kit, "errors.project_kits.not_delivered", "The kit has been marked as delivered.") do
+        kit.update(delivered: true)
+      end
     else
       flash[:alert] = "Project kit ID was not found."
     end

@@ -22,6 +22,11 @@ RSpec.describe "Admin keys",
     { number: 21, space_id: space.id, key_type: "regular", status: "inventory" }.merge(extra)
   end
 
+  # The problems listed on a form the server sent back.
+  def refusals
+    Nokogiri::HTML(response.body).css("#error_explanation li").map(&:text)
+  end
+
   describe "auth matrix" do
     calls = {
       index: -> { get admin_keys_path },
@@ -92,8 +97,8 @@ RSpec.describe "Admin keys",
     it "refuses a status or key type outside the list with a message and creates nothing" do
       [{ status: "bogus" }, { key_type: "bogus" }].each do |bad|
         expect { post admin_keys_path, params: { key: key_attrs(bad) } }.not_to change(Key, :count)
-        expect(response).to redirect_to(new_admin_key_path)
-        expect(flash[:alert]).to include("Selection is not valid.")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(refusals).to include(a_string_including("Selection is not valid."))
       end
     end
 
@@ -104,10 +109,10 @@ RSpec.describe "Admin keys",
       expect(Key.last).to have_attributes(number: "21", space_id: space.id, status: "inventory", key_type: "regular")
     end
 
-    it "redirects to new with an alert for an invalid key (duplicate number in a space)" do
+    it "shows the form again for an invalid key (duplicate number in a space)" do
       expect { post admin_keys_path, params: { key: key_attrs(number: 11) } }.not_to change(Key, :count)
-      expect(response).to redirect_to(new_admin_key_path)
-      expect(flash[:alert]).to eq("The key was not created. Number A key already has that number")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(refusals).to eq(["A key already has that number"])
     end
 
     it "requires a custom keycode for non-regular keys" do
@@ -131,9 +136,10 @@ RSpec.describe "Admin keys",
       expect(KeyTransaction.count).to eq(0)
     end
 
-    it "redirects to the edit path on an invalid update" do
+    it "shows the edit form again on an invalid update" do
       patch admin_key_path(key), params: { key: { number: "" } }
-      expect(flash[:alert]).to eq("The key was not updated. Number A key number is required")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(refusals).to eq(["A key number is required"])
       expect(key.reload.number).not_to eq("")
     end
 
@@ -222,9 +228,30 @@ RSpec.describe "Admin keys",
       end
     end
 
-    it "destroys a key with its transactions" do
+    it "refuses to delete a key with transactions, whether it is held or back in inventory" do
+      key.assign_to!(holder, { supervisor_id: supervisor.id }, 10)
+
+      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
+      expect(response).to redirect_to(admin_keys_path)
+      expect(flash[:alert])
+        .to eq("The key was not deleted. This key has transactions and cannot be deleted. Revoke it if someone " \
+               "holds it, then mark it as lost, broken or unrecoverable instead.")
+
+      key.revoke!
+      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
+    end
+
+    it "says in French that a key with transactions was not deleted" do
       KeyTransaction.create!(user: holder, key: key, deposit_amount: 10)
-      expect { delete admin_key_path(key) }.to change(Key, :count).by(-1).and change(KeyTransaction, :count).by(-1)
+
+      expect { delete admin_key_path(key, locale: "fr") }.not_to change(Key, :count)
+      expect(flash[:alert]).to eq("La clé n'a pas été supprimée. " \
+                                  "Cette clé a des transactions et ne peut pas être supprimée. Retirez-la si " \
+                                  "quelqu'un la détient, puis marquez-la plutôt comme perdue, brisée ou irrécupérable.")
+    end
+
+    it "destroys a key that was never handed out" do
+      expect { delete admin_key_path(key) }.to change(Key, :count).by(-1)
       expect(flash[:notice]).to eq("Successfully deleted key.")
     end
   end
@@ -420,6 +447,7 @@ RSpec.describe "Admin keys",
       "Admin::KeysController#requests",
       "Admin::KeysController#approve_key_request",
       "Admin::KeysController#deny_key_request",
+      "Admin::KeysController#answer_key_request",
     ] do
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: holder, supervisor: supervisor, space: space) }
     before { sign_in_as(:admin) }
@@ -544,6 +572,31 @@ RSpec.describe "Admin keys",
       patch deny_key_request_admin_keys_path, params: { id: kr.id }
       expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
       expect(kr.reload.status).to eq("approved")
+    end
+
+    # Another answer reaches the database after this request loaded the key request and before it writes.
+    def answered_meanwhile(status, **columns)
+      allow(KeyRequest).to receive(:find_by).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs).tap do |found|
+          KeyRequest.where(id: found.id).update_all(status: KeyRequest.statuses.fetch(status), **columns)
+        end
+      end
+    end
+
+    it "does not overwrite a denial that arrived first, and says the request is no longer waiting" do
+      answered_meanwhile("denied", denial_reason: "No supervisor")
+      patch approve_key_request_admin_keys_path, params: { id: kr.id }
+      expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
+      expect(flash[:notice]).to be_nil
+      expect(kr.reload).to have_attributes(status: "denied", denial_reason: "No supervisor")
+    end
+
+    it "says the request is no longer waiting, and mails nobody, when another denial arrived first" do
+      answered_meanwhile("denied", denial_reason: "First")
+      perform_enqueued_jobs { patch deny_key_request_admin_keys_path, params: { id: kr.id, denial_reason: "Second" } }
+      expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(kr.reload.denial_reason).to eq("First")
     end
 
     it "redirects an unknown request to the key index with an alert" do

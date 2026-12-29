@@ -33,6 +33,9 @@ RSpec.describe "Staff dashboard last visit cells",
     Nokogiri::HTML(html).css(selector).map { |cell| cell.text.squish }
   end
 
+  # The cells of the person's row in one of the two lower tables, which the search page shares with the dashboard.
+  def row_cells(table) = cell_texts(response.body, "#{table} tr[data-user-id='#{visitor.id}'] td")
+
   context "when the user is signed in here and has an older visit elsewhere" do
     before do
       rewrite_older_session do
@@ -52,7 +55,7 @@ RSpec.describe "Staff dashboard last visit cells",
       get "/staff_dashboard/search", params: { username: visitor.username }
 
       expect(response).to have_http_status(:ok)
-      expect(cell_texts(response.body, "td.sign_out_time-cell")).to include("about 5 hours ago at Elsewhere Lab")
+      expect(row_cells("#signed-in-table")).to include("about 5 hours ago at Elsewhere Lab")
     end
   end
 
@@ -66,8 +69,8 @@ RSpec.describe "Staff dashboard last visit cells",
     it "shows the end and the space of the second newest visit, not the newest one's" do
       get "/staff_dashboard/search", params: { username: visitor.username }
 
-      expect(cell_texts(response.body, "td.signed_in-cell")).to eq(["about 2 hours ago at Elsewhere Lab"])
-      expect(cell_texts(response.body, "td.sign_out_time-cell")).to include("about 5 hours ago at Here Lab")
+      expect(cell_texts(response.body, "td.signed_in-cell")).to eq(["now at Elsewhere Lab"])
+      expect(row_cells("#signed-out-users")).to include("about 5 hours ago at Here Lab")
     end
   end
 
@@ -96,7 +99,7 @@ RSpec.describe "Staff dashboard last visit cells",
     it "shows the last visit to this space in the signed-out table" do
       get "/staff_dashboard/search", params: { username: visitor.username }
 
-      expect(cell_texts(response.body, "td.sign_out_time-cell")).to include("about 3 hours ago at Here Lab")
+      expect(row_cells("#signed-out-users")).to include("about 3 hours ago at Here Lab")
     end
   end
 

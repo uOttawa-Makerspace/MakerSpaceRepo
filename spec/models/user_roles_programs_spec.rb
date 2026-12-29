@@ -141,7 +141,7 @@ RSpec.describe User do
       stale_actor = User.find(actor.id)
       actor.update_column(:role, "regular_user")
 
-      expect { User.delete_account!(target, actor: stale_actor) }.to raise_error(User::NotAdminError)
+      expect { User.delete_account!(target, by: stale_actor) }.to raise_error(User::NotAdminError)
       expect(target.reload.deleted).to be(false)
     end
 
@@ -149,7 +149,7 @@ RSpec.describe User do
       create(:user, :admin)
       target = create(:user, :regular_user)
 
-      expect { User.delete_account!(target, actor: nil) }.to raise_error(User::NotAdminError)
+      expect { User.delete_account!(target, by: nil) }.to raise_error(User::NotAdminError)
       expect(target.reload.deleted).to be(false)
     end
 
@@ -157,7 +157,7 @@ RSpec.describe User do
       actor = create(:user, :admin)
       target = create(:user, :regular_user)
 
-      expect(User.delete_account!(target, actor: actor)).to be(true)
+      expect(User.delete_account!(target, by: actor)).to be(true)
     end
 
     it "removes the deleted user's uOEng record and no other user's" do
@@ -166,7 +166,7 @@ RSpec.describe User do
       other = create(:user, :regular_user)
       [target, other].each { |u| UoengProfile.create!(user: u, source: "email", checked_at: Time.current) }
 
-      User.delete_account!(target, actor: actor)
+      User.delete_account!(target, by: actor)
 
       expect(UoengProfile.where(user: target)).to be_empty
       expect(UoengProfile.where(user: other).count).to eq(1)
@@ -178,7 +178,7 @@ RSpec.describe User do
       UoengProfile.create!(user: target, source: "email", checked_at: Time.current)
       allow(target).to receive(:soft_delete!).and_raise(ActiveRecord::StatementInvalid, "write failed")
 
-      expect { User.delete_account!(target, actor: actor) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect { User.delete_account!(target, by: actor) }.to raise_error(ActiveRecord::StatementInvalid)
       expect(UoengProfile.where(user: target).count).to eq(1)
       expect(target.reload.deleted).to be(false)
     end
@@ -188,7 +188,7 @@ RSpec.describe User do
       target = create(:user, :regular_user)
       UoengProfile.create!(user: target, source: "email", checked_at: Time.current)
 
-      expect { User.delete_account!(target, actor: nil) }.to raise_error(User::NotAdminError)
+      expect { User.delete_account!(target, by: nil) }.to raise_error(User::NotAdminError)
       expect(UoengProfile.where(user: target).count).to eq(1)
     end
   end

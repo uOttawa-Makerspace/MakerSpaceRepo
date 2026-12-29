@@ -30,6 +30,8 @@ class Membership < ApplicationRecord
 
   scope :active, -> { where('end_date > ?', Time.current).where(status: :paid).order(end_date: :desc) }
 
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
+
   delegate :duration, to: :membership_tier
 
   def self.shopify_draft_order_key_name
@@ -57,7 +59,7 @@ class Membership < ApplicationRecord
   end
 
   def active?
-    paid? && end_date > Time.current
+    paid? && end_date.present? && end_date > Time.current
   end
 
   # Paid but not started yet: it was bought while another membership was active, and starts when that one ends.
@@ -73,11 +75,15 @@ class Membership < ApplicationRecord
   # The membership was not paid, so there is nothing to revoke.
   class NotRevocable < StandardError; end
 
-  # Paid -> revoked. Raises NotRevocable, changing nothing, for a membership that is not paid.
-  def revoke!
+  # Paid -> revoked, recorded in the member's change history with `by`, the admin. Raises NotRevocable, changing
+  # nothing, for a membership that is not paid.
+  def revoke!(by: nil)
     raise NotRevocable, "This membership is #{status}, not paid, so it cannot be revoked." unless revocable?
 
-    update!(status: 'revoked')
+    transaction do
+      update!(status: 'revoked')
+      user.record_change!(:membership_revoked, by, membership_id: id)
+    end
   end
 
   def faculty?
@@ -91,13 +97,16 @@ class Membership < ApplicationRecord
   class DuplicateGrant < StandardError; end
 
   # An admin's paid custom membership of `days`, stacked after the user's latest active one. Under the user's row
-  # lock, so two submits cannot both pass the check. Raises DuplicateGrant when the same grant was just made.
-  def self.grant_custom!(user, days)
+  # lock, so two submits cannot both pass the check. Raises DuplicateGrant when the same grant was just made. The
+  # grant is recorded in the member's change history with `by`, the admin.
+  def self.grant_custom!(user, days, by: nil)
     tier = MembershipTier.find_by!(title_en: 'Custom Membership')
     user.with_lock do
       raise DuplicateGrant if recent_custom_grant?(user, tier, days)
 
-      create_stacked!(user, tier, days)
+      create_stacked!(user, tier, days).tap do |membership|
+        user.record_change!(:membership_granted, by, membership_id: membership.id, days: days)
+      end
     end
   end
 
@@ -123,6 +132,13 @@ class Membership < ApplicationRecord
   # When the member's latest active membership ends, or nil when none is active.
   def self.covered_until(user)
     user.memberships.active.maximum(:end_date)
+  end
+
+  # Whether a member covered until that time (nil for none) may buy no more: they already reach the end of the term
+  # (Semester) that holds the day one year from today. Days are those of the site's time zone.
+  def self.renewal_closed?(covered_until)
+    covered_until.present? &&
+      covered_until.in_time_zone.to_date >= Semester.containing(Time.zone.today + 1.year).last_day
   end
 
   # When a membership paid now starts: as the latest active one ends, or now.

@@ -38,7 +38,7 @@
 
             <!-- Service -->
             <% if task.job_service.present? %>
-              <% default_service_price = @job_order.user.internal? ? task.job_service.internal_price : task.job_service.external_price %>
+              <% default_service_price = @job_order.display_user&.internal? ? task.job_service.internal_price : task.job_service.external_price %>
               <% service_unit = task.job_service.unit.presence || t(".unit") %>
               <div class="row">
                 <div class="col-md-6">

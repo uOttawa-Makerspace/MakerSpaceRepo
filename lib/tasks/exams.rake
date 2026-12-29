@@ -22,7 +22,7 @@ namespace :exams do
           message = "exams:check_expired_exams could not grade exam #{exam.id}: the error was reported"
           $stderr.puts message # rubocop:disable Style/StderrPuts -- warn prints nothing when Ruby warnings are off
           Rails.logger.error message
-        when :passed, :failed, :failed_no_attempts_left, :failed_no_questions
+        when :passed, :failed, :failed_no_attempts_left, :failed_no_questions, :failed_account_deleted
           # each mail is its own job, so an address that cannot be reached does not stop the run
           MsrMailer.finishing_exam(exam.user, exam, result:).deliver_later
           MsrMailer.exam_results_staff(exam.user, exam, result:).deliver_later

@@ -44,7 +44,9 @@ en:
     purchase:
       title: "Your Memberships"
       active:
-        heading: "Active Membership(s)"
+        heading:
+          one: "Active Membership"
+          other: "Active Memberships"
         type: "Type:"
         starts: "Starts:"
         expires: "Expires:"
@@ -65,6 +67,8 @@ en:
         active: "Active"
         expired: "Expired"
         revoked: "Revoked"
+        pending: "Checkout open"
+        unpaid: "Not paid"
         cancelled: "Cancelled"
   membership_checks:
     granted: "Faculty membership granted."

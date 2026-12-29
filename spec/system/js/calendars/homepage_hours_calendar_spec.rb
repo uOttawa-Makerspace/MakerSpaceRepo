@@ -24,7 +24,7 @@ RSpec.describe "Opening hours calendar", type: :system do
   it "says so when no space has published opening hours", js: true, skip_bullet: true do
     visit root_path
 
-    expect(page).to have_css("#calendar", text: "No open hours available // Aucune heure d'ouverture disponible")
+    expect(page).to have_css("#calendar", text: "No open hours available")
     expect(page).to have_no_css("#calendar .fc-view")
   end
 

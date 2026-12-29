@@ -37,7 +37,7 @@ RSpec.describe "Homepage feed items", type: :request,
 
   def store_links = store_cards.map(&:first)
 
-  def store_card_only = ["https://makerstore.ca", "Makerstore"]
+  def store_card_only = ["https://makerstore.ca", "MakerStore"]
 
   def workshop_titles
     Nokogiri::HTML(response.body).css(".workshop-card .workshop-title").map(&:text)

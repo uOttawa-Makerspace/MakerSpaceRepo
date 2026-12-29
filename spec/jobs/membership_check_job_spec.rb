@@ -2,6 +2,7 @@ require "rails_helper"
 
 RSpec.describe MembershipCheckJob, type: :job do
   include ActiveJob::TestHelper
+  include ActiveSupport::Testing::TimeHelpers
   include_context "with test cable adapter"
 
   let(:space) { create(:space) }
@@ -134,5 +135,33 @@ RSpec.describe MembershipCheckJob, type: :job do
     expect { ActiveJob::Base.execute(data) }.not_to raise_error
     expect(TapBoxLog.where(event_type: TapBoxLog::ERROR)).to be_empty
     expect(popups).to be_empty
+  end
+
+  describe "run twice" do
+    around { |example| freeze_time { example.run } }
+
+    before do
+      rfid
+      space
+    end
+
+    # A check that grants a membership, and one that revokes it: the second run finds the work done.
+    it_behaves_like "a job that is safe to run twice" do
+      before { user.update!(faculty: "Engineering") }
+
+      let(:run_job) { -> { described_class.perform_now(rfid, space.id) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog, UoengProfile, User, AdminChange) } }
+    end
+
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        tier = MembershipTier.find_by!(title_en: "Faculty membership")
+        create(:membership, user: user, membership_tier: tier, status: "paid", start_date: 1.day.ago,
+                            end_date: 1.month.from_now)
+      end
+
+      let(:run_job) { -> { described_class.perform_now(rfid, space.id) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog, UoengProfile, User, AdminChange) } }
+    end
   end
 end

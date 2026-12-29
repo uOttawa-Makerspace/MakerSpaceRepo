@@ -292,7 +292,7 @@ RSpec.describe Space, type: :model do
       expect(texts.to_h).to include("#ffe119" => "#000000", "#4363d8" => "#ffffff", "#46f0f0" => "#000000")
     end
 
-    it "destroys sub spaces, staff spaces, shifts, calendars and manager joins with the space" do
+    it "destroys sub spaces, staff spaces, calendars and manager joins with the space" do
       space = create(:space)
       create(:sub_space, space: space)
       create(:staff_space, space: space)
@@ -303,10 +303,13 @@ RSpec.describe Space, type: :model do
         .and change(StaffNeededCalendar, :count).by(-1).and change(SpaceManagerJoin, :count).by(-1)
     end
 
-    it "destroys a space that still has retired shift rows (FK shifts.space_id)" do
+    it "refuses destroy while the space has retired shift rows, and keeps them" do
       space = create(:space)
       Shift.create!(space_id: space.id, start_datetime: 1.day.ago, end_datetime: 1.day.ago + 1.hour)
-      expect { space.destroy }.to change(Shift, :count).by(-1)
+
+      expect { expect(space.destroy).to be(false) }.not_to change(Shift, :count)
+
+      expect(space.errors.full_messages).to eq(["Cannot delete record because dependent old staff shifts exist"])
     end
 
     it "does not create popular hours when a space is saved" do

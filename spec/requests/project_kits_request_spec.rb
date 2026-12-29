@@ -174,6 +174,32 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
         expect(flash[:alert]).to eq("Project kit ID was not found.")
       end
 
+      it "marks the kit of a deleted account delivered", mutant_expression: "ProjectKitsController#mark_delivered" do
+        recipient.soft_delete!
+
+        patch project_kit_mark_delivered_path(kit)
+
+        expect(kit.reload.delivered).to be(true)
+        expect(flash[:notice]).to eq("The kit has been marked as delivered.")
+      end
+
+      it "says why a kit was not marked delivered", mutant_expression: "ProjectKitsController#mark_delivered" do
+        kit.update_columns(proficient_project_id: nil)
+
+        patch project_kit_mark_delivered_path(kit)
+
+        expect(kit.reload.delivered).to be_falsey
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq("The kit was not marked as delivered. Proficient project This field is required.")
+      end
+
+      it "creates no kit for a deleted account" do
+        recipient.soft_delete!
+
+        expect { post project_kits_path, params: kit_params }.not_to change(ProjectKit, :count)
+        expect(flash[:alert]).to eq("The kit was not created. User This field is required.")
+      end
+
       it "deletes a kit; an unknown id 404s" do
         expect { delete project_kit_path(kit) }.to change(ProjectKit, :count).by(-1)
         expect(flash[:notice]).to eq("The kit has been deleted")

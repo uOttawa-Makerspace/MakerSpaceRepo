@@ -13,7 +13,8 @@ class VolunteerTask < ApplicationRecord
 
   belongs_to :user, optional: true
   belongs_to :space, optional: true
-  has_many :volunteer_hours, dependent: :destroy
+  # A task with stored hours is never deleted: the check below refuses first, with a message.
+  has_many :volunteer_hours, dependent: :restrict_with_exception
   has_many :volunteer_task_joins, dependent: :destroy
   # The staff and admins now on the task: the ones the task list names as responsible.
   has_many :responsible_staff_joins, -> { joined.where(user_type: %w[Staff Admin]) }, class_name: "VolunteerTaskJoin"
@@ -22,10 +23,9 @@ class VolunteerTask < ApplicationRecord
   has_many :cc_moneys, dependent: :destroy
   has_many :photos, dependent: :destroy
 
-  # Hours and CC already awarded for a task are kept: a task that has awarded either cannot be
-  # deleted. The check runs before anything is destroyed (prepend), so no hours, joins or
-  # requests are taken along.
-  before_destroy :refuse_deletion_while_awarded, prepend: true
+  # Stored hours and awarded CC are kept: a task that has either cannot be deleted. The check runs before
+  # anything is destroyed (prepend), so no joins or requests are taken along.
+  before_destroy :refuse_deletion_while_hours_or_cc_exist, prepend: true
 
   validate :validate_photos
   # The task forms save in the :task_form context: a task's hours must be more than 0 when it is
@@ -45,9 +45,9 @@ class VolunteerTask < ApplicationRecord
     owned_or_staffed_by?(user)
   end
 
-  # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
-  def awarded?
-    volunteer_hours.approved.exists? || cc_moneys.exists?
+  # A volunteer hour row, approved or not, or a CC money row belongs to the task.
+  def hours_or_cc?
+    volunteer_hours.exists? || cc_moneys.exists?
   end
 
   # Applies a whole task form (a new task or an edit) as one unit: the task's attributes, its required
@@ -66,7 +66,7 @@ class VolunteerTask < ApplicationRecord
     end
     true
   rescue ActiveRecord::RecordInvalid => e
-    errors.add(:base, e.record.errors.full_messages.to_sentence) unless e.record.equal?(self)
+    errors.add(:base, ErrorSentences.of(e.record)) unless e.record.equal?(self)
     false
   rescue EditRefused => e
     errors.add(:base, e.message)
@@ -141,10 +141,10 @@ class VolunteerTask < ApplicationRecord
     remove_join(user_id, label, by: by)
   end
 
-  def refuse_deletion_while_awarded
-    return unless awarded?
+  def refuse_deletion_while_hours_or_cc_exist
+    return unless hours_or_cc?
 
-    errors.add(:base, :awarded_cannot_delete)
+    errors.add(:base, :hours_or_cc_cannot_delete)
     throw :abort
   end
 

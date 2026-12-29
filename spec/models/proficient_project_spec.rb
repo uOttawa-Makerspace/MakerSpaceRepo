@@ -120,7 +120,8 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
 
-    describe "#remove_ticked_videos" do
+    describe "#remove_ticked_videos",
+             mutant_expression: ["ProficientProject", "ProficientProject#remove_ticked_videos"] do
       let(:project) { create(:proficient_project) }
       let!(:first_video) { create(:video, :with_video, proficient_project: project) }
       let!(:second_video) { create(:video, :with_video, proficient_project: project) }
@@ -154,7 +155,8 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
 
-    describe "#create_training_requirements" do
+    describe "#create_training_requirements",
+             mutant_expression: ["ProficientProject", "ProficientProject#create_training_requirements"] do
       it "should create training requirements" do
         pp = create(:proficient_project)
         training_1 = create(:training)
@@ -251,6 +253,132 @@ RSpec.describe ProficientProject, "#training_requirement_pairs", type: :model do
     expect(project.errors[:base]).to eq(["Each required training needs a level."])
     I18n.with_locale(:fr) do
       expect(project.errors.full_messages).to eq(["Chaque formation requise doit avoir un niveau."])
+    end
+  end
+end
+
+RSpec.describe ProficientProject, type: :model do
+  describe "#create_training_requirements" do
+    let(:project) { create(:proficient_project) }
+    let(:training) { create(:training) }
+
+    it "links the training at the level given" do
+      project.create_training_requirements(training.id, "Advanced")
+
+      expect(project.training_requirements.reload.pluck(:training_id, :level)).to eq([[training.id, "Advanced"]])
+    end
+  end
+
+  describe "#training_requirement_pairs" do
+    it "has no pairs when nothing was sent" do
+      expect(build(:proficient_project).training_requirement_pairs(nil, nil)).to eq([])
+      expect(build(:proficient_project).training_requirement_pairs("3", "Beginner")).to eq([%w[3 Beginner]])
+    end
+
+    it "raises with the project that carries the message" do
+      project = build(:proficient_project)
+      expect { project.training_requirement_pairs(%w[3], []) }
+        .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record).to equal(project) }
+    end
+  end
+
+  describe "#replace_training_requirements" do
+    let(:project) { create(:proficient_project) }
+    let(:trainings) { create_list(:training, 3) }
+    let!(:kept) { project.create_training_requirements(trainings[0].id, "Beginner") }
+    let!(:dropped) { project.create_training_requirements(trainings[1].id, "Advanced") }
+
+    def rows = TrainingRequirement.where(proficient_project_id: project.id).order(:id).pluck(:training_id, :level)
+
+    def replace(ids, levels) = ProficientProject.find(project.id).replace_training_requirements(ids.map(&:to_s), levels)
+
+    it "keeps the matching rows, removes the others and adds each missing one once" do
+      replace([trainings[0].id, trainings[2].id, trainings[2].id], %w[Beginner Intermediate Intermediate])
+
+      expect(rows).to eq([[trainings[0].id, "Beginner"], [trainings[2].id, "Intermediate"]])
+      expect(TrainingRequirement.exists?(kept.id)).to be(true)
+      expect(TrainingRequirement.exists?(dropped.id)).to be(false)
+    end
+
+    it "replaces the row when the level of a training changes" do
+      replace([trainings[0].id, trainings[1].id], %w[Intermediate Advanced])
+
+      expect(rows).to eq([[trainings[1].id, "Advanced"], [trainings[0].id, "Intermediate"]])
+    end
+
+    it "does not add a row another request added since the rows were read" do
+      stale = ProficientProject.find(project.id)
+      stale.training_requirements.load
+      project.create_training_requirements(trainings[2].id, "Beginner")
+
+      stale.replace_training_requirements([trainings[2].id.to_s], ["Beginner"])
+
+      expect(rows).to eq([[trainings[2].id, "Beginner"]])
+    end
+
+    it "changes nothing when one level is not offered" do
+      before = rows
+
+      expect { replace([trainings[2].id], ["Expert"]) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(rows).to eq(before)
+    end
+
+    it "changes nothing when the levels are missing" do
+      expect { replace([trainings[2].id], []) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(rows.size).to eq(2)
+    end
+  end
+
+  describe "#remove_ticked_videos" do
+    let(:project) { create(:proficient_project) }
+
+    def video_with_files(count, owner = project)
+      create(:video, proficient_project: owner, video: Array.new(count) { FilesTestHelper.mp4 })
+    end
+
+    def file_ids(video) = video.video.attachments.map(&:id)
+
+    it "removes the ticked files only, and a video left with none" do
+      emptied = video_with_files(1)
+      halved = video_with_files(2)
+      untouched = video_with_files(1)
+      bare = create(:video, proficient_project: project)
+      elsewhere = video_with_files(1, create(:proficient_project))
+      keep = file_ids(halved).last
+      ticked = [file_ids(emptied).first, file_ids(halved).first, file_ids(elsewhere).first].join(",")
+
+      ProficientProject.find(project.id).remove_ticked_videos(ticked)
+
+      expect(Video.where(id: [emptied, halved, untouched, bare, elsewhere].map(&:id)).order(:id))
+        .to eq([halved, untouched, bare, elsewhere])
+      expect(Video.find(halved.id).video.attachments.map(&:id)).to eq([keep])
+      expect(Video.find(untouched.id).video.attachments.size).to eq(1)
+      expect(Video.find(elsewhere.id).video.attachments.size).to eq(1)
+    end
+
+    it "removes nothing when one of the videos cannot be removed" do
+      videos = [video_with_files(1), video_with_files(1)]
+      ticked = videos.flat_map { |video| file_ids(video) }.join(",")
+      calls = 0
+      allow_any_instance_of(Video).to receive(:destroy).and_wrap_original do |original|
+        raise ActiveRecord::ActiveRecordError, "database down" if (calls += 1) == 2
+
+        original.call
+      end
+
+      expect { ProficientProject.find(project.id).remove_ticked_videos(ticked) }.to raise_error(ActiveRecord::ActiveRecordError)
+
+      expect(videos.map { |video| Video.find(video.id).video.attachments.size }).to eq([1, 1])
+    end
+
+    it "removes nothing when nothing is ticked" do
+      video = video_with_files(1)
+
+      expect(ProficientProject.find(project.id).remove_ticked_videos("")).to be_nil
+
+      expect(Video.find(video.id).video.attachments.size).to eq(1)
     end
   end
 end

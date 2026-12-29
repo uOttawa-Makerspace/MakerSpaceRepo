@@ -45,9 +45,9 @@
       </table>
     </div>
   <% else %>
-    <div class="alert alert-warning">
+    <%= render AlertComponent.new(kind: :warning) do %>
       <%= t('admin_pages.time_periods.empty') %>
-    </div>
+    <% end %>
     <br>
   <% end %>
 </div>

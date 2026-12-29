@@ -78,9 +78,9 @@ end
                 <li class="list-group-item d-flex justify-content-between align-items-center">
                     <span class="text-muted"><%= t('lockers.user') %></span>
                     <span>
-                        <%= link_to @locker_rental.rented_by.username, user_url(@locker_rental.rented_by.username) %>
+                        <%= staff_user_link(@locker_rental.rented_by, attribute: :username) %>
                         <% if @locker_rental.rented_by.staff? %>
-                            <span class="badge text-bg-primary ms-1"><%= @locker_rental.rented_by.role.humanize %></span>
+                            <%= render BadgeComponent.new(@locker_rental.rented_by.role.humanize, kind: :accent, class: "ms-1") %>
                         <% end %>
                     </span>
                 </li>
@@ -88,10 +88,10 @@ end
                     <span class="text-muted"><%= t('lockers.requested_as') %></span>
                     <span class="fw-medium"><%= requested_as_label(@locker_rental) %></span>
                 </li>
-                <% if current_user.staff? %>
+                <% if current_user.staff? && (renter_email = DisplayUser.staff_email(@locker_rental.rented_by)) %>
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><%= t('lockers.contact') %></span>
-                        <%= mail_to @locker_rental.rented_by.email, @locker_rental.rented_by.email %>
+                        <%= mail_to renter_email, renter_email %>
                     </li>
                 <% end %>
                 <% if @locker_rental.requested_as_student? %>

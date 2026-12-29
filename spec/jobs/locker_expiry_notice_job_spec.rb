@@ -48,4 +48,13 @@ RSpec.describe LockerExpiryNoticeJob, type: :job,
     expect(ActionMailer::Base.deliveries).to be_empty
     expect(Rails.logger).to have_received(:warn).with(/Discarded LockerExpiryNoticeJob .+/)
   end
+
+  describe "run twice" do
+    around { |example| freeze_time { example.run } }
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { described_class.perform_now(rental) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(LockerRental) } }
+    end
+  end
 end

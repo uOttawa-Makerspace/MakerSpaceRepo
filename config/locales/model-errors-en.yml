@@ -2,10 +2,34 @@
 # or activerecord.errors.models.<model>.<type> when several attributes share a message).
 en:
   activerecord:
+    attributes:
+      # The name a refused block goes by on its contact's form.
+      contact_info/opening_hours:
+        base: "Each opening hours block"
     errors:
       models:
+        contact_info:
+          attributes:
+            base:
+              space_missing: "The chosen space no longer exists. Choose another one."
+        opening_hour:
+          attributes:
+            base:
+              header_missing: "needs a table header in English or French."
         project_proposal:
           attributes:
+            username:
+              blank: "Veuillez entrer votre nom / Please enter your name."
+            title:
+              blank: "Veuillez entrer le titre du projet / Please enter the project's title"
+            email:
+              blank: "Veuillez entrer votre addresse couriel / Please enter your email address"
+            client:
+              blank: "Veuillez entrer le nom du client / Please enter the client's name"
+            project_cost:
+              invalid_project_cost: "Coût prévu du projet invalide / Estimated cost can not be below 0"
+            photos:
+              unreadable: "could not be read as images"
             base:
               semester_incomplete: "Choose both a season and a year, or neither."
             project_type:
@@ -16,18 +40,28 @@ en:
           holds_certification: "This session holds a certification, so it cannot be deleted."
         key_request:
           attributes:
+            read_lab_rules:
+              rules_not_accepted: "You must agree to the general laboratory rules"
+            read_policies:
+              rules_not_accepted: "You must agree to the informed consent for laboratory workers"
+            read_agreement:
+              rules_not_accepted: "You must accept the agreement"
             user:
               blank: "A user is required"
             supervisor:
               blank: "A supervisor is required"
+              not_admin: "The supervisor must be an admin"
             space:
               blank: "A space is required"
+            student_number:
+              student_number_and_emergency_contact_required: "A student number is required"
+            emergency_contact:
+              student_number_and_emergency_contact_required: "An emergency contact is required"
             user_status:
+              inclusion: "The user status is not valid"
               blank: "A user status is required"
           invalid_phone: "only allows numbers, parentheses, dashes, spaces, dots, and +"
-          student_number_and_emergency_contact_required: "student number and emergency contact is required"
-          rules_not_accepted: "You must agree to all the rules and policies"
-          question_required: "Question %{question_number} is required"
+          question_required: "is required"
         key_transaction:
           attributes:
             deposit_amount:
@@ -97,13 +131,13 @@ en:
               restrict_dependent_destroy:
                 has_many: "This training session has awarded certifications or has exams, so it cannot be deleted."
             training:
-              blank: "A training subject is required"
+              blank: "is required"
               not_offered_in_space: "is not offered in this space"
             user:
               blank: "A trainer is required"
-              must_be_staff: "must be staff"
+              must_be_staff: "The trainer must be staff"
             level:
-              blank: "A level is required"
+              blank: "is required"
               not_allowed: "must be one of %{levels}"
             course:
               too_long: "must be a string of at most 255 characters"
@@ -193,10 +227,13 @@ en:
           attributes:
             path:
               taken: "You already have a quick access link to that location"
-              points_to_user: "cannot point to a user"
-              not_a_valid_path: "must be a valid path"
+              blank: "Choose the page the link should go to"
+              points_to_user: "A quick access link cannot point to a user"
+              not_a_valid_path: "This address is not valid for a quick access link"
         locker_rental:
           attributes:
+            requested_as:
+              inclusion: "The request type is not one you can choose"
             rented_by:
               request_under_review: "already has a request under review"
             state:
@@ -217,6 +254,11 @@ en:
           attributes:
             job_service:
               not_available_for_task: "is not available for this task"
+        job_task_option:
+          attributes:
+            base:
+              option_not_available: "An option you selected is not available for this task"
+              option_on_another_task: "An option you selected is already on another task of this order"
         pi_reader:
           attributes:
             pi_mac_address:
@@ -225,11 +267,16 @@ en:
           attributes:
             expires_at:
               after_family_cap: "must not be after the family cap"
+        volunteer_hour:
+          attributes:
+            base:
+              correction_invalid: "Enter a number of hours from 0 to 999.99, with at most 2 decimals."
+              correction_outdated: "Somebody else changed these hours while this form was open. They are now %{current}. Check them and save again."
         volunteer_task:
           attributes:
             photos:
               too_many: " can't exceed 5 photos"
-          awarded_cannot_delete: "This task has approved hours or CC awarded and cannot be deleted."
+          hours_or_cc_cannot_delete: "This task has volunteer hours or CC recorded and cannot be deleted."
           edit_refused:
             training_missing: "A required training does not exist."
             no_successor: "There must be at least one staff member assigned to this task."
@@ -240,10 +287,6 @@ en:
               staff: "The staff to remove is not on this task."
               volunteer: "The volunteer to remove is not on this task."
               user: "The user to remove is not on this task."
-        volunteer_hour:
-          attributes:
-            date_of_task:
-              in_the_future: "cannot be in the future"
         user_booking_approval:
           already_pending: "This request was already pending."
           already_approved: "This request was already approved."
@@ -296,8 +339,9 @@ en:
             password:
               blank: "Password is required for private projects"
             photos:
-              too_long: "Must have between 1 and 10 photos"
-              too_short: "Must have between 1 and 10 photos"
+              too_long: "A project must have between 1 and 10 photos"
+              too_short: "A project must have between 1 and 10 photos"
+              invalid: "One of the photos is not valid"
         user:
           attributes:
             base:

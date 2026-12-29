@@ -27,6 +27,23 @@ RSpec.describe StaffExternalUnavailability, type: :model do
     expect(user.staff_external_unavailabilities).to eq([record])
   end
 
+  describe ".links" do
+    def linked(user, link) = described_class.create!(user: user, ics_url: "https://x.test/#{link}.ics")
+
+    it "gives each link once, and of current staff only those of staff and admins with an account" do
+      linked(create(:user, :staff), "staff")
+      linked(create(:user, :admin), "staff")
+      linked(create(:user, :admin), "admin")
+      linked(create(:user, :regular_user), "former")
+      deleted = create(:user, :staff)
+      linked(deleted, "deleted")
+      deleted.update_columns(deleted: true)
+
+      expect(described_class.of_current_staff.links).to contain_exactly("https://x.test/staff.ics", "https://x.test/admin.ics")
+      expect(described_class.links.size).to eq(4)
+    end
+  end
+
   describe "#source_host" do
     let(:user) { create(:user, :staff) }
 

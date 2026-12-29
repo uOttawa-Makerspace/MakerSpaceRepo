@@ -1,6 +1,7 @@
 class RepositoriesController < SessionsController
   include BCrypt
   include AnswersUserPicker
+  include AnswersThrottledPage
   include ZipKit::RailsStreaming
   before_action :current_user
   before_action :signed_in,
@@ -129,7 +130,7 @@ class RepositoriesController < SessionsController
       ].blank?
     else
       flash[:alert] = 'You are not allowed to perform this action!'
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
@@ -210,12 +211,11 @@ class RepositoriesController < SessionsController
       redirect_to repository_path(@repository.user_username, @repository.slug) and return
     end
 
-    @auth =
-      @repository.password.present? && @repository.pword == params[:password]
+    @auth = @repository.opened_by?(params[:password])
     respond_to do |format|
       if @auth
         @authorized = true
-        authorized_repo_ids << @repository.id
+        repository_unlocks.remember(@repository)
         flash[:notice] = "Success"
         format.html do
           redirect_to repository_path(
@@ -298,8 +298,7 @@ class RepositoriesController < SessionsController
 
     if member.nil?
       flash[:alert] = "Couldn't find user, please try again."
-    elsif current_user.username != repository.user_username &&
-          !current_user.admin?
+    elsif !repository.owned_by?(current_user) && !current_user.admin?
       flash[
         :alert
       ] = "You don't have the right permissions to perform this action"
@@ -311,7 +310,7 @@ class RepositoriesController < SessionsController
       write_flash(repository, "errors.repositories.ownership_not_transferred",
                   "Repository ownership was successfully transferred.") { repository.update(user_id: member_id) }
     end
-    redirect_to repository_path(denial_username(repository), repository.slug)
+    redirect_to denial_address(repository)
   end
 
   def populate_users
@@ -332,7 +331,7 @@ class RepositoriesController < SessionsController
 
   def refuse_action
     flash[:alert] = "You are not allowed to perform this action!"
-    redirect_to repository_path(denial_username(@repository), @repository.slug)
+    redirect_to denial_address(@repository)
   end
 
   def set_member_repository
@@ -343,7 +342,7 @@ class RepositoriesController < SessionsController
   def check_link_permission
     unless @user.staff? || @repository.editable_by?(@user)
       flash[:alert] = "You are not allowed to perform this action!"
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
@@ -358,7 +357,7 @@ class RepositoriesController < SessionsController
   end
 
   def download_throttled
-    render plain: "Too many downloads, please try again later.", status: :too_many_requests
+    answer_throttled("Too many downloads, please try again later.")
   end
 
   def zip_download_name
@@ -413,6 +412,9 @@ class RepositoriesController < SessionsController
     attributes.key?(:id) ? [attributes] : attributes.values
   end
 
+  # Views are found by key alone so old links keep working (redirect_to_owner_url sends them to the owner), and the
+  # password form accepts the username the guest used. Changing actions must name the owner (require_owner_address),
+  # and a first segment that is a reserved app prefix is never a username.
   def set_repository
     id = params[:id].split(".", 2)[0]
     @repository = Repository
@@ -423,20 +425,12 @@ class RepositoriesController < SessionsController
     raise ActiveRecord::RecordNotFound if ReservedUsernames.include?(params[:user_username])
   end
 
-  # Views are found by key alone so old links keep working (redirect_to_owner_url sends them to the owner), and the
-  # password form accepts the username the guest used. Changing actions must name the owner, and a first segment
-  # that is a reserved app prefix is never a username (set_repository).
-  def require_owner_address
-    raise ActiveRecord::RecordNotFound unless @repository.user_username.to_s.casecmp?(params[:user_username].to_s)
-  end
-
   def repository_params
     params.require(:repository).permit(
       :title,
       :description,
       :license,
       :share_type,
-      :password,
       :youtube_link,
       :project_proposal_id,
       categories: [],
@@ -488,15 +482,21 @@ class RepositoriesController < SessionsController
     end
   end
 
-  # A public share type clears the password; a private one changes it only when a new one is sent.
+  # A public share type clears the password; a private one changes it only when one is typed in the box.
   def password_attributes
     if repository_params[:share_type].eql?("public")
       { password: nil }
-    elsif params[:password].present?
-      { password: BCrypt::Password.create(params[:password].join("")) }
+    elsif Repository.typed_password?(typed_password)
+      { password: BCrypt::Password.create(typed_password) }
     else
       {}
     end
+  end
+
+  # The words in the password box, which the form sends as a list; nil when the list holds anything but text.
+  def typed_password
+    words = Array(params[:password])
+    words.join if words.all?(String)
   end
 
   # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the

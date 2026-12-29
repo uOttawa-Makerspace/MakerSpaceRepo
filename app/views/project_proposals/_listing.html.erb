@@ -4,22 +4,22 @@
     <table class="text-center table table-striped table-hover">
         <thead class="table-primary">
             <tr>
-                <th>ID #</th>
+                <th><%= t('project_proposal.listing.number') %></th>
                 <% if @user.admin? %>
-                    <th>User</th>
-                    <th>Admin</th>
-                    <th>Client Type</th>
-                    <th>Client</th>
-                    <th>Client Interest</th>
-                    <th>Approved</th>
+                    <th><%= t('project_proposal.listing.user') %></th>
+                    <th><%= t('project_proposal.listing.admin') %></th>
+                    <th><%= t('project_proposal.listing.client_type') %></th>
+                    <th><%= t('project_proposal.client') %></th>
+                    <th><%= t('project_proposal.listing.client_interest') %></th>
+                    <th><%= t('project_proposal.listing.approved') %></th>
                 <% end %>
-                <th>Title</th>
-                <th>Categories</th>
-                <th>Proposed on</th>
+                <th><%= t('project_proposal.listing.title') %></th>
+                <th><%= t('project_proposal.listing.categories') %></th>
+                <th><%= t('project_proposal.proposed_on') %></th>
                 <% if @user.admin? && local_assigns[:pending] %>
-                    <th>Approval</th>
+                    <th><%= t('project_proposal.listing.approval') %></th>
                 <% end %>
-                <th>Action</th>
+                <th><%= t('project_proposal.listing.action') %></th>
             </tr>
         </thead>
 
@@ -34,9 +34,9 @@
                             <td><%= project_proposal.username %></td>
                         <% end %>
                         <td><%= staff_user_link(project_proposal.display_admin, attribute: :username, class: 'admin_username') %></td>
-                        <td><%= project_proposal.client_type %></td>
+                        <td><%= proposal_value_label(project_proposal.client_type) %></td>
                         <td><%= project_proposal.client %></td>
-                        <td><%= project_proposal.client_interest %></td>
+                        <td><%= proposal_value_label(project_proposal.client_interest) %></td>
                         <td><%= project_proposal.approval_status %></td>
                     <% end %>
                     <td><%= project_proposal.title %></td>
@@ -45,18 +45,18 @@
                     <% if @user.admin? %>
                         <% if local_assigns[:pending] %>
                             <td>
-                                <%= button_to 'Approve', approve_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-success d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.approve_titled', title: project_proposal.title)) %>
-                                <%= button_to 'Disapprove', decline_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-danger d-block w-100 btn-sm', **confirmation_options(t('confirmations.project_proposals.disapprove_titled', title: project_proposal.title)) %>
+                                <%= button_to t('project_proposal.admin.approve'), approve_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-success d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.approve_titled', title: project_proposal.title)) %>
+                                <%= button_to t('project_proposal.listing.disapprove'), decline_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-danger d-block w-100 btn-sm', **confirmation_options(t('confirmations.project_proposals.disapprove_titled', title: project_proposal.title)) %>
                             </td>
                         <% end %>
                         <td>
-                            <%= link_to 'Show', project_proposal_path(project_proposal), class: 'btn btn-success d-block w-100 btn-sm' %>
-                            <%= link_to 'Edit', edit_project_proposal_path(project_proposal), class: 'btn btn-primary d-block w-100 btn-sm' %>
-                            <%= button_to 'Delete', project_proposal, method: :delete,
+                            <%= link_to t('project_proposal.listing.show'), project_proposal_path(project_proposal), class: 'btn btn-success d-block w-100 btn-sm' %>
+                            <%= link_to t('project_proposal.listing.edit'), edit_project_proposal_path(project_proposal), class: 'btn btn-primary d-block w-100 btn-sm' %>
+                            <%= button_to t('project_proposal.admin.delete'), project_proposal, method: :delete,
                                           class: 'btn btn-danger d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.delete_titled', title: project_proposal.title)) %>
                         </td>
                     <% elsif project_proposal.editable_by?(current_user) || project_proposal.approved? %>
-                        <td><%= link_to 'Show', project_proposal, class: 'btn btn-success d-block w-100 btn-sm' %></td>
+                        <td><%= link_to t('project_proposal.listing.show'), project_proposal, class: 'btn btn-success d-block w-100 btn-sm' %></td>
                     <% else %>
                         <td></td>
                     <% end %>
@@ -67,6 +67,6 @@
     <br>
 <% else %>
     <div class="m-3">
-        <p class="fs-5 text-center"> No projects here</p>
+        <p class="fs-5 text-center"> <%= t('project_proposal.listing.empty') %></p>
     </div>
 <% end %>

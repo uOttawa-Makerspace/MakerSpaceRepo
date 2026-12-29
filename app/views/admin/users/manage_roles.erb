@@ -8,18 +8,18 @@
   <br>
   <div>
     <h3><%= t('admin_area.users.roles.admins') %></h3>
-    <table class="table table-striped" id="admin_table">
+    <%= render TableComponent.new(name: t('admin_area.users.roles.admins'), id: 'admin_table') do %>
       <%= render partial: 'user_table', locals: { users: @admins, user_spaces: @admin_spaces, role_form_id: 'updateRoleAdmin', space_form_id: 'updateSpaceAdmin' } %>
-    </table>
+    <% end %>
     <br /><br />
 
     <h3><%= t('admin_area.users.roles.staff') %></h3>
-    <table class="table table-striped" id="staff_table">
+    <%= render TableComponent.new(name: t('admin_area.users.roles.staff'), id: 'staff_table') do %>
       <%= render partial: 'user_table', locals: { users: @staff, user_spaces: @staff_spaces, role_form_id: 'updateRoleStaff', space_form_id: 'updateSpaceStaff' } %>
-    </table>
+    <% end %>
 
-    <table class="table table-striped">
-      <h3><%= t('admin_area.users.roles.volunteers') %></h3>
+    <h3><%= t('admin_area.users.roles.volunteers') %></h3>
+    <%= render TableComponent.new(name: t('admin_area.users.roles.volunteers')) do %>
       <thead class="table-primary">
         <tr class="text-center">
           <th class="name-header"><%= t('admin_area.users.columns.username') %></th>
@@ -34,7 +34,7 @@
           <td class="email-cell"><%= volunteer.email %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
   </div>
   <br />
 </section>

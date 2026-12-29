@@ -9,6 +9,8 @@ module ApplicationCable
     # - cookie session (browsers send it on the websocket handshake): not idle
     #   expired, user eligible (present, not deleted, not deactivated) and
     #   session[:token_version] == user.token_version (SessionAuthenticator);
+    #   an admin's previewed role (RolePreview) holds here as in pages, so a
+    #   channel that asks staff? answers for the previewed role;
     # - Bearer JWT (Authorization header, or a `token` query param for clients
     #   that cannot set headers; note URLs get logged): JwtAuthenticator.
     def connect
@@ -22,7 +24,7 @@ module ApplicationCable
       return nil if session[:user_id].blank?
 
       user = User.find_by(id: session[:user_id])
-      user if SessionAuthenticator.valid_for?(session, user)
+      RolePreview.apply(session, user) if SessionAuthenticator.valid_for?(session, user)
     end
 
     def token_user

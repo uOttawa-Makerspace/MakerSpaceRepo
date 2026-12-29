@@ -84,7 +84,7 @@ module Api
 
       def render_locked(user)
         render_error(:account_locked,
-                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{CredentialAuthenticator.lock_wait_suffix(user)}.",
+                     CredentialAuthenticator.locked_message(user, support_email: SUPPORT_EMAIL),
                      status: :locked, support_email: SUPPORT_EMAIL)
       end
 

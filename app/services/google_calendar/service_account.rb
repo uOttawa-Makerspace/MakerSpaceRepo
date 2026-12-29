@@ -6,6 +6,11 @@ module GoogleCalendar
   module ServiceAccount
     KEY_FIELDS = %i[private_key client_email project_id private_key_id type].freeze
 
+    # Whether every KEY_FIELDS entry of `key` (credentials.<env>.google) is set. Reads the credentials only.
+    def self.configured?(key = Rails.application.credentials.dig(Rails.env.to_sym, :google) || {})
+      KEY_FIELDS.all? { |field| key[field].present? }
+    end
+
     def self.authorizer
       key = Rails.application.credentials[Rails.env.to_sym][:google].slice(*KEY_FIELDS)
       authorizer = Google::Auth::ServiceAccountCredentials.make_creds(

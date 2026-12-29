@@ -1,6 +1,24 @@
 # frozen_string_literal: true
 
 module Admin::UsersHelper
+  # How many rows each list on the admin user inspection shows.
+  INSPECTION_ROWS = 10
+
+  # A date (or date and time) in an admin format, or a dash when there is none.
+  def admin_time(time, format: :admin_date)
+    time ? l(time, format: format) : "—"
+  end
+
+  # The names as a sentence ("A, B and C"), or "None".
+  def admin_sentence_or_none(names)
+    names.any? ? names.to_sentence : t("admin.users.inspections.none")
+  end
+
+  # The stored role (not a previewed one) in the page language.
+  def admin_role_label(user)
+    t("admin.users.roles.#{user.role.presence || 'none'}")
+  end
+
   def rfid_options_list(rfids, user)
     readers = PiReader.readers_by_mac(rfids.map(&:mac_address))
     list =

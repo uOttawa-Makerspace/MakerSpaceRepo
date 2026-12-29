@@ -98,7 +98,7 @@ async function boot(html = PAGE) {
 }
 
 beforeEach(() => {
-  localStorage.clear();
+  window.history.replaceState(null, "", "/");
   globalThis.requestAnimationFrame = (fn) => fn();
 });
 
@@ -291,14 +291,16 @@ describe("staff unavailabilities calendar", () => {
     expect(el.classList.contains("fade-in")).toBe(true);
   });
 
-  it("remembers the first day of the view and opens there next time", async () => {
+  it("keeps the date shown in the address and opens there next time", async () => {
     const cal = await boot();
     cal.options.datesSet({
-      view: { currentStart: new Date("2026-11-02T00:00:00Z") },
+      view: {
+        currentStart: new Date("2020-11-01T00:00:00Z"),
+        currentEnd: new Date("2020-11-08T00:00:00Z"),
+        calendar: { getDate: () => new Date("2020-11-02T00:00:00Z") },
+      },
     });
-    expect(localStorage.fullCalendarDefaultDateStaffUnavailabilities).toBe(
-      "2026-11-02T00:00:00.000Z",
-    );
-    expect((await boot()).options.initialDate).toBe("2026-11-02T00:00:00.000Z");
+    expect(window.location.search).toBe("?date=2020-11-02");
+    expect((await boot()).options.initialDate).toEqual(new Date("2020-11-02"));
   });
 });

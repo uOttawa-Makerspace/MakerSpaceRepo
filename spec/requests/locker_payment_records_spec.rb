@@ -7,7 +7,18 @@ require "rails_helper"
 # held payments refunded, dismissed or settled by an assignment, the checkout link (a new draft, a replaced one),
 # the draft removed when a rental is cancelled or starts a new term, and the draft sweep. Each example pins what
 # the rental and payment columns become, and the payment checkout records and ledger entries written beside them.
-RSpec.describe "Locker payment records", type: :request, mutant_expression: "CustomWebhooksController*" do
+RSpec.describe "Locker payment records", type: :request,
+  mutant_expression: [
+    "CustomWebhooksController*",
+    "LockerPayment.insert_with_ledger_entry",
+    "LockerPayment#record_in_ledger",
+    "LockerPayment#link_ledger_entry",
+    "LockerPayment#mark_applied!",
+    "LockerPayment#resolve!",
+    "LockerPayment#resolution_columns",
+    "LockerPayment#first_reversal_time",
+    "LockerPayment#record_reversal_in_ledger",
+  ] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -70,7 +81,18 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
 
   describe "a paid order",
     mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+                        "ShopOrderApplier::LockerHandler", "LockerPayment.insert_with_ledger_entry",
+                        "LockerPayment#record_in_ledger", "LockerPayment#link_ledger_entry",
+                        "LockerPayment#mark_applied!", "LockerPayment#resolve!",
+                        "LockerPayment#resolution_columns", "LockerPayment#first_reversal_time",
+                        "LockerPayment#record_reversal_in_ledger",
+                        "LockerRental::CheckoutRecords#record_checkout_paid",
+                        "LockerRental::CheckoutRecords#record_held_checkout_paid",
+                        "LockerRental::CheckoutRecords#named_draft_checkouts",
+                        "LockerRental::CheckoutRecords#stored_draft_open_checkouts",
+                        "LockerRental::CheckoutRecords#pay_checkouts",
+                        "LockerRental::CheckoutRecords#checkout_term",
+                        "LockerRental::CheckoutRecords#voided_checkout?"] do
     it "by card activates the rental, keeps its draft id and records one applied payment" do
       rental = with_draft(create(:locker_rental, :await_payment))
       deliver(:paid, payload(rental, id: 5001))
@@ -133,7 +155,12 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
 
   describe "a held payment",
     mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+                        "ShopOrderApplier::LockerHandler", "LockerPayment.insert_with_ledger_entry",
+                        "LockerPayment#record_in_ledger", "LockerPayment#link_ledger_entry",
+                        "LockerPayment#mark_applied!", "LockerPayment#resolve!",
+                        "LockerPayment#resolution_columns", "LockerPayment#first_reversal_time",
+                        "LockerPayment#record_reversal_in_ledger",
+                        "LockerRental::HeldPayments#record_held_payment"] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) } }
 
     before { deliver(:paid, payload(rental, id: 5004)) }
@@ -182,7 +209,19 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
     expect(ledger(payment).map(&:second)).to eq(%w[payment])
   end
 
-  describe "the checkout link", mutant_expression: "LockerRental#checkout_link" do
+  describe "the checkout link",
+    mutant_expression: ["LockerRental#checkout_link", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::CheckoutRecords#adopt_unrecorded_draft",
+                        "LockerRental::CheckoutRecords#unrecorded_draft?",
+                        "LockerRental::CheckoutRecords#claim_checkout",
+                        "LockerRental::CheckoutRecords#take_draft",
+                        "LockerRental::CheckoutRecords#checkout_draft_id",
+                        "LockerRental::CheckoutRecords#draft_claimed_checkout",
+                        "LockerRental::CheckoutRecords#open_checkout",
+                        "LockerRental::CheckoutRecords#open_unrecorded_draft"] do
     let!(:fake) { stub_shopify_admin!.tap { |f| f.draft_id = gid } }
 
     it "creates and stores a draft for a rental awaiting payment" do
@@ -257,8 +296,19 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
   end
 
   describe "a checkout or ledger row already there",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+    mutant_expression: [
+      "CustomWebhooksController#orders_paid",
+      "CustomWebhooksController#orders_fulfilled",
+      "ShopOrderApplier::LockerHandler",
+      "LockerPayment.insert_with_ledger_entry",
+      "LockerPayment#record_in_ledger",
+      "LockerPayment#link_ledger_entry",
+      "LockerPayment#mark_applied!",
+      "LockerPayment#resolve!",
+      "LockerPayment#resolution_columns",
+      "LockerPayment#first_reversal_time",
+      "LockerPayment#record_reversal_in_ledger",
+    ] do
     let(:check_adapter) { instance_double(Payments::ShopifyAdapter) }
     let(:reports) { [] }
 

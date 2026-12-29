@@ -48,6 +48,8 @@ class QuickAccessLinksController < SessionsController
     QuickAccessLink.find(params[:id]).destroy
     # For delete we want to redirect, because for some reason turbo does not reload on delete methods
     # Might be something application side that disables that for some reason, but I haven't been able to find it.
-    redirect_back fallback_location: root_path
+    # The bar of a refused form names the page to come back to, because that form's own address answers no visit.
+    form_page = safe_back_to
+    form_page ? redirect_to(form_page) : redirect_back(fallback_location: root_path)
   end
 end

@@ -3,7 +3,7 @@
 require "rails_helper"
 require "rake"
 
-RSpec.describe "shop_orders:reapply" do
+RSpec.describe "shop_orders:reapply", mutant_expression: "ProcessedOrder#reapply!" do
   include ActiveJob::TestHelper
 
   let!(:order) do

@@ -14,5 +14,15 @@ RSpec.describe ProjectKit, type: :model do
       expect(kit).not_to be_valid
       expect(kit.errors[:proficient_project]).to be_present
     end
+
+    it "keeps a kit whose account was deleted valid, but moves no kit to such an account" do
+      gone = create(:user)
+      gone.soft_delete!
+      kit = create(:project_kit)
+      kit.user.soft_delete!
+
+      expect(ProjectKit.find(kit.id)).to be_valid
+      expect(kit.reload.tap { |k| k.user_id = gone.id }).not_to be_valid
+    end
   end
 end

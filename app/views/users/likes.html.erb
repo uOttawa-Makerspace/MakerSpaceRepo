@@ -1,65 +1,22 @@
-<% provide(:title, 'My Likes') %>
-<section id="repositories-index">
-  <div class="like-title">My Likes</div>
-  <div class="row">
-    <div class="col">
-      <section class="repository-filter">
-        <div id="sort-header" class="dropdown">
-          <button class="btn btn-outline-primary dropdown-toggle" type="button" id="sort-dropdown-menu" data-bs-toggle="dropdown">
-            <%= t('home.sort.by') %>
-            <%= t("home.sort.#{sort_key}") if params[:sort].present? %>
-          </button>
-          <ul id="sort-filter" class="dropdown-menu">
-            <li><%= link_to t('home.sort.newest'), likes_user_path(sort: :newest, category: @category_slug), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.sort.most_likes'), likes_user_path(sort: :most_likes, category: @category_slug), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.sort.most_makes'), likes_user_path(sort: :most_makes, category: @category_slug), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.sort.recently_updated'), likes_user_path(sort: :recently_updated, category: @category_slug), class: 'dropdown-item' %></li>
-          </ul>
-        </div>
-      </section>
-    </div>
-    <div class="col my-2">
-      <section class="repository-filter">
-        <div id="category-header" class="dropdown">
-          <button class="btn btn-outline-primary dropdown-toggle" type="button" id="category-dropdown-menu" data-bs-toggle="dropdown">
-            <%= t('home.categories.filter') %>
-            <%= t("home.categories.#{@category_slug}") if @category_slug %>
-          </button>
-          <ul id="category-filter" class="dropdown-menu">
-            <li><%= link_to 'All / Tous', likes_user_path(category: nil), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.wearables'), likes_user_path(category: 'wearable'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.mobile_development'), likes_user_path(category: 'mobile-development'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.gng_2101'), likes_user_path(category: 'gng2101/gng2501'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.health_sciences'), likes_user_path(category: 'health-sciences'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.iot'), likes_user_path(category: 'internet-of-things'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.gng_1103'), likes_user_path(category: 'gng1103/gng1503'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.vr'), likes_user_path(category: 'virtual-reality'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.team_projects'), likes_user_path(category: 'uottawa-team-projects'), class: 'dropdown-item' %></li>
-            <li><%= link_to t('home.categories.other_projects'), likes_user_path(category: 'other-projects'), class: 'dropdown-item' %></li>
-          </ul>
-        </div>
-      </section>
+<% provide(:title, t('users.likes.title')) %>
+<%# The sort the links of the category menu keep, when one was chosen. %>
+<% chosen_sort = sort_key if params[:sort].present? %>
+
+<%= render layout: 'repositories/project_list',
+           locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('users.likes.none') } do %>
+  <%# The two menus stay on one row, also on a phone. %>
+  <div class="d-flex justify-content-between align-items-start gap-2 w-100">
+    <% category_label = [t('home.categories.filter'), (category_filter_name(@category_slug) if @category_slug)].compact.join(' ') %>
+    <%= render LinkMenuComponent.new(label: category_label, id: 'category-dropdown-menu', align: :start) do |menu| %>
+      <% menu.with_link(t('users.likes.all_categories'), likes_user_path(sort: chosen_sort), current: params[:category].blank?) %>
+      <% Category::FILTERS.each do |slug| %>
+        <% menu.with_link(category_filter_name(slug), likes_user_path(category: slug, sort: chosen_sort), current: slug == @category_slug) %>
+      <% end %>
+    <% end %>
+
+    <%# The sort names are short and keep their line; a long category name wraps. %>
+    <div class="flex-shrink-0">
+      <%= render 'repositories/sort_menu', url: ->(sort) { likes_user_path(sort: sort, category: @category_slug) } %>
     </div>
   </div>
-  <section id="repositories-container">
-  <% @repositories.each_with_index do |repository, i| %>
-    <div class="repository-container">
-
-      <% thumbnail = repository.thumbnail_variant(:repo_display_wrapper) %>
-      <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(thumbnail) if thumbnail}')" %> >
-        <%= link_to '', repository_path(repository.user_username, repository.id), class: 'link' %>
-      </div>
-
-      <div class="repo-info">
-        <div class="start">
-          <div class="likes text-info"><i class="fa-solid fa-heart"></i><br><%= repository.like %></div>
-          <div class="title"><%= link_to repository.title, repository_path(repository.user_username, repository.id) %></div>
-          <div>by <%= link_to repository.user_username, user_path(repository.user_username) %></div>
-          <div><%= time_ago_in_words(repository.created_at) %> ago</div>
-        </div>
-      </div>
-    </div>
-  <% end %>
-  </section>
-  <%= render PaginationComponent.new(pagy: @pagy) %>
-</section>
+<% end %>

@@ -119,6 +119,12 @@ RSpec.describe "Atomic writes guard" do
       expect(counts).to include("s" => 2, "d" => 2, "h" => 0)
     end
 
+    it "counts an insert or upsert of one row, and of many" do
+      names = %w[insert insert! upsert insert_all insert_all! upsert_all]
+      source = names.map { |n| "def w_#{n}; X.#{n}({ a: 1 }); Y.#{n}({ a: 2 }); end" }.join("\n")
+      expect(writes_of(source).values).to eq([2] * names.size)
+    end
+
     it "reports a new gap, a stale entry and a repeated entry" do
       problems = AtomicWritesScan.compare(%w[a#new a#old], %w[a#old b#gone b#gone])
       expect(problems).to eq(unlisted: %w[a#new], stale: %w[b#gone b#gone], repeated: %w[b#gone])

@@ -110,4 +110,17 @@ RSpec.describe FailedJobCleanupJob do
     expect { described_class.perform_now }.not_to(change { [SolidQueue::Job.pluck(:id), SolidQueue::FailedExecution.count] })
     expect(SolidQueue::Job.pluck(:id)).to eq([young_id])
   end
+
+
+  describe "run twice" do
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        failed_job("CardTapJob", now - 40.days)
+        failed_job("CardTapJob", now - 2.days)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(SolidQueue::Job, SolidQueue::FailedExecution) } }
+    end
+  end
 end

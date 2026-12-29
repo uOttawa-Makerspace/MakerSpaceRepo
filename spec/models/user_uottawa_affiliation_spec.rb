@@ -9,7 +9,7 @@ RSpec.describe User::UottawaAffiliation do
 
   # Stores the address as given, as an older row may hold it.
   def member_with_email(email, **attrs)
-    member(**attrs).tap { |u| u.update_columns(email: email) }
+    member(**attrs).tap { |u| store_email(u, email) }
   end
 
   describe "choosing an internal identity" do

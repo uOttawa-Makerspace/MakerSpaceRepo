@@ -5,21 +5,21 @@
                 <span class="text-body-secondary fw-semibold small">#<%= project_proposal.id %></span>
 
                 <% if project_proposal.approved? %>
-                    <span class="badge text-bg-success">Approved</span>
+                    <%= render BadgeComponent.new(t('project_proposal.validation.approved'), kind: :success) %>
                 <% elsif project_proposal.not_approved? %>
-                    <span class="badge text-bg-danger">Not Approved</span>
+                    <%= render BadgeComponent.new(t('project_proposal.not_approved'), kind: :danger) %>
                 <% else %>
-                    <span class="badge text-bg-warning">Pending</span>
+                    <%= render BadgeComponent.new(t('project_proposal.row.pending'), kind: :warning) %>
                 <% end %>
 
                 <% if project_proposal.active_semester_label %>
-                    <span class="badge text-bg-info"><%= project_proposal.active_semester_label %></span>
+                    <%= render BadgeComponent.new(project_proposal.active_semester_label, kind: :info) %>
                 <% end %>
 
                 <% if project_proposal.linked_project_proposal.present? %>
-                    <span class="badge text-bg-secondary small">
-                        <i class="fa-solid fa-code-branch"></i> Rev of <%= link_to "##{project_proposal.linked_project_proposal_id}", project_proposal_path(project_proposal.linked_project_proposal), class: 'text-white text-decoration-underline' %>
-                    </span>
+                    <%= render BadgeComponent.new(kind: :neutral, small: true) do %>
+                        <i class="fa-solid fa-code-branch"></i> <%= t('project_proposal.row.revision_of') %> <%= link_to "##{project_proposal.linked_project_proposal_id}", project_proposal_path(project_proposal.linked_project_proposal), class: 'text-white text-decoration-underline' %>
+                    <% end %>
                 <% end %>
 
                 <h2 class="fs-6 fw-bold mb-0 ms-1">
@@ -29,17 +29,17 @@
 
             <div class="d-flex align-items-center gap-1 ms-auto">
                 <%= link_to '<i class="fa-solid fa-eye"></i>'.html_safe, project_proposal_path(project_proposal),
-                            class: 'btn btn-sm btn-outline-primary py-0 px-2', title: 'View proposal' %>
+                            class: 'btn btn-sm btn-outline-primary py-0 px-2', title: t('project_proposal.row.view') %>
 
                 <% if signed_in? && current_user.admin? %>
                     <% unless project_proposal.approved? %>
-                        <%= button_to approve_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-sm btn-success py-0 px-2', title: 'Approve', **confirmation_options(t('confirmations.project_proposals.approve_row')) do %>
+                        <%= button_to approve_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-sm btn-success py-0 px-2', title: t('project_proposal.admin.approve'), **confirmation_options(t('confirmations.project_proposals.approve_row')) do %>
                             <i class="fa-solid fa-check"></i>
                         <% end %>
                     <% end %>
 
                     <% unless project_proposal.not_approved? %>
-                        <%= button_to decline_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-sm btn-danger py-0 px-2', title: 'Decline', **confirmation_options(t('confirmations.project_proposals.decline_row')) do %>
+                        <%= button_to decline_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-sm btn-danger py-0 px-2', title: t('project_proposal.admin.decline'), **confirmation_options(t('confirmations.project_proposals.decline_row')) do %>
                             <i class="fa-solid fa-xmark"></i>
                         <% end %>
                     <% end %>
@@ -47,12 +47,12 @@
 
                 <% if signed_in? && (current_user.admin? || project_proposal.user_id == current_user.id) %>
                     <%= link_to '<i class="fa-solid fa-pencil"></i>'.html_safe, edit_project_proposal_path(project_proposal),
-                                class: 'btn btn-sm btn-outline-secondary py-0 px-2', title: 'Edit proposal' %>
+                                class: 'btn btn-sm btn-outline-secondary py-0 px-2', title: t('project_proposal.row.edit') %>
                 <% end %>
 
                 <% if signed_in? && current_user.admin? %>
                     <%= button_to project_proposal_path(project_proposal), method: :delete,
-                                  class: 'btn btn-sm btn-outline-danger py-0 px-2', title: 'Delete proposal', **confirmation_options(t('confirmations.project_proposals.delete_row')) do %>
+                                  class: 'btn btn-sm btn-outline-danger py-0 px-2', title: t('project_proposal.row.delete'), **confirmation_options(t('confirmations.project_proposals.delete_row')) do %>
                         <i class="fa-solid fa-trash"></i>
                     <% end %>
                 <% end %>
@@ -62,16 +62,18 @@
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 text-body-secondary small pt-1 border-top">
             <div class="d-flex flex-wrap gap-3">
                 <span>
-                    <strong>By:</strong>
+                    <strong><%= t('project_proposal.row.by') %></strong>
                     <% if project_proposal.user.present? %>
                         <%= link_to(project_proposal.user.username, user_path(project_proposal.user.username)) %>
                     <% else %>
                         <%= project_proposal.username %>
                     <% end %>
                 </span>
-                <span><strong>Client:</strong> <%= project_proposal.client %> (<%= project_proposal.client_type %>)</span>
+                <% if ProjectProposal.client_visible_to?(current_user) %>
+                    <span><strong><%= t('project_proposal.row.client') %></strong> <%= project_proposal.client %> (<%= proposal_value_label(project_proposal.client_type) %>)</span>
+                <% end %>
                 <% if project_proposal.admin.present? %>
-                    <span><strong>Reviewed by:</strong> <%= link_to(project_proposal.admin.username, user_path(project_proposal.admin.username)) %></span>
+                    <span><strong><%= t('project_proposal.row.reviewed_by') %></strong> <%= link_to(project_proposal.admin.username, user_path(project_proposal.admin.username)) %></span>
                 <% end %>
             </div>
 
@@ -86,7 +88,7 @@
                     </div>
                 <% end %>
                 <time datetime="<%= project_proposal.created_at %>">
-                    <%= project_proposal.created_at.strftime('%b %e, %Y') %>
+                    <%= l(project_proposal.created_at, format: :proposal_date) %>
                 </time>
             </div>
         </div>

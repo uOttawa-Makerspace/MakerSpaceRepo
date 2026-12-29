@@ -1,5 +1,10 @@
 plugins: rubocop-rails
 
+# Keeps the excludes RuboCop and rubocop-rails set themselves (.git, node_modules, tmp, vendor, bin) beside the ones below.
+inherit_mode:
+  merge:
+    - Exclude
+
 Rails:
   Enabled: true
 
@@ -11,9 +16,31 @@ Rails/UnknownEnv:
     - production
     - staging
 
+# bin/ruby-lint runs these cops in CI and fails on offences that are not in config/ruby-lint-baseline.txt.
 AllCops:
-  TargetRubyVersion: 3.4.7
-  TargetRailsVersion: 7.2
+  TargetRubyVersion: 4.0
+  TargetRailsVersion: 8.1
+  # Cops a RuboCop update adds stay off until they are chosen here, so an update alone cannot fail CI.
+  NewCops: disable
+  SuggestExtensions: false
+  Exclude:
+    - "db/schema.rb"
+    # Other checkouts and generated files inside this one.
+    - ".worktrees/**/*"
+    - "coverage/**/*"
+    - "public/**/*"
+
+Metrics/CyclomaticComplexity:
+  Max: 7
+
+# Comments are written where they explain something, not on every class.
+Style/Documentation:
+  Enabled: false
+
+# Specs set stored values directly on purpose (old rows, skipped callbacks).
+Rails/SkipsModelValidations:
+  Exclude:
+    - "spec/**/*"
 
 Metrics/BlockLength:
   Enabled: false

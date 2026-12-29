@@ -38,11 +38,14 @@
           <strong><%= t("job_orders.order.client_information") %></strong>
         </div>
         <div class="card-body">
-          <% if @job_order.user.present? %>
-            <p><strong><%= t("job_orders.order.name") %>:</strong> <%= link_to @job_order.user.name, user_path(@job_order.user.username) %></p>
-            <p><strong><%= t("job_orders.order.email") %>:</strong> <%= @job_order.user.email %></p>
+          <% customer = @job_order.display_user %>
+          <% if customer %>
+            <p><strong><%= t("job_orders.order.name") %>:</strong> <%= staff_user_link(customer) %></p>
+            <% if (email = DisplayUser.staff_email(customer)) %>
+              <p><strong><%= t("job_orders.order.email") %>:</strong> <%= email %></p>
+            <% end %>
           <% else %>
-            <p class="text-danger"><%= t('job_orders.order.deleted_user') %></p>
+            <p class="text-danger"><%= t('users.deleted_user') %></p>
           <% end %>
 
           <p><strong><%= t("job_orders.order.created") %>:</strong> <%= l(@job_order.created_at, format: :long) %></p>

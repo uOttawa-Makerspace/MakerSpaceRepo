@@ -194,11 +194,10 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
 
       active = listed("active-volunteers")
       inactive = listed("inactive-volunteers")
-      expect(active.map(&:first)).to eq(%w[Amy Dora])
-      expect(inactive.map(&:first)).to eq(%w[Anna Ben])
+      expect(active.map(&:first)).to eq(%w[amy Dora])
+      expect(inactive.map(&:first)).to eq(%w[anna Ben])
       (active + inactive).each do |name, text|
-        label = names.keys.find { |given| given.casecmp?(name) }
-        expect(text).to include("Session of #{label}", "Project of #{label}", "Chore of #{label}")
+        expect(text).to include("Session of #{name}", "Project of #{name}", "Chore of #{name}")
       end
       expect(response.body).not_to include("Aaron Other")
       expect(response.body).not_to include("Abel Other")
@@ -315,12 +314,15 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         expect(user.programs.sole.active).to be(false)
       end
 
-      it "#{verb}: staff are not enrolled; notice says they already have access" do
-        staff = create(:user, :staff)
-        vol_login!(staff)
-        expect { send(verb, join_volunteer_program_volunteers_path) }.not_to change(Program, :count)
-        expect(response).to redirect_to(HUBSPOT_URL)
-        expect(flash[:notice]).to eq("You already have access to the Volunteer Program.")
+      %i[staff admin].each do |role|
+        it "#{verb}: #{role} is enrolled like anyone else and keeps the role" do
+          user = create(:user, role)
+          vol_login!(user)
+          expect { send(verb, join_volunteer_program_volunteers_path) }.to change(Program, :count).by(1)
+          expect(response).to redirect_to(HUBSPOT_URL)
+          expect(flash[:notice]).to eq("You've joined the Volunteer Program")
+          expect(user.reload).to have_attributes(volunteer?: true, role: role.to_s)
+        end
       end
     end
 
@@ -491,13 +493,47 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       user = create(:user, :volunteer_with_volunteer_program)
       vol_login!(user)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("0.0")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("0.0")
 
       task = create(:volunteer_task)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: 2.5)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: nil, total_time: 8)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("2.5")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("2.5")
+    end
+
+    it "shows a skill without tracks as its name and count alone, with no empty box under them" do
+      create(:skill, name: "Textiles")
+      create(:training, skill: create(:skill, name: "Machine Shop"))
+      vol_login!(create(:user, :volunteer_with_volunteer_program))
+
+      get my_stats_volunteers_path
+
+      cards = Nokogiri::HTML(response.body).css("#skills-pane .card:has(> .card-header h2)")
+                      .index_by { |card| card.at_css("> .card-header h2").text.squish }
+      expect(cards["Textiles"].at_css("> .card-header").text.squish).to eq("Textiles 0 tracks")
+      expect(cards["Textiles"].css("> .card-body")).to be_empty
+      expect(cards["Textiles"].at_css("> .card-header")["class"].split).to include("border-bottom-0")
+      expect(cards["Machine Shop"].css("> .card-body .card").size).to eq(1)
+      expect(cards["Machine Shop"].at_css("> .card-header")["class"].split).to include("border-bottom")
+    end
+
+    it "counts every approved request, not only the 15 of the page shown" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      create_list(:volunteer_task_request, 16, :approved, user: user, volunteer_task: create(:volunteer_task))
+      vol_login!(user)
+
+      { 1 => 15, 2 => 1 }.each do |number, rows|
+        get my_stats_volunteers_path(page: number)
+
+        page = Nokogiri::HTML(response.body)
+        cards = page.css(".row.g-3.mb-4 .card-body").to_h do |body|
+          [body.at_css(".h6").xpath("text()").text.squish, body.at_css(".h2").text.squish]
+        end
+        expect(cards["Approved Tasks"]).to eq("16")
+        expect(page.at_css("#history-tab .badge").text.squish).to eq("16")
+        expect(page.css("#history-pane tbody tr").size).to eq(rows)
+      end
     end
 
     it "paginates the user's approved processed requests" do
@@ -734,6 +770,33 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         expect(flash[:alert]).to eq("This shift has not been found. It may already have been cancelled.")
         expect(response).to redirect_to(calendar_volunteers_path)
       end
+    end
+  end
+
+  describe "the Add Shadowing Shift button on My shifts",
+    mutant_expression: "VolunteersController#shadowing_shifts" do
+    def add_button
+      Nokogiri::HTML(response.body).css("a[href='#{new_event_volunteers_path}']").map { |link| link.text.squish }
+    end
+
+    it "is not offered to a volunteer" do
+      vol_sign_in_as(:volunteer)
+
+      get shadowing_shifts_volunteers_path
+
+      expect(response).to have_http_status(:ok)
+      expect(add_button).to be_empty
+    end
+
+    # With a shift listed, the page has no empty state, whose own link has the same text and address.
+    it "is offered to staff in the page header" do
+      staff = vol_sign_in_as(:staff)
+      ShadowingHour.create!(user: staff, space: create(:space), event_id: "a",
+                            start_time: 1.day.from_now, end_time: 2.days.from_now)
+
+      get shadowing_shifts_volunteers_path
+
+      expect(add_button.count("Add Shadowing Shift")).to eq(1)
     end
   end
 end

@@ -41,18 +41,18 @@ class Admin::SettingsController < AdminAreaController
   end
 
   def remove_course
-    @course = CourseName.find(params[:id])
-    write_flash(@course, "errors.admin.settings.course_not_removed", I18n.t("admin_pages.settings.flash.course_removed"), destroy: true) { @course.destroy }
-    redirect_to admin_settings_path
+    change_course do |course|
+      write_flash(course, "errors.admin.settings.course_not_removed", I18n.t("admin_pages.settings.flash.course_removed"), destroy: true) { course.destroy }
+    end
   end
 
   def rename_course
-    @course = CourseName.find(params[:id])
-    write_flash(@course, "errors.admin.settings.course_not_renamed",
-                I18n.t("admin_pages.settings.flash.course_updated")) do
-      @course.update(course_params.except(:id))
+    change_course do |course|
+      write_flash(course, "errors.admin.settings.course_not_renamed",
+                  I18n.t("admin_pages.settings.flash.course_updated")) do
+        course.update(course_params.except(:id))
+      end
     end
-    redirect_to admin_settings_path
   end
 
   # def rename_category
@@ -172,6 +172,16 @@ class Admin::SettingsController < AdminAreaController
   end
 
   private
+
+  # The rename and remove forms send a blank id until a course is chosen.
+  def change_course
+    if params[:id].blank?
+      flash[:alert] = I18n.t("admin_pages.settings.flash.select_course")
+    else
+      yield CourseName.find(params[:id])
+    end
+    redirect_to admin_settings_path
+  end
 
   def update_job_order_message(message, text)
     if text

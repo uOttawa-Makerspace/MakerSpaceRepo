@@ -90,7 +90,7 @@ class OrderItemsController < DevelopmentProgramsController
       @order_item.destroy
       @order_items = cart.order_items
     end
-    redirect_to carts_path, notice: "Successfully removed item from cart"
+    redirect_to carts_path, notice: t("carts.item_removed")
   rescue *CART_CHANGE_REFUSED => e
     redirect_to carts_path, alert: cart_change_refused_message(e)
   end
@@ -129,7 +129,7 @@ class OrderItemsController < DevelopmentProgramsController
 
   def report_add_outcome(saved, item)
     if saved
-      flash[:notice] = "Successfully added item to cart"
+      flash[:notice] = I18n.t("carts.item_added")
     else
       flash[:alert] = validation_message(item, "errors.shop.item_not_added")
     end

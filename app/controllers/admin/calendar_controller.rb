@@ -7,9 +7,7 @@ class Admin::CalendarController < AdminAreaController
   def index
     @spaces = current_user.calendar_spaces
     @space_id = current_user.calendar_space&.id
-    @colors = StaffSpace.includes(:user).where(space_id: @space_id).map do |staff_space|
-      { id: staff_space.user.id, name: staff_space.user.name, username: staff_space.user.username, color: staff_space.color }
-    end.sort_by { |user| user[:name].downcase }
+    @colors = StaffSpace.calendar_colors(@space_id)
     @modal_staff = StaffSpace.conflicts(@space_id, [])
     flash.now[:alert] = "You are not assigned to any spaces." if @spaces.empty?
     load_sidebar

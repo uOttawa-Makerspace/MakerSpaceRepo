@@ -397,16 +397,16 @@ RSpec.describe LockerRentalsController, type: :controller do
     end
 
     describe 'PATCH #toggle_contacted' do
-      it 'toggles contacted_for_clearance from false to true' do
+      it 'stores a ticked box' do
         locker_rental = create(:locker_rental, :active, contacted_for_clearance: false)
-        patch :toggle_contacted, params: { id: locker_rental.id }
+        patch :toggle_contacted, params: { id: locker_rental.id, contacted: '1' }
         expect(response).to have_http_status :success
         expect(locker_rental.reload.contacted_for_clearance).to eq(true)
       end
 
-      it 'toggles contacted_for_clearance from true to false' do
+      it 'stores an unticked box' do
         locker_rental = create(:locker_rental, :active, contacted_for_clearance: true)
-        patch :toggle_contacted, params: { id: locker_rental.id }
+        patch :toggle_contacted, params: { id: locker_rental.id, contacted: '0' }
         expect(response).to have_http_status :success
         expect(locker_rental.reload.contacted_for_clearance).to eq(false)
       end

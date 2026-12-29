@@ -5,7 +5,8 @@ require "rails_helper"
 # The compare-and-set of User#bump_token_version!(from_version:) against bumps made
 # on OTHER connections (committed, as in production), which is what re-auth exhaustion
 # relies on: of any number of callers holding the same version exactly one bumps.
-RSpec.describe User, "#bump_token_version! compare-and-set under concurrency" do
+RSpec.describe User, "#bump_token_version! compare-and-set under concurrency",
+  mutant_expression: ["User#bump_token_version!", "User#write_and_bump_token_version"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -65,7 +66,9 @@ RSpec.describe User, "#bump_token_version! compare-and-set under concurrency" do
     expect(User.unscoped.find(user.id).token_version).to eq(version + 1)
   end
 
-  it "raises RecordNotFound without a version when the row is gone" do
+  it "raises RecordNotFound without a version when the row is gone",
+     mutant_expression: ["User#raise_missing_row!", "User#bump_token_version!",
+                         "User#write_and_bump_token_version"] do
     loaded = User.find(user.id)
     User.unscoped.where(id: user.id).delete_all
     expect { loaded.bump_token_version! }.to raise_error(ActiveRecord::RecordNotFound)
@@ -73,7 +76,9 @@ RSpec.describe User, "#bump_token_version! compare-and-set under concurrency" do
 
   # change_deactivation! shares bump_token_version!'s missing-row error, but a no-match with the row present is a
   # no-op that syncs the instance to the database instead of failing.
-  it "change_deactivation! raises the same RecordNotFound when the row is gone" do
+  it "change_deactivation! raises the same RecordNotFound when the row is gone",
+     mutant_expression: ["User#raise_missing_row!", "User#change_deactivation!",
+                         "User#write_and_bump_token_version"] do
     loaded = User.find(user.id)
     User.unscoped.where(id: user.id).delete_all
     expect { loaded.send(:change_deactivation!, true) }.to raise_error(ActiveRecord::RecordNotFound, /no longer exists/)
@@ -166,7 +171,8 @@ RSpec.describe User, "#bump_token_version! compare-and-set under concurrency" do
     expect([loaded.password, loaded.token_version]).to eq([digest, version])
   end
 
-  it "store_new_password! restores the instance when the bump itself raises" do
+  it "store_new_password! restores the instance when the bump itself raises",
+     mutant_expression: "User#store_new_password!" do
     loaded = User.find(user.id)
     allow(loaded).to receive(:bump_token_version!).and_raise(ActiveRecord::StatementInvalid, "boom")
 

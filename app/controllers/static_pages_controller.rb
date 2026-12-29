@@ -19,8 +19,7 @@ class StaticPagesController < SessionsController
     # their queries run only then.
     load_member_sections(current_user) if signed_in?
 
-    @recent_projects = cached_recent_projects
-    @contact_info = cached_contact_info
+    @recent_projects = recent_projects
     @workshops = cached_workshops
     @makerstore_links = cached_makerstore_links
   end
@@ -34,19 +33,11 @@ class StaticPagesController < SessionsController
   def terms_of_service; end
 
   def hours
-    @contact_info = ContactInfo.where(show_hours: true).order(name: :asc)
+    @contact_info = ContactInfo.where(show_hours: true).order(name: :asc).includes(:opening_hours)
     @hours_calendars = StaffNeededCalendar.open_hours
     respond_to do |format|
-      format.html do
-        @contact_info = @contact_info.includes(:opening_hours)
-        render :hours
-      end
-      format.json do
-        render json: @contact_info.as_json(
-          include: :opening_hours,
-          only: %i[name email address phone_number show_hours]
-        )
-      end
+      format.html { render :hours }
+      format.json { render json: @contact_info.map { |contact| hours_json(contact) } }
     end
   end
 
@@ -113,6 +104,12 @@ class StaticPagesController < SessionsController
 
   private
 
+  # A contact as GET /hours.json gives it, with the periods a visitor sees (ContactInfo#public_opening_hours).
+  def hours_json(contact)
+    contact.as_json(only: %i[name email address phone_number show_hours])
+      .merge("opening_hours" => contact.public_opening_hours.as_json)
+  end
+
   # Why the forgot password form is shown again (the captcha failed, or no email was given), or nil.
   def reset_password_refusal
     return 'There was a problem with the captcha, please try again.' unless verify_turnstile
@@ -139,13 +136,18 @@ class StaticPagesController < SessionsController
       .map { |join| [join.volunteer_task.localized_title, join.volunteer_task_id] }
   end
 
+  # [training name, level] in the page's language. The join leaves out a certification without a session or
+  # training; eager_load reads both in the same query.
   def skill_entries(user)
     Certification
       .where(user_id: user.id)
       .joins(training_session: :training)
+      .eager_load(training_session: :training)
       .limit(5)
-      .pluck('trainings.name_en', 'training_sessions.level')
+      .map { |certification| skill_entry(certification.training_session) }
   end
+
+  def skill_entry(session) = [session.training.localized_name, TrainingLevel.label(session.level)]
 
   # [training name, "completed/total"] per training the user has a track in.
   def track_progress_entries(user)
@@ -154,7 +156,11 @@ class StaticPagesController < SessionsController
       .learning_module_tracks
       .includes(learning_module: :training)
       .group_by { |x| x.learning_module.training.name_en }
-      .map { |key, tracks| [key, "#{tracks.count(&:completed?)}/#{total_tracks[key] || 0}"] }
+      .map { |key, tracks| track_entry(tracks, total_tracks[key] || 0) }
+  end
+
+  def track_entry(tracks, total)
+    [tracks.first.learning_module.training.localized_name, "#{tracks.count(&:completed?)}/#{total}"]
   end
 
   # Cached total tracks count
@@ -164,23 +170,12 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached Recent Repositories
-  def cached_recent_projects
-    Rails.cache.fetch('StaticPagesRecentRepos', expires_in: 10.minutes) do
-      Repository
-        .public_repos
-        .with_card_data
-        .order(created_at: :desc)
-        .limit(15)
-        .to_a
-    end
-  end
-
-  # Cached Contact Info
-  def cached_contact_info
-    Rails.cache.fetch('StaticPagesContactInfo', expires_in: 30.minutes) do
-      ContactInfo.where(show_hours: true).order(name: :asc).to_a
-    end
+  def recent_projects
+    Repository
+      .public_repos
+      .includes(:owner)
+      .order(created_at: :desc)
+      .limit(8)
   end
 
   # Cached Workshops (SimpliEvents; Workshop values)

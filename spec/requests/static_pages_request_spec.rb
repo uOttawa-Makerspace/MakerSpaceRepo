@@ -398,14 +398,6 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(descriptions.first).to start_with("MakerRepo est la plateforme")
     end
 
-    it "lists contact infos flagged show_hours (name order)" do
-      create(:contact_info, name: "Zeta Lab", show_hours: true)
-      create(:contact_info, name: "Alpha Lab", show_hours: true)
-      create(:contact_info, name: "Hidden Lab", show_hours: false)
-      get root_path
-      expect(controller.instance_variable_get(:@contact_info).map(&:name)).to eq(["Alpha Lab", "Zeta Lab"])
-    end
-
     it "greets a signed-in user by name" do
       user = sign_in_as(:regular)
       get root_path
@@ -556,7 +548,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
     it "shows a guest the public cards only" do
       get root_path
       headings = Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
-      expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "Makerstore",
+      expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "MakerStore",
                               "Create a MakerRepo account", "Want to know when our next big event is happening?",
                               "Workshops this week"])
       expect(response.body).not_to include('id="home-userinfo"', 'id="home-skills"', I18n.t("home.badges.header"))
@@ -763,6 +755,45 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(body.map { |c| c["name"] }).to eq(["Hours Lab"])
       expect(body.first["opening_hours"]).to be_an(Array)
       expect(body.first["opening_hours"].size).to eq(info.opening_hours.count)
+    end
+
+    it "gives each contact's fields and each period's whole record, in the order they were added" do
+      info = create(:contact_info, name: "Hours Lab", show_hours: true)
+      periods = %w[Term Summer].map do |target|
+        info.opening_hours.create!(target_en: target, target_fr: target, closed_all_week: :open)
+      end
+
+      get hours_path(format: :json)
+
+      contact = response.parsed_body.sole
+      expect(contact.keys).to eq(%w[name email address phone_number show_hours opening_hours])
+      expect(contact["opening_hours"]).to eq(periods.map { |period| period.reload.as_json })
+    end
+
+    def period(contact, target, closed_all_week)
+      contact.opening_hours.create!(target_en: target, target_fr: target, closed_all_week: closed_all_week)
+    end
+
+    def listed_period_ids
+      get hours_path(format: :json)
+      expect(response).to have_http_status(:ok)
+      response.parsed_body.map { |contact| contact["opening_hours"].map { |listed| listed["id"] } }
+    end
+
+    it "leaves out a period hidden for the week, and keeps a closed one" do
+      info = create(:contact_info, name: "Hours Lab", show_hours: true)
+      period(info, "Secret", :hidden)
+      closed = period(info, "Term", :closed)
+
+      expect(listed_period_ids).to eq([[closed.id]])
+    end
+
+    it "lists several contacts, each with its own periods" do
+      shown = ["Alpha Lab", "Beta Lab"].map do |name|
+        period(create(:contact_info, name: name, show_hours: true), "Term", :open)
+      end
+
+      expect(listed_period_ids).to eq(shown.map { |listed| [listed.id] })
     end
   end
 
@@ -1151,7 +1182,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       sign_in_as(:regular)
       get root_path
       expect(home_card_headings).to match(["Shortcuts", "General Resources", "My Repositories", "Recently Opened",
-                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "Makerstore",
+                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "MakerStore",
                                            "Badges", "Skills",
                                            "Want to know when our next big event is happening?",
                                            "Workshops this week"])

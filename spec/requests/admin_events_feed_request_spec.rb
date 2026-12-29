@@ -228,7 +228,14 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
   end
 
-  describe "PATCH publish for the shown range", mutant_expression: "Admin::EventsController#publish" do
+  describe "PATCH publish for the shown range",
+    mutant_expression: %w[
+      Admin::EventsController#publish
+      Admin::EventsController#publish_range
+      Admin::EventsController#publish_range_alert
+      Admin::EventsController#publish_failure
+      Admin::EventsController#view_range_action?
+    ] do
     let(:referer) { "http://www.example.com/admin/calendar?space=#{space.id}" }
     let(:range) { { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" } }
 
@@ -251,16 +258,17 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
         publish_range
 
         expect(response).to redirect_to(referer)
-        expect(flash[:notice]).to eq("3 event(s) published.")
+        expect(flash[:notice]).to eq("2 event(s) published.")
         expect(flash[:alert]).to be_nil
-        [single, series, at_end].each do |event|
+        [single, series].each do |event|
           expect(event.reload).to have_attributes(draft: false, updated_by_id: admin.id)
         end
-        [after_end, before_start, elsewhere].each do |event|
+        # the range ends before view_end_date, as the calendar page does: a draft that starts there is not shown
+        [at_end, after_end, before_start, elsewhere].each do |event|
           expect(event.reload).to have_attributes(draft: true, updated_by_id: nil)
         end
         expect(published.reload.updated_by_id).to be_nil
-        expect(pushed_ids).to contain_exactly(single.id, series.id, at_end.id)
+        expect(pushed_ids).to contain_exactly(single.id, series.id)
       end
     end
 
@@ -312,7 +320,11 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     end
   end
 
-  describe "PATCH publish for one event", mutant_expression: "Admin::EventsController#publish" do
+  describe "PATCH publish for one event",
+    mutant_expression: %w[
+      Admin::EventsController#publish
+      Admin::EventsController#publish_one
+    ] do
     it "publishes it, records the editor, pushes it and answers the dialog with a stream" do
       event = create(:event, :draft, space: space)
       log_in!(admin)

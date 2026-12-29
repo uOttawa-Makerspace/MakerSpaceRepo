@@ -48,4 +48,34 @@ RSpec.describe PageCrawl::Browser do
         .to raise_error(ArgumentError, %r{/opt/views/x\.html\.erb})
     end
   end
+
+  describe ".phone_changes" do
+    def page_with(*problems) = { "a.html.erb" => { "admin" => problems } }
+
+    it "is empty when what was found is what the baseline lists" do
+      expect(described_class.phone_changes(page_with("x", "x"), page_with("x", "x"))).to eq([])
+    end
+
+    it "reports a second copy of a listed problem" do
+      expect(described_class.phone_changes(page_with("x", "x"), page_with("x")))
+        .to eq(["+ a.html.erb (admin): x"])
+    end
+
+    it "reports the fix of one of two copies" do
+      expect(described_class.phone_changes(page_with("x"), page_with("x", "x")))
+        .to eq(["- a.html.erb (admin): x"])
+    end
+  end
+
+  describe ".phone_baseline" do
+    let(:known) { { "a.html.erb" => { "admin" => ["x"] }, "/volunteers" => { "regular" => ["y"] } } }
+
+    it "gives the area roles' entries to one shard and every other entry to its page's shard" do
+      shards = (0...described_class::SHARDS).map { |shard| described_class.phone_baseline(known, shard) }
+
+      expect(shards[described_class::AREA_SHARD]).to include("/volunteers" => { "regular" => ["y"] })
+      expect(shards[described_class.shard_of("a.html.erb")]).to include("a.html.erb" => { "admin" => ["x"] })
+      expect(shards.sum(&:size)).to eq(2)
+    end
+  end
 end

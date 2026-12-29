@@ -1,14 +1,5 @@
 <section>
-  <% if @contact_info.errors.any? %>
-    <div id="error_explanation" class="container">
-      <h2><%= t('admin.contact_infos.errors_heading', count: @contact_info.errors.count) %></h2>
-      <ul>
-        <% @contact_info.errors.full_messages.each do |message| %>
-          <li><%= message %></li>
-        <% end %>
-      </ul>
-    </div>
-  <% end %>
+  <%= render FormErrorsComponent.new(record: @contact_info, heading: t('admin.contact_infos.errors_heading', count: @contact_info.errors.count), contained: true) %>
   <h2 class="text-center py-3 fw-bold"><%= t('admin_pages.contact_infos.new_title') %></h2>
   <div class="container my-3">
     <div class="row">
@@ -18,7 +9,13 @@
             <div class="col-md-12">
               <div class="mb-3">
                 <%= f.label :space_id, t('admin_pages.contact_infos.select_space'), id: 'contact_info_space_label', class: 'form-label' %>
-                <%= f.select :space_id, options_for_select(@space_options), {}, class: 'form-select form-control', data: { controller: 'tom-select', tom_select_preset_value: 'tags' }, aria: { labelledby: 'contact_info_space_label' } %>
+                <%# A refused contact comes back with what was chosen; a typed label is its name, with no space.
+                    A cleared choice is a blank one: without it the browser would pick the first space. %>
+                <%# A space deleted since the page was opened leaves the box empty. %>
+                <% gone = @contact_info.errors.added?(:base, :space_missing) %>
+                <% space_id = @contact_info.space_id unless gone %>
+                <% label = gone ? "" : @contact_info.name unless space_id %>
+                <%= f.select :space_id, options_for_select(@space_options + Array(label), space_id || label), {}, class: 'form-select form-control', data: { controller: 'tom-select', tom_select_preset_value: 'tags' }, aria: { labelledby: 'contact_info_space_label' } %>
               </div>
 
               <div class="mb-3 form-floating">
@@ -42,17 +39,17 @@
               </div>
 
               <div class="mb-3">
-                <%= f.check_box(:show_hours, checked: true) %>
+                <%= f.check_box(:show_hours) %>
                 <%= f.label :show_hours, t('admin_pages.contact_infos.show_hours'), class: 'form-label' %>
               </div>
 
               <div class="mb-3">
                 <%= f.fields_for :opening_hours do |h| %>
-                  <%= h.trix_label :target_en, t('admin_pages.contact_infos.target_en'), class: 'form-label' %>
-                  <%= h.trix_editor :target_en, class: 'repo form-control', style: 'height: auto!important;' %>
+                  <%= h.label :target_en, t('admin_pages.contact_infos.target_en'), class: 'form-label' %>
+                  <%= h.text_field :target_en, class: 'form-control mb-3' %>
 
-                  <%= h.trix_label :target_fr, t('admin_pages.contact_infos.target_fr'), class: 'form-label' %>
-                  <%= h.trix_editor :target_fr, class: 'repo form-control', style: 'height: auto!important;' %>
+                  <%= h.label :target_fr, t('admin_pages.contact_infos.target_fr'), class: 'form-label' %>
+                  <%= h.text_field :target_fr, class: 'form-control mb-3' %>
 
                   <%= h.trix_label :notes_en, t('admin_pages.contact_infos.notes_en'), class: 'form-label' %>
                   <%= h.trix_editor :notes_en, class: 'repo form-control', style: 'height: auto!important;' %>

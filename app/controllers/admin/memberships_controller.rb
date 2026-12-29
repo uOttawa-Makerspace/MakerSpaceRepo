@@ -11,7 +11,7 @@ class Admin::MembershipsController < AdminAreaController
     if @membership_tier.update(membership_tier_params)
       flash[:notice] = I18n.t("admin_pages.memberships.flash.updated")
     else
-      flash[:alert] = @membership_tier.errors.full_messages.join(", ")
+      flash[:alert] = ErrorSentences.of(@membership_tier)
     end
     redirect_to admin_memberships_path
   end

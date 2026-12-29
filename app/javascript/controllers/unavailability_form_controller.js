@@ -54,7 +54,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   methodFieldTarget: HTMLInputElement,
   deleteChoicesTarget: HTMLElement,
   deleteFormTargets: HTMLFormElement[],
-  deleteStartDateTargets: HTMLInputElement[],
+  occurrenceStartTargets: HTMLInputElement[],
   keepTimesTarget: HTMLInputElement,
 }} */ (/** @type {unknown} */ (Controller));
 
@@ -92,7 +92,7 @@ export default class extends TypedController {
     "methodField",
     "deleteChoices",
     "deleteForm",
-    "deleteStartDate",
+    "occurrenceStart",
     "keepTimes",
   ];
 
@@ -199,8 +199,9 @@ export default class extends TypedController {
     });
     showIf(this.deleteChoicesTarget, true, "flex");
 
-    // The instant of the clicked occurrence, as the server sent it
-    this.deleteStartDateTargets.forEach((input) => {
+    // The instant of the clicked occurrence, as the server sent it: the edit
+    // form ("update this") and the delete forms post it
+    this.occurrenceStartTargets.forEach((input) => {
       input.value = entry.occurrenceStart;
     });
   }

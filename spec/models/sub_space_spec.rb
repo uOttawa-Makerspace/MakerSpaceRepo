@@ -6,6 +6,20 @@ RSpec.describe SubSpace, type: :model do
   it { should belong_to(:space) }
   it { should have_many(:sub_space_bookings).dependent(:restrict_with_error) }
 
+  describe "#display_name" do
+    it "is the space's name alone when the room is named after its space" do
+      room = SubSpace.new(space: Space.new(name: "Makerspace"), name: "Makerspace")
+
+      expect(room.display_name).to eq("Makerspace")
+    end
+
+    it "is the space's name, a dash and the room's name otherwise" do
+      room = SubSpace.new(space: Space.new(name: "Makerspace"), name: "Meeting room")
+
+      expect(room.display_name).to eq("Makerspace - Meeting room")
+    end
+  end
+
   it "requires a name with a custom message (copied from Space)" do
     record = SubSpace.new(space: create(:space), name: "")
     expect(record).not_to be_valid

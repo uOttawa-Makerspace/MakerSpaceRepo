@@ -24,7 +24,7 @@ class VolunteerTaskJoinsController < SessionsController
         flash[:notice] = I18n.t("volunteer_area.flash.join_added")
         notify_joined(volunteer_task, volunteer_join)
       else
-        flash[:alert] = volunteer_join.errors.full_messages.to_sentence
+        flash[:alert] = ErrorSentences.of(volunteer_join)
       end
     else
       flash[:alert] = I18n.t("volunteer_area.flash.join_full")
@@ -46,7 +46,7 @@ class VolunteerTaskJoinsController < SessionsController
     if volunteer_task.remove_user(user_id, by: current_user)
       flash[:notice] = I18n.t("volunteer_area.flash.join_removed")
     else
-      flash[:alert] = volunteer_task.errors.full_messages.to_sentence
+      flash[:alert] = ErrorSentences.of(volunteer_task)
     end
     redirect_back(fallback_location: root_path)
   end

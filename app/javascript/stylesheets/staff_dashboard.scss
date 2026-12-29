@@ -14,3 +14,19 @@ div.container div#printer-div-2 {
   margin-right: -50%;
   transform: translate(-50%, -50%);
 }
+
+// The titles and buttons of the dashboard's tables sit in their captions, which are as wide as the
+// table. Where the page is narrower than the table they keep to the page while the table scrolls under them.
+.table-caption-in-view {
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 4rem);
+
+  // the page's own width, from the first size at which it is narrower than the screen (.container does not grow
+  // at the last size, xxl: see application.scss)
+  @each $breakpoint, $width in map-remove($container-max-widths, xxl) {
+    @include media-breakpoint-up($breakpoint) {
+      max-width: calc(#{$width} - 4rem);
+    }
+  }
+}

@@ -119,7 +119,7 @@ RSpec.describe LearningAreaController, type: :controller do
           post :create, params: { learning_module: learning_module_params }
         end.to change(LearningModule, :count).by(0)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq('The learning module was not created. Title A title is required.')
+        expect(flash[:alert]).to eq('The learning module was not created. A title is required.')
       end
     end
   end
@@ -210,7 +210,7 @@ RSpec.describe LearningAreaController, type: :controller do
                   title: ''
                 }
               }
-        expect(flash[:alert]).to eq('The learning module was not updated. Title A title is required.')
+        expect(flash[:alert]).to eq('The learning module was not updated. A title is required.')
         expect(response).to have_http_status(:unprocessable_content)
       end
     end
@@ -266,7 +266,7 @@ RSpec.describe LearningAreaController, type: :controller do
         expect(learning_module.reload.scorm_ready?).to be true
 
         get(:scorm_launch, params: { id: learning_module })
-        expect(response).to redirect_to(%r{scorm_assets/index\.html})
+        expect(response).to redirect_to(%r{scorm_assets/#{learning_module.scorm_prefix.last(36)}/index\.html})
       end
     end
   end

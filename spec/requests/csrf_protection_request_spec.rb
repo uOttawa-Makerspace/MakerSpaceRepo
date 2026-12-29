@@ -233,22 +233,24 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
     end
 
     # Ruby seeds #hash per process, so a key built from Array#hash differs in every
-    # server worker. The key is a digest of the recent projects' cache versions
-    # and of the workshops' JSON instead.
+    # server worker. The keys are digests of what each fragment shows instead: the
+    # recent projects with their owners and the store collections, and the workshops.
     it "uses a key that is the same in every process (digests, not Ruby #hash values)" do
       repo = create(:repository)
       log_in!
       get root_path
-      projects = Repository.public_repos.order(created_at: :desc).limit(15).to_a
+      projects = Repository.public_repos.order(created_at: :desc).limit(8).to_a
       expect(projects).to include(repo)
-      projects_digest = ActiveSupport::Digest.hexdigest(projects.map(&:cache_key_with_version).join(","))
+      shown = projects.map { |project| [project.cache_key_with_version, project.user_username] }
+      explore_digest = ActiveSupport::Digest.hexdigest([shown, []].to_json)
       workshops_digest = ActiveSupport::Digest.hexdigest([].to_json)
       keys = ActionController::Base.cache_store.instance_variable_get(:@data).keys.grep(%r{\Aviews/static_pages/home})
       expect(keys.size).to eq(2)
-      expect(keys).to all(include("/#{projects_digest}/#{workshops_digest}/"))
+      expect(keys).to contain_exactly(end_with("/explore_and_store/#{explore_digest}"),
+                                      end_with("/workshops/#{workshops_digest}"))
     end
 
-    it "is cached per user, not per session: a second session of the same user reuses the entries" do
+    it "is not cached per session: a second session of the same user reuses the entries" do
       log_in!
       get root_path
       entries = ActionController::Base.cache_store.instance_variable_get(:@data).keys
@@ -344,7 +346,8 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
       expect(response).to have_http_status(:ok)
     end
 
-    describe "tap box (RfidController#card_number)", mutant_expression: "RfidController#card_number" do
+    describe "tap box (RfidController#card_number)",
+      mutant_expression: ["RfidController#card_number", "RfidController#tap_without_session?"] do
       include_context "with test cable adapter"
 
       let(:pi_reader) { create(:pi_reader, space: create(:space)) }
@@ -369,6 +372,67 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
                                     without_csrf_token: true
         expect_stale_form_redirect(root_path)
         expect(LabSession.where(user: user).count).to eq(0)
+      end
+    end
+  end
+
+  # Programs and page scripts read these answers: compared as bytes, with French asked for.
+  describe "the refusal of a stale request that is not a page form" do
+    def stale_post(path, headers = {})
+      log_in!
+      post path, params: { locale: "fr" }, headers: headers, without_csrf_token: true
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "stays in English for JSON" do
+      stale_post("/logout.json")
+      expect(response.body).to eq("{\"error\":\"Your session changed; please try again.\"}")
+    end
+
+    it "stays in English for a background (XHR) request" do
+      stale_post(perform_logout_path, { "X-Requested-With" => "XMLHttpRequest" })
+      expect(response.body).to eq(stale_form_message)
+    end
+
+    it "stays in English plain text for a script and for another format" do
+      stale_post(perform_logout_path, { "ACCEPT" => "text/javascript" })
+      expect([response.media_type, response.body]).to eq(["text/plain", stale_form_message])
+
+      post perform_logout_path, params: { locale: "fr" }, headers: { "ACCEPT" => "application/xml" },
+                                without_csrf_token: true
+      expect([response.media_type, response.body]).to eq(["text/plain", stale_form_message])
+    end
+  end
+
+  # The message a person reads after the redirect follows the page's language.
+  describe "the message of a stale page form" do
+    include SamlAuthnRequestHelper
+
+    let(:wiki_page) { "/saml/auth?#{{ SAMLRequest: authn_request }.to_query}" }
+
+    def alert_text = Nokogiri::HTML(response.body).at_css(".alert").text.squish
+
+    texts = { en: "Your session changed; please try again.", fr: "Votre session a changé; veuillez réessayer." }
+
+    texts.each do |locale, text|
+      it "is shown in #{locale} to a guest on the sign-in page" do
+        get login_path(locale: locale)
+        post login_authentication_path, params: { username_email: user.username, password: password },
+                                        headers: { "Referer" => "http://www.example.com#{login_path}" },
+                                        without_csrf_token: true
+        follow_redirect!
+
+        expect(alert_text).to eq(text)
+      end
+
+      it "is flashed in #{locale} to a signed-in person sent back to the wiki's sign-in page" do
+        log_in!
+        get root_path(locale: locale)
+        post wiki_page, params: { submit: "current_user" },
+                        headers: { "Referer" => "http://www.example.com#{wiki_page}" }, without_csrf_token: true
+
+        expect(response).to redirect_to(wiki_page)
+        expect(flash[:alert]).to eq(text)
       end
     end
   end

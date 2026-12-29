@@ -5,6 +5,10 @@ namespace :admin do
 
   resources :announcements
 
+  # The change history of member accounts (AdminChange).
+  resources :admin_changes, only: :index, path: "change_history"
+  resources :recorded_errors, only: :index
+
   resources :deleted_repositories, only: :index do
     resource :restoration, only: :create, module: :deleted_repositories
   end
@@ -56,6 +60,7 @@ namespace :admin do
       patch :change_email
     end
     resource :activation, only: %i[create destroy], module: :users
+    resource :inspection, only: :show, module: :users
     # member do
     #   get "fetch_spaces"
     #   patch "update_spaces"
@@ -204,6 +209,8 @@ namespace :admin do
   end
 
   resources :memberships, only: [:index, :update]
+
+  resource :integration_health, only: :show
   
 end
 # For singular routes

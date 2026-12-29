@@ -83,6 +83,29 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     end
   end
 
+  describe "the contacted switch" do
+    let!(:rental) { create(:locker_rental, :active) }
+
+    before { log_in_as(create(:user, :admin), to: admin_locker_rentals_path) }
+
+    def switch(label) = "input[type='checkbox'][aria-label='#{label}']"
+
+    it "stays as staff left it after a reload, on both locker tables" do
+      find(switch("Contacted for clearance")).check
+      wait_until("mark not stored") { rental.reload.contacted_for_clearance }
+      visit admin_locker_rentals_path
+      expect(page).to have_css("#{switch('Contacted for clearance')}:checked")
+
+      visit lockers_path
+      inventory_switch = switch("Contacted for clearance, locker #{rental.locker.specifier}")
+      expect(page).to have_css("#{inventory_switch}:checked")
+      find(inventory_switch).uncheck
+      wait_until("mark not removed") { !rental.reload.contacted_for_clearance }
+      visit lockers_path
+      expect(page).to have_css("#{inventory_switch}:not(:checked)")
+    end
+  end
+
   describe "staff assign form" do
     let(:staff_user) { create(:user, :staff) }
     let!(:tenant) { create(:user, :regular_user, name: "Zelda Tenant", username: "zeldat") }

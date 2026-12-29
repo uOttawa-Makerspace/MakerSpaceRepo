@@ -1,10 +1,6 @@
 en:
-  date:
-    formats:
-      volunteer_numeric: "%m/%e/%Y (%b)" # 11/ 3/2026 (Nov)
   time:
     formats:
-      volunteer_numeric: "%m/%e/%Y (%b)" # 11/ 3/2026 (Nov)
       volunteer_clock: "%I:%M %p" # 02:30 PM
       volunteer_day: "%b %d, %Y" # Nov 03, 2026
       volunteer_weekday: "%A, %B %d, %Y" # Tuesday, November 03, 2026
@@ -209,61 +205,27 @@ en:
         no_credits: "No Credits (Denied)"
     hours:
       approval:
-        pending: "Not Accessed"
         approved: "Approved"
         rejected: "Not Approved"
-      find_placeholder: "Find by: date, tasks, hours, ..."
-      total_time: "%{hours} Hours"
       columns:
         user: "User"
-        submitted: "Date Submitted"
-        task: "Task"
-        date: "Date of Task"
-        hours: "Hours Worked"
-        approve: "Approve?"
-        approved: "Approved?"
-        action: "Action"
-      form:
-        new_title: "New Hour Tracking"
-        task: "Volunteer Task"
-        task_prompt: "Choose Volunteer Task ..."
-        date: "Date you worked in a task"
-        date_missing: "Please select a date."
-        amount: "Amount of hours worked"
-        hours: "Hours"
-        minutes: "Minutes"
-        amount_missing: "Please select the amount of hours worked. (Minutes: whole minutes, Min -> 0, Max -> 59)"
-        send: "send"
-      edit:
-        title: "Edit %{name}'s Hour Tracking"
-        this_hour_html: "This volunteer hour: <b>%{hours} hours</b>"
-        approved: "Volunteer hour approved?"
-        "yes": "Yes"
-        "no": "No"
-        update: "Update Volunteer Hour"
-      index:
-        title: "%{name}'s Volunteer Hours"
-        total_html: "Total volunteer hours until now: <b>%{hours} hours</b>"
-        processed: "Processed"
-        empty_html: "You still don't have volunteer hours. Create a new volunteer hour by clicking %{link}."
-        track_hours: "Track Hours"
-      requests:
-        title: "Volunteer hour requests"
-        pending_total_html: "Total volunteer hours requests pending: <b>%{count}</b>"
-        pending: "Requests pending"
-        processed: "Requests processed"
-        none_pending: "🎉Congratz! Your work is done! No more requests today. 🎉"
-        none_processed: "No requests processed yet."
       per_user:
-        title: "Volunteer hour per user"
+        title: "Volunteer hours per user"
         volunteers_html: "Total number of Volunteers: <b>%{count}</b>"
-        requested_html: "Total volunteer hours <b>requested</b> until now: <b>%{hours} hours</b>"
         approved_html: 'Total volunteer hours <b class="text-success">approved</b> until now: <b>%{hours} hours</b>'
-        rejected_html: 'Total volunteer hours <b class="text-danger">rejected</b> until now: <b>%{hours} hours</b>'
         find_placeholder: "Find by: User"
+        no_match: 'No member matches "%{query}".'
         total_time: "Total Time Worked"
         information: "Information"
         time_worked: "Time Worked: %{hours}"
+        correct: "Correct hours"
+      correction:
+        title: "Correct volunteer hours"
+        member: "Member"
+        task: "Task"
+        stored: "Stored hours"
+        hours: "Corrected hours"
+        cc_unchanged: "This changes the hours only; the CC awarded for this task stays as it is."
     calendar:
       title: "Shadowing Calendar"
       subtitle: "View scheduled volunteer shadowing shifts across Makerspace and Brunsfield Centre."
@@ -418,6 +380,8 @@ en:
       signatory: "Authorized Signatory / CEED Staff"
       university: "University of Ottawa"
     flash:
+      hours_corrected: "The hours of %{name} for %{task} are now %{hours}."
+      hours_unchanged: "The hours of %{name} for %{task} were already %{hours}; nothing changed."
       no_access: "You cannot access this area."
       request_not_assigned: "You must be assigned to this task to submit it."
       request_already_sent: "You have already sent a request for this task."
@@ -433,23 +397,14 @@ en:
       join_full: "This task is already full"
       join_remove_refused: "You are not authorized to remove this user from the task."
       join_removed: "User was removed from the Volunteer Task"
-      hours_sent: "You've successfully sent your volunteer working hours"
-      hour_updated: "Volunteer hour updated"
-      hour_deleted: "Volunteer Hour Deleted"
-      hour_edit_refused: "You are not authorized to edit this."
-      program_already: "You already have access to the Volunteer Program."
       program_joined: "You've joined the Volunteer Program"
       shift_cancelled: "This shift has been cancelled."
       transcript_sign_in: "Please sign in to view your volunteer transcript."
       shift_added: "The shadowing shift has been added"
 
 fr:
-  date:
-    formats:
-      volunteer_numeric: "%d/%m/%Y (%b)" # 03/11/2026 (nov.)
   time:
     formats:
-      volunteer_numeric: "%d/%m/%Y (%b)" # 03/11/2026 (nov.)
       volunteer_clock: "%H:%M" # 14:30
       volunteer_day: "%-d %b %Y" # 3 nov. 2026
       volunteer_weekday: "%A %-d %B %Y" # mardi 3 novembre 2026
@@ -654,61 +609,27 @@ fr:
         no_credits: "Aucun crédit (refusée)"
     hours:
       approval:
-        pending: "Non évaluée"
         approved: "Approuvée"
         rejected: "Non approuvée"
-      find_placeholder: "Rechercher par date, tâche, heures..."
-      total_time: "%{hours} heures"
       columns:
         user: "Utilisateur"
-        submitted: "Date de soumission"
-        task: "Tâche"
-        date: "Date de la tâche"
-        hours: "Heures travaillées"
-        approve: "Approuver?"
-        approved: "Approuvée?"
-        action: "Action"
-      form:
-        new_title: "Nouvelle saisie d'heures"
-        task: "Tâche de bénévolat"
-        task_prompt: "Choisir une tâche de bénévolat..."
-        date: "Date à laquelle vous avez travaillé à la tâche"
-        date_missing: "Veuillez choisir une date."
-        amount: "Nombre d'heures travaillées"
-        hours: "Heures"
-        minutes: "Minutes"
-        amount_missing: "Veuillez indiquer le nombre d'heures travaillées. (Minutes : minutes entières, min. 0, max. 59)"
-        send: "envoyer"
-      edit:
-        title: "Modifier les heures de %{name}"
-        this_hour_html: "Cette saisie : <b>%{hours} heures</b>"
-        approved: "Heures de bénévolat approuvées?"
-        "yes": "Oui"
-        "no": "Non"
-        update: "Mettre à jour les heures"
-      index:
-        title: "Heures de bénévolat de %{name}"
-        total_html: "Total des heures de bénévolat à ce jour : <b>%{hours} heures</b>"
-        processed: "Traitée"
-        empty_html: "Vous n'avez pas encore d'heures de bénévolat. Ajoutez-en en cliquant sur %{link}."
-        track_hours: "Saisir des heures"
-      requests:
-        title: "Demandes d'heures de bénévolat"
-        pending_total_html: "Demandes d'heures de bénévolat en attente : <b>%{count}</b>"
-        pending: "Demandes en attente"
-        processed: "Demandes traitées"
-        none_pending: "🎉 Bravo! Tout est traité. Plus aucune demande aujourd'hui. 🎉"
-        none_processed: "Aucune demande traitée pour l'instant."
       per_user:
         title: "Heures de bénévolat par utilisateur"
         volunteers_html: "Nombre total de bénévoles : <b>%{count}</b>"
-        requested_html: "Total des heures de bénévolat <b>demandées</b> à ce jour : <b>%{hours} heures</b>"
         approved_html: 'Total des heures de bénévolat <b class="text-success">approuvées</b> à ce jour : <b>%{hours} heures</b>'
-        rejected_html: 'Total des heures de bénévolat <b class="text-danger">refusées</b> à ce jour : <b>%{hours} heures</b>'
         find_placeholder: "Rechercher par utilisateur"
+        no_match: "Aucun membre ne correspond à « %{query} »."
         total_time: "Temps total travaillé"
         information: "Informations"
         time_worked: "Temps travaillé : %{hours}"
+        correct: "Corriger les heures"
+      correction:
+        title: "Corriger des heures de bénévolat"
+        member: "Membre"
+        task: "Tâche"
+        stored: "Heures enregistrées"
+        hours: "Heures corrigées"
+        cc_unchanged: "Seules les heures changent; les CC accordés pour cette tâche restent les mêmes."
     calendar:
       title: "Calendrier d'observation"
       subtitle: "Consultez les périodes d'observation prévues au Makerspace et au Centre Brunsfield."
@@ -863,6 +784,8 @@ fr:
       signatory: "Signataire autorisé / Personnel du CEED"
       university: "Université d'Ottawa"
     flash:
+      hours_corrected: "Les heures de %{name} pour %{task} sont maintenant de %{hours}."
+      hours_unchanged: "Les heures de %{name} pour %{task} étaient déjà de %{hours}; rien n'a changé."
       no_access: "Vous ne pouvez pas accéder à cette zone."
       request_not_assigned: "Vous devez être assigné à cette tâche pour la soumettre."
       request_already_sent: "Vous avez déjà envoyé une demande pour cette tâche."
@@ -878,11 +801,6 @@ fr:
       join_full: "Cette tâche est déjà complète"
       join_remove_refused: "Vous n'êtes pas autorisé à retirer cet utilisateur de la tâche."
       join_removed: "L'utilisateur a été retiré de la tâche de bénévolat"
-      hours_sent: "Vos heures de bénévolat ont été envoyées"
-      hour_updated: "Heures de bénévolat mises à jour"
-      hour_deleted: "Heures de bénévolat supprimées"
-      hour_edit_refused: "Vous n'êtes pas autorisé à modifier ces heures."
-      program_already: "Vous avez déjà accès au Programme de bénévolat."
       program_joined: "Vous avez rejoint le Programme de bénévolat"
       shift_cancelled: "Cette période a été annulée."
       transcript_sign_in: "Veuillez vous connecter pour voir votre relevé de bénévolat."

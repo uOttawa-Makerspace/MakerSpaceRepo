@@ -1,0 +1,6 @@
+<%= form_with url: helpers.toggle_contacted_locker_rental_path(rental), method: :patch do |form| %>
+  <div class="form-check form-switch m-0">
+    <%= form.check_box :contacted, id: nil, checked: rental.contacted_for_clearance, autocomplete: "off",
+          class: "form-check-input", aria: { label: label }, onchange: "this.form.requestSubmit()" %>
+  </div>
+<% end %>

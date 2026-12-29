@@ -1,5 +1,12 @@
 class GithubIssuesService
   TOKEN_EXPIRY_BUFFER = 300
+  # The GitHub app settings under credentials.<env>.github.ceed_issues that client needs.
+  CREDENTIAL_KEYS = %i[app_id private_key installation_id].freeze
+
+  # Whether every CREDENTIAL_KEYS entry of `credentials` is set. Reads the credentials only; never calls GitHub.
+  def self.configured?(credentials = Rails.application.credentials.dig(Rails.env.to_sym, :github, :ceed_issues) || {})
+    CREDENTIAL_KEYS.all? { |key| credentials[key].present? }
+  end
 
   # Send an issue and return the issue number
   def create_issue(reporter:, title:, body:)

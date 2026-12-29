@@ -1,24 +1,13 @@
 <div class="py-3 py-md-4" id="volunteerTasksIndex" data-controller="task-filters">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteers') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.shared.volunteer_tasks') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-list-check text-primary"></i>
-        <span><%= t('volunteer_area.shared.volunteer_tasks') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1"><%= t('volunteer_area.tasks.index.subtitle') %></p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
+        current_crumb: t('volunteer_area.shared.volunteer_tasks'),
+        icon: "fa-list-check",
+        title: t('volunteer_area.shared.volunteer_tasks'),
+        subtitle: t('volunteer_area.tasks.index.subtitle')
+      ) do |header| %>
+    <% header.with_actions do %>
       <%= link_to my_tasks_volunteer_tasks_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-clipboard-user"></i>
         <span><%= t('volunteer_area.shared.my_assigned_tasks') %></span>
@@ -29,54 +18,33 @@
           <span><%= t('volunteer_area.shared.create_task') %></span>
         <% end %>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Metric Overview Cards -->
   <div class="row g-3 mb-4">
     <!-- Available Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.tasks.index.available_tasks') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @available_volunteer_tasks.count %></h2>
-          </div>
-          <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-door-open"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.tasks.index.available_tasks'),
+            value: @pagy_available.count,
+            icon: "fa-door-open",
+            kind: :success) %>
     </div>
 
     <!-- Assigned Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.in_progress') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @assigned_volunteer_tasks.count %></h2>
-          </div>
-          <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-hourglass-half"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.in_progress'),
+            value: @pagy_assigned.count,
+            icon: "fa-hourglass-half",
+            kind: :warning) %>
     </div>
 
     <!-- Completed Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.completed') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @completed_volunteer_tasks.count %></h2>
-          </div>
-          <div class="rounded-circle bg-secondary-subtle text-body-secondary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.completed'),
+            value: @pagy_completed.count,
+            icon: "fa-circle-check",
+            kind: :neutral) %>
     </div>
   </div>
 
@@ -154,9 +122,7 @@
                   aria-selected="true">
             <i class="fa-solid fa-door-open text-success"></i>
             <span><%= t('volunteer_area.shared.available') %></span>
-            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1">
-              <%= @available_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@pagy_available.count, kind: :success, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -170,9 +136,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-hourglass-half text-warning"></i>
             <span><%= t('volunteer_area.shared.in_progress') %></span>
-            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1">
-              <%= @assigned_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@pagy_assigned.count, kind: :warning, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -186,9 +150,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-circle-check text-secondary"></i>
             <span><%= t('volunteer_area.shared.completed') %></span>
-            <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1">
-              <%= @completed_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@pagy_completed.count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>

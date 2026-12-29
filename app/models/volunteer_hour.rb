@@ -1,39 +1,58 @@
 # frozen_string_literal: true
 
+# Hours a volunteer worked on a task. A row is written, approved, when staff approve the volunteer's task request.
+# Rows logged by hand until January 2020 are kept as they are, including the ones still waiting for review.
 class VolunteerHour < ApplicationRecord
   include ApprovableByOthers
+
+  # The most hours a task can award (volunteer_tasks.hours is a decimal(5, 2)), and how a number of hours is typed.
+  MAX_HOURS = BigDecimal("999.99")
+  HOURS_FORMAT = /\A(?:\d+(?:\.\d{1,2})?|\.\d{1,2})\z/
 
   belongs_to :user, optional: true
   belongs_to :volunteer_task
   validates :date_of_task, presence: true
 
-  # Hours a person logs by hand (the hours form, create and edit) are saved in the :hand_logged
-  # context: more than 0 and at most MAX_HAND_LOGGED_HOURS, on a day that is not in the future.
-  # Hours awarded from an approved task take the task's hours and are saved without this context.
-  # Each rule is checked when its field is new or changed, so a stored row (for example an
-  # approved 36 hour award) stays editable in its other fields.
-  MAX_HAND_LOGGED_HOURS = 24
-  PENDING_SUBMISSION_INDEX = "index_volunteer_hours_on_pending_submission"
-  validates :total_time,
-            numericality: { greater_than: 0, less_than_or_equal_to: MAX_HAND_LOGGED_HOURS },
-            on: :hand_logged,
-            if: -> { new_record? || will_save_change_to_total_time? }
-  validate :date_of_task_not_in_future,
-           on: :hand_logged,
-           if: -> { date_of_task.present? && (new_record? || will_save_change_to_date_of_task?) }
-  # The task of a hand-logged hour must be one its owner is on or has completed (checked when the task is
-  # new or changed, so a stored hour keeps its task while its other fields are edited).
-  validate :volunteer_task_worked_on,
-           on: :hand_logged,
-           if: -> { volunteer_task.present? && (new_record? || will_save_change_to_volunteer_task_id?) }
-  # A hand-logged hour that is still awaiting review may not repeat another pending hour of the same person, task,
-  # day and length (a double click or a resubmitted form). Staff-reviewed hours are not compared.
-  validate :not_a_pending_repeat, on: :hand_logged, if: -> { approval.nil? && total_time.present? && date_of_task.present? }
   scope :approved, -> { where(approval: true) }
   scope :rejected, -> { where(approval: false) }
-  scope :not_processed, -> { where(approval: nil) }
   scope :processed, -> { where(approval: [false, true]) }
   scope :with_task, -> { includes(:volunteer_task) }
+
+  # The typed text as a number of hours a row may be corrected to, or nil. 0 takes a wrong award back: rows are
+  # never deleted.
+  def self.hours_from(text)
+    text = text.to_s.strip
+    return unless text.match?(HOURS_FORMAT)
+
+    hours = BigDecimal(text)
+    hours if hours <= MAX_HOURS
+  end
+
+  # An admin may correct an approved row, unless the hours are their own.
+  def correctable_by?(user)
+    user.admin? && approval? && approvable_by?(user)
+  end
+
+  # Replaces the hours of this row and records the change in the volunteer's history, in one transaction under
+  # the row's lock. `seen` is the value the form was drawn with: when another value is stored by now, somebody
+  # else corrected the row first and this correction is refused, whatever was typed. The value already stored
+  # changes and records nothing. Returns false, with the reason in errors, when the correction is refused.
+  def correct(text, seen:, by:)
+    hours = self.class.hours_from(text)
+
+    with_lock do
+      next true if hours && hours == total_time
+      next refuse(:correction_outdated, current: total_time) if BigDecimal(seen.to_s, exception: false) != total_time
+      next refuse(:correction_invalid) unless hours
+
+      record_correction(hours, by)
+    end
+  end
+
+  # The member who worked the hours, also when the account was deleted.
+  def member
+    User.including_deleted.find(user_id)
+  end
 
   # Approved hours of each of the users, in one query: { user_id => total }. A user without approved hours
   # reads as zero.
@@ -48,41 +67,11 @@ class VolunteerHour < ApplicationRecord
     approved.sum(:total_time)
   end
 
-  # Hours of every row, by review state, in one query: requested (all hours, pending included), approved and
-  # rejected, each a decimal (0.0 when there are none).
-  def self.totals_by_approval
-    by_approval = group(:approval).sum(:total_time)
-    {
-      requested: by_approval.values.sum(BigDecimal(0)),
-      approved: by_approval.fetch(true, BigDecimal(0)),
-      rejected: by_approval.fetch(false, BigDecimal(0))
-    }
-  end
-
-  # Approved and rejected hours of each of the users with their tasks, approved first, in one query:
-  # { user_id => [hours] }. A user without such hours reads as an empty list.
+  # Approved and rejected hours of each of the users with their tasks, approved first, then the newest, in one
+  # query: { user_id => [hours] }. A user without such hours reads as an empty list.
   def self.reviewed_for(user_ids)
-    Hash.new { [] }.merge(processed.with_task.where(user_id: user_ids).order(approval: :desc).group_by(&:user_id))
-  end
-
-  def was_processed?
-    approval.nil? ? false : true
-  end
-
-  # Sets the attributes and saves them as hand-logged hours (see the validations above).
-  # False, with the same message as the validation, when a simultaneous identical submission got through the
-  # check first and the unique index on pending hours refused this one.
-  # `by` is the person saving: they may not approve their own hours, judged on the value about to be stored.
-  def save_hand_logged(attributes, by:)
-    assign_attributes(attributes)
-    return refuse_own_approval if approval_changed?(to: true) && !approvable_by?(by)
-
-    save(context: :hand_logged)
-  rescue ActiveRecord::RecordNotUnique => e
-    raise unless e.message.include?(PENDING_SUBMISSION_INDEX)
-
-    errors.add(:base, :duplicate_pending)
-    false
+    rows = processed.with_task.where(user_id: user_ids).order(approval: :desc, date_of_task: :desc, id: :desc)
+    Hash.new { [] }.merge(rows.group_by(&:user_id))
   end
 
   def self.create_volunteer_hour_from_approval(
@@ -102,25 +91,21 @@ class VolunteerHour < ApplicationRecord
 
   private
 
-  def refuse_own_approval
-    errors.add(:base, :own_approval)
+  def refuse(reason, **values)
+    errors.add(:base, reason, **values)
     false
   end
 
-  def not_a_pending_repeat
-    repeat = VolunteerHour.not_processed.where(user_id: user_id, volunteer_task_id: volunteer_task_id,
-                                               date_of_task: date_of_task, total_time: total_time.round(2))
-    repeat = repeat.where.not(id: id) if persisted?
-    errors.add(:base, :duplicate_pending) if repeat.exists?
-  end
+  # Only the hours change. The CC money of the same task request is left as it is.
+  def record_correction(hours, by)
+    from = total_time
+    return false unless update(total_time: hours)
 
-  def volunteer_task_worked_on
-    return if VolunteerTaskJoin.worked_on.exists?(user_id: user_id, volunteer_task_id: volunteer_task_id)
-
-    errors.add(:volunteer_task_id, :not_joined)
-  end
-
-  def date_of_task_not_in_future
-    errors.add(:date_of_task, :in_the_future) if date_of_task.to_date > Date.current
+    member.record_change!(
+      :volunteer_hours_corrected, by,
+      volunteer_hour_id: id, volunteer_task_id: volunteer_task_id, task_title: volunteer_task.title,
+      from: from.to_s, to: hours.to_s
+    )
+    true
   end
 end

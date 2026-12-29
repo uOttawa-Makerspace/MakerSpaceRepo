@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { Tooltip } from "bootstrap";
 
+import { datedByAddress } from "../src/calendar_address.js";
 import { applyEventBackground } from "../src/calendar_background.js";
 import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
 
@@ -36,7 +37,10 @@ export default class extends TypedController {
   connect() {
     this.onlyShowMyShifts = false;
     this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(this.calendarTarget, this.calendarOptions());
+    this.calendar = pageCalendar(
+      this.calendarTarget,
+      datedByAddress(this.calendarOptions()),
+    );
     this.containerTarget.style.display = "block";
     this.spinnerTarget.style.display = "none";
     this.calendar.render();
@@ -64,12 +68,6 @@ export default class extends TypedController {
       events: this.feedUrlValue,
       eventDidMount: (info) => this.decorateEvent(info),
       eventWillUnmount: (info) => Tooltip.getInstance(info.el)?.dispose(),
-      initialDate: localStorage.fullCalendarDefaultDateStaffCalendar,
-      // the week shown, for the next visit
-      datesSet: ({ view }) => {
-        localStorage.fullCalendarDefaultDateStaffCalendar =
-          view.currentStart.toISOString();
-      },
     };
   }
 

@@ -39,7 +39,7 @@ RSpec.describe "Profile page queries",
 
     get user_path(member.username)
 
-    shown = cards.to_h { |card| [card.at_css(".card-body p").text, card.at_css("img")["src"]] }
+    shown = cards.to_h { |card| [card.at_css(".card-body .media-card-title a").text, card.at_css("img")["src"]] }
     expect(shown["Two photos"]).to include("/rails/active_storage/representations/").and include("avatar.png")
     expect(shown["No photo"]).to include("C_square")
   end
@@ -82,8 +82,9 @@ RSpec.describe "Profile page queries",
     end
 
     def joined_rows
-      Nokogiri::HTML(response.body).css(".repository-container").map do |row|
-        [row.at_css(".title a").text, row.at_css(".title a")["href"], row.css(".start > div")[1].text.squish]
+      Nokogiri::HTML(response.body).css(".card").map do |row|
+        title = row.at_css(".media-card-title a")
+        [title.text, title["href"], row.at_css(".card-footer .fw-bolder").text.squish]
       end
     end
 
@@ -101,18 +102,18 @@ RSpec.describe "Profile page queries",
       )
     end
 
-    it "shows a joined proposal's first photo at card size as its card background, and no background without a photo" do
+    it "shows a joined proposal's first photo at card size on its card, and the logo without a photo" do
       with_photo, without_photo = join_proposals!(2)
       with_photo.photos.attach(FilesTestHelper.png)
 
       get path
 
       expect(response).to have_http_status(:ok)
-      backgrounds = Nokogiri::HTML(response.body).css(".repository-container").to_h do |row|
-        [row.at_css(".title a").text, row.at_css(".repo-display-wrapper")["style"]]
+      pictures = Nokogiri::HTML(response.body).css(".card").to_h do |row|
+        [row.at_css(".media-card-title a").text, row.at_css("img")["src"]]
       end
-      expect(backgrounds[with_photo.title]).to include("/rails/active_storage/representations/").and include("test.png")
-      expect(backgrounds[without_photo.title]).to eq("background-image:url('')")
+      expect(pictures[with_photo.title]).to include("/rails/active_storage/representations/").and include("test.png")
+      expect(pictures[without_photo.title]).to include("C_square")
     end
 
     it "runs the same number of queries for two joined proposals with photos as for five" do
@@ -156,7 +157,7 @@ RSpec.describe "Profile page queries",
       end
       expect(cards.size).to eq(0)
       get user_path(member.username)
-      expect(cards.map { |card| card.at_css(".card-body p").text }).to eq(["Shown"])
+      expect(cards.map { |card| card.at_css(".card-body .media-card-title a").text }).to eq(["Shown"])
     end
 
     it "draws the card row unless both the list and the joined projects are empty" do

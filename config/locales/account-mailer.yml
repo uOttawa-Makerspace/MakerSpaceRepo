@@ -42,6 +42,15 @@ en:
       copy_link: "If the link isn't working, try copy/pasting the following address : %{url}"
       not_requested: "If you did not request this change, you do not have to do anything."
       button: "Confirm Email Change"
+    email_change_attempt_email:
+      subject: "MakerRepo | Someone asked to use your email address"
+      preheader: "MakerRepo - Nothing has changed on your account"
+      # %{site_link} = link to makerepo.com
+      why_received_html: "You have received this email because someone asked to use the email address of your %{site_link} account."
+      hello: "Hello,"
+      asked: "Someone with a MakerRepo account asked to use this email address for their account. It is already used by your account, so nothing was changed."
+      if_you: "If it was you, sign in to the account that already uses this address."
+      if_not: "If it was not you, you do not have to do anything."
     email_changed_email:
       subject: "Makerepo | Email has changed"
       preheader: "Makerepo - Your email has been changed"
@@ -172,6 +181,8 @@ en:
       contact_email: "Contact email:"
       # %{subject} = the subject the reporter typed, in bold
       subject_line_html: "Subject: %{subject}"
+      # %{type} = the type of request chosen on the help form, from help.show.request_types
+      type_of_request: "Type of request: %{type}"
       app_version: "App Version: %{version}"
     print_failed:
       # %{printer} = the printer's number
@@ -295,6 +306,15 @@ fr:
       copy_link: "Si le lien ne fonctionne pas, copiez et collez l'adresse suivante : %{url}"
       not_requested: "Si vous n'avez pas demandé ce changement, vous n'avez rien à faire."
       button: "Confirmer le changement de courriel"
+    email_change_attempt_email:
+      subject: "MakerRepo | Quelqu'un a demandé à utiliser votre courriel"
+      preheader: "MakerRepo - Rien n'a changé dans votre compte"
+      # %{site_link} = link to makerepo.com
+      why_received_html: "Vous avez reçu ce courriel parce que quelqu'un a demandé à utiliser l'adresse courriel de votre compte %{site_link}."
+      hello: "Bonjour,"
+      asked: "Quelqu'un qui a un compte MakerRepo a demandé à utiliser cette adresse courriel pour son compte. Votre compte l'utilise déjà : rien n'a été changé."
+      if_you: "Si c'était vous, connectez-vous au compte qui utilise déjà cette adresse."
+      if_not: "Si ce n'était pas vous, vous n'avez rien à faire."
     email_changed_email:
       subject: "MakerRepo | Votre courriel a été changé"
       preheader: "MakerRepo - Votre courriel a été changé"
@@ -425,6 +445,8 @@ fr:
       contact_email: "Courriel de contact :"
       # %{subject} = the subject the reporter typed, in bold
       subject_line_html: "Objet : %{subject}"
+      # %{type} = the type of request chosen on the help form, from help.show.request_types
+      type_of_request: "Type de demande : %{type}"
       app_version: "Version de l'application : %{version}"
     print_failed:
       # %{printer} = the printer's number

@@ -90,4 +90,23 @@ RSpec.describe FlashWrite do
       )
     end
   end
+
+  describe "#save_form" do
+    let(:host) do
+      host_of(AdminAreaController).tap { |controller| controller.set_response!(ActionDispatch::Response.new) }
+    end
+
+    before { allow(Rails.error).to receive(:report).and_call_original }
+
+    it "reports a database refusal as its own" do
+      host.send(:save_form, :new, "errors.admin.job_services.not_created", "Saved", to: "/settings") do
+        raise ActiveRecord::InvalidForeignKey
+      end
+
+      expect(Rails.error).to have_received(:report).with(
+        an_instance_of(ActiveRecord::InvalidForeignKey),
+        hash_including(context: hash_including(source: "save_form"))
+      )
+    end
+  end
 end

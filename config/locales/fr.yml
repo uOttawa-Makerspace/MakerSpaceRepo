@@ -108,15 +108,6 @@ fr:
     categories_title: "Catégories"
     categories:
       filter: "Filtrer par"
-      wearables: "Technologie portable"
-      mobile_development: "Développment mobile"
-      gng_2101: "GNG 2501"
-      health_sciences: "Sciences de la santé"
-      iot: "Internet des objets"
-      gng_1103: "GNG 1503"
-      vr: "Réalité virtuelle"
-      team_projects: "Projets d'équipe uOttawa"
-      other_projects: "Autres projets"
     sort:
       by: "Trier par"
       relevance: "Pertinence"
@@ -149,6 +140,7 @@ fr:
     pin: "Épingler la page"
     unpin: "Désépingler la page"
   users:
+    email_link_expired: "Ce lien a expiré ou a déjà été utilisé. Si votre courriel est déjà confirmé, connectez-vous. Sinon, demandez un nouveau lien."
     uottawa_proof_notice:
       title: "Confirmez votre adresse courriel uOttawa"
       category: "Votre profil indique que vous êtes %{identity}. Cette catégorie de prix est réservée aux étudiants, aux professeurs et aux employés de uOttawa, et elle demande une adresse courriel @uottawa.ca confirmée dans votre compte."
@@ -212,16 +204,23 @@ fr:
         accept_waiver_html: "En cochant cette case, <strong>J’ACCEPTE ET J’ASSUME PLEINEMENT</strong> tous les risques et dangers pour la santé et la sécurité que peut comporter ma participation."
   exams:
     sent_to_user:
-      one: "L'examen a été envoyé à %{name}. Il contient 1 question."
+      one: "L'examen a été envoyé à %{name}. Il contient %{count} question."
       other: "L'examen a été envoyé à %{name}. Il contient %{count} questions."
     sent_to_all:
-      one: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient 1 question."
+      one: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient %{count} question."
       other: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient %{count} questions."
     no_questions: "Cette formation n'a aucune question à ce niveau; aucun examen n'a donc été créé."
   sessions:
     account_created: "Votre compte a été créé. Veuillez consulter vos courriels pour confirmer votre adresse courriel."
     already_signed_in: "Vous êtes déjà connecté."
     account_deactivated: "Ce compte a été désactivé. Veuillez communiquer avec %{support_email}."
+    refusals:
+      invalid_credentials: "Nom d'utilisateur, adresse courriel ou mot de passe incorrect."
+      locked_html: "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou %{contact_link} pour déverrouiller votre compte%{wait}."
+      contact_administrator: "communiquez avec un administrateur"
+      unconfirmed_html: "Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le courriel de confirmation %{resend_link}."
+      resend_here: "ici"
+      or_wait: " ou patientez %{time}"
     login:
       sign_in: "Connexion"
       username_or_email: "Nom d'utilisateur ou adresse courriel"
@@ -247,6 +246,15 @@ fr:
         volunteer_tasks: "tâches de bénévolat"
         sub_space_bookings: "réservations de sous-espaces"
         users_with_current_space: "utilisateurs dont c'est l'espace courant"
+        contact_infos: "fiches de coordonnées"
+        events: "événements"
+        shadowing_hours: "périodes d'observation"
+        kiosk_sign_events: "connexions au kiosque"
+        tap_box_logs: "journaux des lecteurs de cartes"
+        linked_trainings: "formations créées au départ pour cet espace"
+        keys: "clés"
+        key_requests: "demandes de clés"
+        shifts: "anciens quarts de travail"
       user:
         student_id: Numéro d'étudiant
         email: Adresse courriel
@@ -263,24 +271,23 @@ fr:
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:
+              blank: "Une adresse courriel est requise."
               taken: "Cette adresse courriel est déjà utilisée."
-              invalid: "n'est pas valide"
+              invalid: "Cette adresse courriel n'est pas valide"
             how_heard_about_us:
               too_long: "Maximum de %{count} caractères."
             read_and_accepted_waiver_form:
               inclusion: "Vous devez accepter les conditions de la renonciation."
-        volunteer_hour:
-          attributes:
-            base:
-              duplicate_pending: "Vous avez déjà envoyé ces heures pour cette tâche et ce jour; elles sont en attente de révision."
-              own_approval: "Vous ne pouvez pas approuver vos propres heures de bénévolat; quelqu'un d'autre doit les approuver."
-            volunteer_task_id:
-              not_joined: "n'est pas une tâche à laquelle ce bénévole participe ou qu'il a terminée"
         locker_rental:
           attributes:
             rented_by:
               deactivated: "est désactivé"
               deleted: "est supprimé"
+        key:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "Cette clé a des transactions et ne peut pas être supprimée. Retirez-la si quelqu'un la détient, puis marquez-la plutôt comme perdue, brisée ou irrécupérable."
         locker:
           attributes:
             base:
@@ -303,6 +310,7 @@ fr:
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."
     start_date_required: "La date de début est requise."
+    occurrence_gone: "Ce jour ne fait plus partie de la série ; rien n'a été modifié. Actualisez la page pour voir les jours actuels."
   key_request_mailer:
     denied:
       subject: "Demande de clé refusée"
@@ -464,6 +472,11 @@ fr:
       this_will_sign_you_out: "Ceci vous déconnectera de MakerRepo"
       currently_signed_in_as: "Vous êtes connecté en tant que"
       please_sign_in: "Veuillez vous connecter avec votre compte MakerRepo."
+      too_many_requests: "Trop de demandes. Veuillez patienter quelques minutes et réessayer."
+      invalid_credentials: "Nom d'utilisateur, adresse courriel ou mot de passe incorrect."
+      locked: "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou communiquez avec un administrateur à l'adresse %{support_email} pour déverrouiller votre compte%{wait}."
+      unconfirmed: "Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le courriel de confirmation à partir de la page de connexion de MakerRepo."
+      invalid_request: "Demande non valide"
     post:
       redirecting: "Redirection en cours\u2026"
       redirect: "Cliquez ici si vous n'êtes pas redirigé d'ici 5 secondes"
@@ -573,6 +586,8 @@ fr:
       updated_job_status_to_x: "Vous avez mis a jour le status de la commande à : %{status} !"
       reminder_recorded_email_failed: "Rappel enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Rappel » de nouveau. Référence : %{reference}."
       decline_recorded_email_failed: "Devis refusé, mais le courriel n'a pas pu être envoyé. Référence : %{reference}."
+      no_email_customer_deleted: "Aucun courriel n'a été envoyé : le compte du client a été supprimé."
+      customer_not_emailed_deleted: "Le client n'a pas reçu de courriel : son compte a été supprimé."
       decision_saved_email_failed: "Votre décision a été enregistrée, mais un courriel à ce sujet n'a pas pu être envoyé. Référence : %{reference}."
       payment_link_unavailable: "Le lien de paiement est temporairement indisponible. Veuillez réessayer dans quelques minutes."
       requote_draft_order_failed: "Le devis de cette commande n'a pas pu être mis à jour car son lien de paiement existant n'a pas pu être annulé. Rien n'a été modifié. Veuillez réessayer plus tard. Référence : %{reference}."
@@ -624,7 +639,7 @@ fr:
       approve: "Approuver"
       deny: "Refuser"
       archived_orders: "Commandes archivées"
-      no_job_orders: "Vous n'avez pas de commande en ce moment. Vous pouvez en créer une ici"
+      no_job_orders: "Vous n'avez pas de commande en ce moment. Vous pouvez en créer une"
       here: "ici"
       action_required: "Action requise - %{blank} :"
       total_quote: "Devis total"
@@ -703,7 +718,6 @@ fr:
       save_draft: "Enregistrer le Brouillon"
       delete: "Supprimer"
       unnamed_task: "Tâche sans nom"
-      deleted_user: "[UTILISATEUR SUPPRIMÉ]"
     new:
       title: "Quel type de projet commencez-vous?"
       ready_to_make:

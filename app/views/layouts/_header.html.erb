@@ -1,4 +1,5 @@
-<div class="mb-3" id="sticky-header">
+<div class="mb-3" id="site-header">
+    <%= render RolePreviewBannerComponent.new(user: current_user) %>
     <nav class="navbar navbar-expand-xl <%= controller_name %> <%= action_name %> shadow-lg">
         <div class="container-fluid px-2 px-sm-3 px-xl-2 px-xxxl-4">
             <a class="navbar-brand text-nowrap me-2 me-xxxl-3" href="/"><strong>Maker</strong>Repo</a>
@@ -20,7 +21,7 @@
                 <span class="navbar-toggler-icon"></span>
             </button>
 
-            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+            <div class="collapse navbar-collapse" id="navbarSupportedContent" data-forget-state>
                 <ul class="navbar-nav me-auto align-items-xl-center">
                     <li class="nav-item">
                         <a class="nav-link px-xl-1 px-xxxl-2 text-nowrap" href="/"><%= t('navbar.home') %></a>
@@ -107,6 +108,13 @@
                                 <a class="dropdown-item" href="<%= user_path(@user.username) %>"><%= t('navbar.user.profile') %></a>
                                 <%= link_to(t('navbar.user.admin_area'), admin_settings_path, class: 'dropdown-item') if @user.admin? %>
                                 <%= link_to(t('navbar.user.staff_area'), staff_dashboard_index_path, class: 'dropdown-item') if @user.staff? %>
+                                <% if @user.can_start_previewing? %>
+                                    <div class="dropdown-divider"></div>
+                                    <% User::PREVIEWABLE_ROLES.each do |previewed_role| %>
+                                        <%= button_to t('role_previews.menu.view_as', as_role: RolePreview.as_role(previewed_role)), role_preview_path, params: { role: previewed_role }, class: 'dropdown-item' %>
+                                    <% end %>
+                                    <div class="dropdown-divider"></div>
+                                <% end %>
                                 <%= button_to t('navbar.user.sign_out'), perform_logout_path, method: :delete, class: 'dropdown-item' %>
                             </div>
                         </li>

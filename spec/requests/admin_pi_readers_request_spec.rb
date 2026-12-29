@@ -172,6 +172,7 @@ RSpec.describe "Admin pi readers",
     mutant_expression: [
       "Admin::SpacesController#edit",
       "Admin::PiReadersController#create",
+      "TapBoxLog.unknown_readers_seen",
     ] do
     it "lists distinct unregistered macs seen in the last 7 days with a one-click register button, and registering works" do
       sign_in_as(:admin)
@@ -230,7 +231,7 @@ RSpec.describe "Admin pi readers",
     expect(legacy.reload.space_id).to eq(space.id)
   end
 
-  it "names the reader's space in the staff unlinked-cards menu even when the card's mac differs in case (A10 round 3)" do
+  it "names the reader's space in the staff unlinked-cards menu even when the card's mac differs in case" do
     sign_in_as(:staff)
     reader = create(:pi_reader, space: space)
     reader.update_column(:pi_mac_address, reader.pi_mac_address.upcase)

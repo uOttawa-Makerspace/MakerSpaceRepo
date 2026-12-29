@@ -282,6 +282,43 @@ RSpec.describe Exam, type: :model do
       expect(exam.reload).to have_attributes(status: "failed", score: 0)
     end
 
+    describe "of a deleted account" do
+      def delete_account! = user.update_columns(deleted: true)
+
+      it "certifies a pass by the exam's user id" do
+        exam = exam_with(correct: 3)
+        delete_account!
+
+        expect(exam.reload.grade!).to eq(:passed)
+        expect(Certification.where(user_id: user.id).count).to eq(1)
+      end
+
+      it "issues no new exam for a fail with attempts left" do
+        exam = exam_with(correct: 0)
+        delete_account!
+
+        expect { expect(exam.reload.grade!).to eq(:failed_account_deleted) }.not_to change(Exam, :count)
+        expect(exam.reload).to have_attributes(status: "failed", score: 0)
+      end
+
+      it "counts only that account's exams of the session" do
+        other = create(:user, :regular_user)
+        2.times { create(:exam, user: other, training_session: fixture[:session]) }
+        exam = exam_with(correct: 0)
+        delete_account!
+
+        expect(exam.reload.grade!).to eq(:failed_account_deleted)
+      end
+
+      it "says every attempt is used on the last one" do
+        exam_with(correct: 0, status: Exam::STATUS[:failed])
+        retake = exam_with(correct: 0)
+        delete_account!
+
+        expect(retake.reload.grade!).to eq(:failed_no_attempts_left)
+      end
+    end
+
     it "reports nothing when a failed retake is due no further exam, even with no questions left" do
       exam_with(correct: 0, status: Exam::STATUS[:failed])
       retake = exam_with(correct: 0)

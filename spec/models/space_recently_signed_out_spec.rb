@@ -51,6 +51,23 @@ RSpec.describe "Space recently signed out users",
     expect(listed).not_to include(users[20], users[21])
   end
 
+  it "lists those who left at the same moment newest visit first, and keeps the 20 newest visits" do
+    users = (1..22).map { |n| person(n) }
+    users.each { |user| visit(user, signed_out: now - 1.minute) }
+    read_rows_in_stored_order
+
+    expect(space.recently_signed_out_users).to eq(users.last(20).reverse)
+  end
+
+  it "places a user with several visits ending at that moment by their newest one" do
+    twice = person(1)
+    once = person(2)
+    [twice, once, twice].each { |user| visit(user, signed_out: now - 1.minute) }
+    read_rows_in_stored_order
+
+    expect(space.recently_signed_out_users).to eq([twice, once])
+  end
+
   it "does not list a user whose visit is still running, even if an earlier visit ended" do
     inside = person(1)
     left = person(2)

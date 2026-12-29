@@ -122,7 +122,7 @@ RSpec.describe "Admin job settings versions",
       group
       patch admin_job_service_group_path(group), params: { job_service_group: { name: "" } }
 
-      expect(response).to redirect_to(settings_job_orders_path)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(group.reload).to have_attributes(name: "PLA", is_deleted: false)
     end
 
@@ -135,9 +135,10 @@ RSpec.describe "Admin job settings versions",
 
         patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+", job_type_id: other_type.id } }
 
-        expect(response).to redirect_to(settings_job_orders_path)
-        expect(flash[:alert]).to eq("The service group was not updated. Job type cannot change while tasks use this " \
-                                    "group's services. Create a new group for the other job type instead.")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML(response.body).css("#error_explanation li").map(&:text))
+          .to eq(["Job type cannot change while tasks use this group's services. Create a new group for the other " \
+                  "job type instead."])
         expect(group.reload).to have_attributes(name: "PLA", job_type_id: job_type.id)
       end
 

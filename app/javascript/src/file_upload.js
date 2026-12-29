@@ -32,11 +32,13 @@ function renumber(container) {
 //
 // DRAG HANDLE
 //
-function dragHandle() {
+// The pane may carry the drag handle's and delete button's words in the
+// reader's language.
+function dragHandle(container) {
   const handle = document.createElement("span");
   handle.classList.add("file-upload-drag-handle");
   handle.innerHTML = "&#x2630;";
-  handle.title = "Drag to reorder";
+  handle.title = container.dataset.fileUploadDragLabel || "Drag to reorder";
   return handle;
 }
 
@@ -107,7 +109,8 @@ function positionField(name) {
 
 function deleteButton(preview, previewContainer) {
   const deleteBtn = document.createElement("button");
-  deleteBtn.textContent = "Delete";
+  deleteBtn.textContent =
+    previewContainer.dataset.fileUploadDeleteLabel || "Delete";
   deleteBtn.type = "button";
   deleteBtn.classList.add("file-upload-item-delete");
   deleteBtn.addEventListener("click", (e) => {
@@ -124,7 +127,7 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
 
   const preview = document.createElement("div");
   preview.classList.add("file-upload-item-preview");
-  if (sortable) preview.appendChild(dragHandle());
+  if (sortable) preview.appendChild(dragHandle(previewContainer));
   preview.appendChild(thumbnail(file));
   preview.appendChild(nameLabel(file));
   // Sometimes uploads are sent to a separate model (old paperclip), sometimes
@@ -182,7 +185,7 @@ function setupSortable(container) {
   // Add drag handles to any pre-existing server-rendered items
   container.querySelectorAll(".file-upload-item-preview").forEach((item) => {
     if (!item.querySelector(".file-upload-drag-handle")) {
-      item.prepend(dragHandle());
+      item.prepend(dragHandle(container));
     }
   });
 

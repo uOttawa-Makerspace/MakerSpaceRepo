@@ -5,7 +5,7 @@
       <%= link_to t('admin_pages.common.back'), admin_drop_off_locations_path %>
     </div>
     <br />
-    <%= form_for @new_location, url: { controller: 'admin/drop_off_locations', action: 'create' } do |f| %>
+    <%= form_with url: admin_drop_off_locations_path do |f| %>
       <div class="container">
         <div class="row text-center">
           <div class="col-md-12 form-group">

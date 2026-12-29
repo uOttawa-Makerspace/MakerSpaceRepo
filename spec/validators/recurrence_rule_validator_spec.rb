@@ -124,7 +124,9 @@ RSpec.describe RecurrenceRuleValidator do
       "DTSTART;TZID=Nowhere/Land:20270301T100000\nRRULE:FREQ=DAILY",
       "DTSTART:garbage\nRRULE:FREQ=DAILY",
       "DTSTART:20271345T250000Z\nRRULE:FREQ=DAILY",
-      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY"
+      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY",
+      "DTSTART:20270301T100000:extra\nRRULE:FREQ=DAILY",
+      "DTSTART;TZID=America/Toronto:20270301\nRRULE:FREQ=DAILY"
     ].each do |rule|
       expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE]), rule.inspect
     end
@@ -196,6 +198,47 @@ RSpec.describe RecurrenceRuleValidator do
     end
   end
 
+  describe "a value the calendars cannot read" do
+    # One list for both sides: the browser half is spec/javascript/calendars/recurrence_rule_texts.test.js, which gives
+    # each `feed` text (what the events feed sends) to rrule.js.
+    texts = JSON.parse(File.read(File.expand_path("../fixtures/files/recurrence_rule_texts.json", __dir__)))
+    refused = texts["refused_and_unreadable_by_the_browser"].map { |text| text["stored"] } + texts["refused"]
+
+    refused.each do |rule|
+      it "is refused: #{rule.inspect}" do
+        expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE])
+      end
+    end
+
+    texts["refused_by_name"].each do |name, rule|
+      it "is refused: #{name}" do
+        expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE])
+      end
+    end
+
+    texts["accepted"].each do |text|
+      it "is not one of these: #{text['stored'].inspect}" do
+        expect(errors_for(text["stored"])).to be_empty
+      end
+    end
+
+    it "is sent to the browser as the shared list has it" do
+      (texts["accepted"] + texts["refused_and_unreadable_by_the_browser"]).each do |text|
+        sent = RecurrenceRule.new(text["stored"], Time.utc(2027, 3, 1, 15)).in_toronto_time
+        expect(sent).to eq(text["feed"]), text["stored"]
+      end
+    end
+
+    it "keeps the message a rule already had" do
+      expect(errors_for("RRULE:FREQ=HOURLY\nEXDATE:20271308")).to eq([RecurrenceRuleValidator::MESSAGE])
+    end
+
+    it "is judged by none of this in an imported calendar, whose rules are as before" do
+      start = RecurrenceRule::ZONE.local(2027, 1, 5, 9)
+      expect(described_class.error_for("RRULE:FREQ=DAILY;UNTIL= 20270331", start, described_class::IMPORTED)).to be_nil
+    end
+  end
+
   describe "a rule that never has an occurrence" do
     let(:never) { I18n.t("errors.calendar.rule_never_repeats") }
     let(:start) { RecurrenceRule::ZONE.local(2027, 1, 31, 9) }
@@ -220,6 +263,20 @@ RSpec.describe RecurrenceRuleValidator do
       expect(I18n.t("errors.calendar.rule_never_repeats", locale: :fr)).not_to eq(never)
     end
 
+    it "is refused when its count is zero, however zero is written, for stored and imported rules" do
+      %w[0 00 +0 -0].each do |count|
+        expect(errors_for("RRULE:FREQ=DAILY;COUNT=#{count}")).to eq([never]), count
+        imported = "RRULE:FREQ=WEEKLY;COUNT=#{count};BYDAY=MO"
+        expect(described_class.error_for(imported, start, described_class::IMPORTED)).to eq(never), count
+      end
+    end
+
+    it "judges a rule with a count as the calendar repeats it: a yearly day of the month is in any month" do
+      april = RecurrenceRule::ZONE.local(2027, 4, 10, 9)
+      expect(described_class.error_for("RRULE:FREQ=YEARLY;BYMONTHDAY=31", april)).to eq(never)
+      expect(described_class.error_for("RRULE:FREQ=YEARLY;BYMONTHDAY=31;COUNT=3", april)).to be_nil
+    end
+
     it "is judged from the series start, which the rule can depend on" do
       expect(described_class.error_for("RRULE:FREQ=MONTHLY;BYMONTH=2", start)).to eq(never) # the 31st of February
       expect(described_class.error_for("RRULE:FREQ=MONTHLY;BYMONTH=2", RecurrenceRule::ZONE.local(2027, 1, 15, 9))).to be_nil
@@ -238,6 +295,74 @@ RSpec.describe RecurrenceRuleValidator do
       expect(steps { described_class.error_for("RRULE:FREQ=YEARLY;BYMONTH=2;BYDAY=5MO", start) }).to be <= 45 # one step a year until 2044
       expect(steps { described_class.error_for("RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", start) }).to be <= 42 * 366 # the 40-year horizon, to the end of its year
     end
+  end
+
+  describe "asked directly" do
+    def error(body, start = RecurrenceRule::ZONE.local(2027, 1, 5, 9))
+      described_class.error_for("RRULE:#{body}", start)
+    end
+
+    it "needs no start, and refuses no value at all" do
+      expect(described_class.error_for("RRULE:FREQ=DAILY")).to be_nil
+      expect(described_class.error_for(nil)).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+    end
+
+    it "refuses a frequency it does not know, and a rule without one whatever else it holds" do
+      ["FREQ=FORTNIGHTLY", "FREQ=", "COUNT=3", "BYHOUR=1"].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
+    it "refuses a count or interval the repeat library cannot use" do
+      %w[FREQ=DAILY;COUNT=abc FREQ=DAILY;COUNT=-1 FREQ=DAILY;COUNT= FREQ=DAILY;COUNT
+         FREQ=DAILY;INTERVAL=0 FREQ=DAILY;INTERVAL=x].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
+    it "refuses a part with two equals signs, or with none" do
+      ["FREQ=DAILY;BYMONTH=2=99", "FREQ=DAILY;UNTIL", "FREQ=DAILY;BYDAY"].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
+    it "allows a weekday ordinal for a weekly rule neither with nor without a month" do
+      expect(error("FREQ=WEEKLY;BYMONTH=2;BYDAY=2MO")).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+      expect(error("FREQ=WEEKLY;BYDAY=2MO")).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+      expect(error("FREQ=YEARLY;BYMONTH=2;BYDAY=2MO")).to be_nil
+    end
+
+    it "judges a rule that has ended by its pattern, wherever COUNT and UNTIL stand in it" do
+      ["UNTIL=20200101T000000Z;FREQ=DAILY", "FREQ=DAILY;COUNT=3;UNTIL=20200101T000000Z"].each do |body|
+        expect(error(body)).to be_nil, body
+      end
+    end
+
+    it "judges a rule from the Toronto date of the start" do
+      # 02:00 UTC on 1 February is still 31 January in Toronto, and February has no 31st
+      Time.use_zone("UTC") do
+        expect(error("FREQ=MONTHLY;BYMONTH=2", Time.utc(2027, 2, 1, 2)))
+          .to eq(I18n.t("errors.calendar.rule_never_repeats"))
+        expect(error("FREQ=MONTHLY;BYMONTH=2", Time.utc(2027, 2, 1, 12))).to be_nil
+      end
+    end
+
+    it "looks further ahead for a longer interval" do
+      # every 45th year from 2027: the first 29 February is in 2072
+      expect(error("FREQ=YEARLY;INTERVAL=45;BYMONTH=2;BYMONTHDAY=29")).to be_nil
+    end
+  end
+
+  it "judges an event's rule from its own start" do
+    never = I18n.t("errors.calendar.rule_never_repeats")
+    errors = lambda do |day|
+      start = RecurrenceRule::ZONE.local(2027, 1, day, 9)
+      build(:event, start_time: start, end_time: start + 1.hour, recurrence_rule: "RRULE:FREQ=MONTHLY;BYMONTH=2")
+        .tap(&:valid?).errors[:recurrence_rule]
+    end
+
+    expect(errors.call(31)).to eq([never])
+    expect(errors.call(15)).to eq([])
   end
 
   it "does not hide an error that is not about the rule's text" do

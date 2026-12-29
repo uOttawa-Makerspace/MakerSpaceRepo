@@ -41,7 +41,16 @@ RSpec.describe "Removed routes", type: :routing do
     [:get, "/admin/job_service_groups", "admin/job_service_groups"],
     [:delete, "/project_proposals/destroy/1", "project_proposals"],
     [:patch, "/admin/training_sessions/1/update", "admin/training_sessions"],
-    [:get, "/saml/wiki_metadata", "saml_idp#wiki_metadata"]
+    [:get, "/saml/wiki_metadata", "saml_idp#wiki_metadata"],
+    [:get, "/volunteer_hours", "volunteer_hours"],
+    [:post, "/volunteer_hours", "volunteer_hours"],
+    [:get, "/volunteer_hours/new", "volunteer_hours"],
+    [:get, "/volunteer_hours/1/edit", "volunteer_hours"],
+    [:patch, "/volunteer_hours/1", "volunteer_hours"],
+    [:put, "/volunteer_hours/1", "volunteer_hours"],
+    [:delete, "/volunteer_hours/1", "volunteer_hours"],
+    [:get, "/volunteer_hours/volunteer_hour_requests", "volunteer_hours"],
+    [:put, "/volunteer_hours/update_approval", "volunteer_hours"]
   ].each do |verb, path, controller|
     it "no longer routes #{verb.to_s.upcase} #{path} to #{controller}" do
       expect(reaches?(verb, path, controller)).to be(false)
@@ -93,9 +102,9 @@ RSpec.describe "Removed routes", type: :routing do
       expect(get: "/saml/metadata").to route_to("saml_idp#metadata")
     end
 
-    it "keeps one staff training sessions index and the Track Hours form" do
+    it "keeps one staff training sessions index and the per-user volunteer hours page" do
       expect(get: "/staff/training_sessions").to route_to("staff/training_sessions#index")
-      expect(get: "/volunteer_hours/new").to route_to("volunteer_hours#new")
+      expect(get: "/volunteer_hours/volunteer_hour_per_user").to route_to("volunteer_hours#volunteer_hour_per_user")
     end
   end
 end

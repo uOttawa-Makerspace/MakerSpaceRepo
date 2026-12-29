@@ -1,13 +1,13 @@
 <%# A checked-out order, read-only: what was stored when it was paid. Reads the stored columns
     only (a legacy row may have a NULL quantity, price or amount), so it never raises. %>
-<div class="alert alert-warning" role="alert"><%= @refusal_message %></div>
-<p>This order was checked out with:</p>
+<%= render(AlertComponent.new(kind: :warning, role: "alert")) { @refusal_message } %>
+<p><%= t('carts.checked_out_with') %></p>
 <ul class="list-unstyled">
   <% @order_items.each do |order_item| %>
     <li><%= order_item.proficient_project&.localized_title %> &times; <%= order_item.quantity.to_i %><%= " (#{number_with_precision(order_item.paid_amount, precision: 3, strip_insignificant_zeros: true)} CC)" if order_item.paid_amount %></li>
   <% end %>
 </ul>
 <% if @order.subtotal %>
-  <p><strong>Total charged: <%= number_with_precision(@order.subtotal, precision: 3, strip_insignificant_zeros: true) %> CC</strong></p>
+  <p><strong><%= t('carts.total_charged', amount: number_with_precision(@order.subtotal, precision: 3, strip_insignificant_zeros: true)) %></strong></p>
 <% end %>
-<p><%= link_to 'View your orders', orders_path %></p>
+<p><%= link_to t('carts.view_orders'), orders_path %></p>

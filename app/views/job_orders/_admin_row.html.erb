@@ -17,11 +17,12 @@
   <% end %>
 </td>
 <td>
-  <% if !jo.user.nil? %>
-    <%= link_to jo.user.name, user_path(jo.user.username) %>
-    <%= jo.user.email %>
+  <% customer = jo.display_user %>
+  <% if customer %>
+    <%= staff_user_link(customer) %>
+    <%= DisplayUser.staff_email(customer) %>
   <% else %>
-    [DELETED USER]
+    <%= t('users.deleted_user') %>
   <% end %>
 </td>
 <td><%= jo.id %></td>

@@ -68,14 +68,9 @@ module User::TrainingProgress
   end
 
   # Every active certification with its training loaded, whether it came from a training session
-  # or from a proficient project session, in a fixed number of queries. A project certification's empty
-  # training session is marked loaded too (no query), since Certification#training looks at it first.
+  # or from a proficient project session, in a fixed number of queries.
   def certifications_with_training
-    certs = certifications.to_a
-    from_session, from_project = certs.partition(&:training_session_id)
-    preload(from_session, training_session: :training)
-    preload(from_project, [:training_session, { proficient_project_session: { proficient_project: :training } }])
-    certs
+    certifications.to_a.tap { |certs| Certification.preload_trainings(certs) }
   end
 
   def highest_badges
@@ -88,10 +83,6 @@ module User::TrainingProgress
   end
 
   private
-
-  def preload(records, associations)
-    ActiveRecord::Associations::Preloader.new(records: records, associations: associations).call
-  end
 
   # The first certification from a session of the highest level.
   def highest_session_level_certification(certs)

@@ -221,7 +221,6 @@ section#volunteersIndex {
     @media (max-width: 768px) {
       .gear-watermark {
         width: 220px;
-        left: -30px;
         opacity: 0.15;
       }
     }
@@ -299,7 +298,8 @@ section#volunteersIndex {
 // 5. Dark Mode Adjustments
 // ==========================================================================
 [data-bs-theme="dark"] {
-  #myCcBlack {
+  #myCcBlack,
+  .profile-head .ccs {
     filter: invert(1) brightness(1.8);
   }
 }

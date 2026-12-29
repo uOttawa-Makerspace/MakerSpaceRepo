@@ -42,6 +42,12 @@ class DesignDay
       (claim_refresh && refresh) || cached
     end
 
+    # When the cached copy was fetched from Google; nil when there is no copy or its time cannot be read. Reads the
+    # cache only: it never asks Google.
+    def cached_at
+      fetched_at(@cache.read(cache_key))
+    end
+
     private
 
     def cache_key
@@ -50,11 +56,14 @@ class DesignDay
 
     # A copy whose time cannot be read is stale.
     def fresh?(cached)
-      return false unless cached.is_a?(Hash)
+      time = fetched_at(cached)
+      time.present? && time > FRESH_FOR.ago
+    end
 
-      Time.iso8601(cached["fetched_at"].to_s) > FRESH_FOR.ago
+    def fetched_at(cached)
+      Time.iso8601(cached["fetched_at"].to_s) if cached.is_a?(Hash)
     rescue ArgumentError
-      false
+      nil
     end
 
     def claim_refresh

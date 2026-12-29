@@ -1,5 +1,8 @@
 class CouponCode < ApplicationRecord
+  include DisplayUser
+
   belongs_to :user, optional: true
+  display_user_for :user
 
   scope :unclaimed, -> { where(user_id: nil) }
   scope :claimed, -> { where.not(user_id: nil) }

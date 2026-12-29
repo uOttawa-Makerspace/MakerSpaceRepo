@@ -84,7 +84,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
     end
   end
 
-  describe "trainings" do
+  describe "trainings", mutant_expression: "Admin::ReportGeneratorController#trainings" do
     before do
       laser = create(:training, name_en: "Laser")
       saw = create(:training, name_en: "Saw")
@@ -305,7 +305,9 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
     end
   end
 
-  describe "frequent_visitors" do
+  describe "frequent_visitors", mutant_expression: %w[Admin::ReportGeneratorController#frequent_visitors
+                                                      Admin::ReportGeneratorController#on_weekends
+                                                      Admin::ReportGeneratorController#top_visitors] do
     before do
       @regular = create(:user, name: "Reg Ular")
       @weekender = create(:user, name: "Wee Kender")

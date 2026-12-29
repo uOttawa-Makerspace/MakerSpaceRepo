@@ -1,17 +1,17 @@
-<% provide(:title, 'Project Proposals') %>
+<% provide(:title, t('project_proposal.project_proposals')) %>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
-        <h1 class="display-5 fw-bold mb-1">Project Proposals</h1>
-        <p class="lead text-body-secondary mb-0">Search, view, and manage project proposals</p>
+        <h1 class="display-5 fw-bold mb-1"><%= t('project_proposal.project_proposals') %></h1>
+        <p class="lead text-body-secondary mb-0"><%= t('project_proposal.index.subtitle') %></p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <%= link_to '<i class="fa-solid fa-plus"></i> Propose a Project'.html_safe, new_project_proposal_path, class: 'btn btn-success' %>
+        <%= link_to new_project_proposal_path, class: 'btn btn-success' do %><i class="fa-solid fa-plus"></i> <%= t('project_proposal.index.propose') %><% end %>
         <% if signed_in? %>
-            <%= link_to '<i class="fa-solid fa-user"></i> My Projects'.html_safe, user_projects_project_proposals_path, class: 'btn btn-outline-primary' %>
+            <%= link_to user_projects_project_proposals_path, class: 'btn btn-outline-primary' do %><i class="fa-solid fa-user"></i> <%= t('project_proposal.index.my_projects') %><% end %>
             <% if current_user.staff? %>
-                <%= link_to '<i class="fa-solid fa-list-check"></i> Assigned Projects'.html_safe, projects_assigned_project_proposals_path, class: 'btn btn-outline-info' %>
-                <%= link_to '<i class="fa-solid fa-circle-check"></i> Completed Projects'.html_safe, projects_completed_project_proposals_path, class: 'btn btn-outline-secondary' %>
+                <%= link_to projects_assigned_project_proposals_path, class: 'btn btn-outline-info' do %><i class="fa-solid fa-list-check"></i> <%= t('project_proposal.index.assigned_projects') %><% end %>
+                <%= link_to projects_completed_project_proposals_path, class: 'btn btn-outline-secondary' do %><i class="fa-solid fa-circle-check"></i> <%= t('project_proposal.index.completed_projects') %><% end %>
             <% end %>
         <% end %>
     </div>
@@ -22,12 +22,13 @@
         <span class="input-group-text bg-body-tertiary border-end-0">
             <i class="fa fa-search text-body-secondary" aria-hidden="true"></i>
         </span>
-        <%= f.text_field :query, value: params[:query], placeholder: "Search proposals by title, client, or description...", class: "form-control border-start-0", aria: { label: t('common.names.search') } %>
-        <%= f.submit "Search", name: nil, class: "btn btn-primary" %>
+        <% placeholder = ProjectProposal.client_visible_to?(current_user) ? t('project_proposal.index.search_placeholder') : t('project_proposal.index.search_placeholder_without_client') %>
+        <%= f.text_field :query, value: params[:query], placeholder: placeholder, class: "form-control border-start-0", aria: { label: t('common.names.search') } %>
+        <%= f.submit t('common.names.search'), name: nil, class: "btn btn-primary" %>
 
         <%# If search or filter parameters exist, display clear button %>
         <% if params[:query].present? || params[:status].present? || params[:semester].present? %>
-            <%= link_to 'Clear Filters', project_proposals_path, class: 'btn btn-outline-secondary' %>
+            <%= link_to t('project_proposal.index.clear_filters'), project_proposals_path, class: 'btn btn-outline-secondary' %>
         <% end %>
     <% end %>
 </div>
@@ -38,28 +39,28 @@
             <legend class="float-none w-auto fs-6 fw-bold px-2"><%= t('explore.filter_by') %></legend>
 
             <div class="mb-3">
-                <label class="fw-semibold mb-2">Status</label>
-                <% { 'Approved' => '1', 'Not Approved' => '0', 'Pending Decision' => 'nil' }.each do |label, value| %>
+                <label class="fw-semibold mb-2"><%= t('project_proposal.index.status') %></label>
+                <% { 'validation.approved' => '1', 'not_approved' => '0', 'index.pending_decision' => 'nil' }.each do |status, value| %>
                     <div class="form-check">
                         <%= check_box_tag 'status[]', value, params[:status]&.include?(value), id: "status_#{value}", class: 'form-check-input', form: 'SearchForm', onchange: 'this.form.submit()' %>
-                        <%= label_tag "status_#{value}", label, class: 'form-check-label' %>
+                        <%= label_tag "status_#{value}", t("project_proposal.#{status}"), class: 'form-check-label' %>
                     </div>
                 <% end %>
             </div>
 
             <div class="mb-3">
-                <%= label_tag :semester, "Semester", class: 'form-label fw-semibold' %>
+                <%= label_tag :semester, t('project_proposal.semester'), class: 'form-label fw-semibold' %>
                 <%= select_tag :semester, options_for_select(
                     (2015..Time.zone.today.year + 1).to_a.reverse.flat_map do |year|
-                        ["Winter", "Summer", "Fall"].map do |season|
-                            ["#{season} #{year}", "#{season.downcase}_#{year}"]
+                        %w[winter summer fall].map do |season|
+                            [ProjectProposal.semester_label(season, year), "#{season}_#{year}"]
                         end
                     end, params[:semester]
-                ), include_blank: "All Semesters", class: "form-select", form: "SearchForm", onchange: 'this.form.submit()' %>
+                ), include_blank: t('project_proposal.index.all_semesters'), class: "form-select", form: "SearchForm", onchange: 'this.form.submit()' %>
             </div>
 
             <div class="text-body-secondary small border-top pt-2 mt-2">
-                <strong><%= @pagy.count %></strong> proposals found
+                <%= t('project_proposal.index.found_html', count: @pagy.count) %>
             </div>
         </fieldset>
     </aside>
@@ -73,7 +74,7 @@
         <% else %>
             <div class="alert alert-info text-center py-4">
                 <i class="fa fa-info-circle fa-2x mb-2 d-block"></i>
-                <p class="mb-0">No project proposals match your search or filter criteria.</p>
+                <p class="mb-0"><%= t('project_proposal.index.none_match') %></p>
             </div>
         <% end %>
     </div>

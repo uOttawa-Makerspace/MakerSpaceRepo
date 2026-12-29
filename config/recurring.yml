@@ -29,6 +29,11 @@ shared: &shared
     class: KioskSignEventCleanupJob
     schedule: every day at 3:15am
 
+  # Deletes the recorded errors (the admin error lookup) older than 30 days (RecordedError.purge_old!).
+  recorded_error_cleanup:
+    class: RecordedErrorCleanupJob
+    schedule: every day at 3:20am
+
   prune_api_refresh_tokens:
     command: "ApiRefreshToken.prune!"
     schedule: every day at 3:30am
@@ -101,10 +106,11 @@ shared: &shared
   #     class: MembershipExpiryJob
   #     schedule: every day at 4am
 
-  # Keeps one Google Calendar push channel live (stops the old one); see GoogleCalendar::WebhookRegistrar.
+  # Keeps one Google Calendar push channel live: registers a new one (and stops the old one) once the live channel
+  # has 3.5 days or less left (day 4 of its 7 days), otherwise does nothing; see GoogleCalendar::WebhookRegistrar.renew!.
   google_calendar_webhook:
-    command: "GoogleCalendar::WebhookRegistrar.register!"
-    schedule: every sunday at 3am
+    command: "GoogleCalendar::WebhookRegistrar.renew!"
+    schedule: every day at 3am
 
   # Queues again Google Calendar pushes and removals of events that were never confirmed (GoogleCalendar::PendingChange).
   google_calendar_resend:
@@ -116,6 +122,12 @@ shared: &shared
   help_filing_sweep:
     class: HelpFilingSweepJob
     schedule: every 15 minutes
+
+  # Downloads the linked outside calendars, so pages read a kept copy (ImportedCalendarRefreshJob). Development has
+  # no block here, so it never runs this and never fetches people's calendars on a schedule.
+  imported_calendar_refresh:
+    class: ImportedCalendarRefreshJob
+    schedule: every 10 minutes
 
 production:
   <<: *shared

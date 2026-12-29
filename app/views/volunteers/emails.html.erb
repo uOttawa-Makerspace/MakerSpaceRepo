@@ -1,29 +1,13 @@
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteers') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item">
-            <%= link_to volunteer_list_volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <%= t('volunteer_area.shared.directory') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.shared.email_lists') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-envelope-open-text text-primary"></i>
-        <span><%= t('volunteer_area.emails.title') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1"><%= t('volunteer_area.emails.subtitle') %></p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path], [t('volunteer_area.shared.directory'), volunteer_list_volunteers_path]],
+        current_crumb: t('volunteer_area.shared.email_lists'),
+        icon: "fa-envelope-open-text",
+        title: t('volunteer_area.emails.title'),
+        subtitle: t('volunteer_area.emails.subtitle')
+      ) do |header| %>
+    <% header.with_actions do %>
       <%= link_to volunteer_list_volunteers_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-users"></i>
         <span><%= t('volunteer_area.shared.volunteer_directory') %></span>
@@ -32,8 +16,8 @@
         <i class="fa-solid fa-list-check"></i>
         <span><%= t('volunteer_area.shared.volunteer_tasks') %></span>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Email Distribution Cards (3-Column Desktop Grid, 1-Column Mobile) -->
   <div class="row g-3 g-md-4">
@@ -44,9 +28,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-mail-bulk"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-mail-bulk", kind: :accent, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.emails.all') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.all_hint') %></span>
@@ -103,9 +85,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-user-check"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-user-check", kind: :success, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.shared.active_volunteers') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.active_hint') %></span>
@@ -162,9 +142,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-secondary-subtle text-body-secondary d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-user-clock"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-user-clock", kind: :neutral, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.shared.inactive_volunteers') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.inactive_hint') %></span>

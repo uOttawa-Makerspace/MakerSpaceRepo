@@ -14,7 +14,7 @@ class VideosController < DevelopmentProgramsController
     @proficient_projects =
       ProficientProject.all.order(created_at: :asc).pluck(:title, :id)
     @learning_modules =
-      LearningModule.all.order(created_at: :asc).pluck(:title, :id)
+      LearningModule.all.pluck(:title, :id)
     @new_video = Video.new
   end
 

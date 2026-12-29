@@ -6,6 +6,7 @@ class Repository < ApplicationRecord
   include Reputable
   include Hideable
   include Makeable
+  include DisplayUser
   require 'bcrypt'
 
   # The words search matches (a column PostgreSQL computes from title and description), read in SQL only by
@@ -15,12 +16,15 @@ class Repository < ApplicationRecord
   # There's two ways to reach a user, one is the user that created the repo
   # NOTE: I have a suspicion this might be unused.
   belongs_to :owner, class_name: 'User', foreign_key: 'user_id'
-  # creates a method user_username, sends 'username' to 'owner'
-  # This is to override the column 'user_username'
-  delegate :username, to: :owner, prefix: :user
+  # The name in the address of a project whose owner is gone. Usernames are letters and digits only, so no account
+  # can take it; the page itself is found by id or slug.
+  OWNERLESS_ADDRESS_NAME = "deleted-user"
 
   # And the rest of the members added to the repo
   has_and_belongs_to_many :users
+  # The owner and the members with deleted accounts included: what reports name.
+  display_user_for :user
+  display_users_for :users
   belongs_to :project_proposal, optional: true
 
   has_many :photos, -> { order(position: :asc, id: :asc) }, dependent: :destroy, inverse_of: :repository
@@ -47,17 +51,46 @@ class Repository < ApplicationRecord
   scope :public_repos, -> { where(share_type: 'public') }
 
   # The repositories a viewer may open: public ones, and private ones the viewer owns or is a member
-  # of, or has unlocked with the password (unlocked_ids); staff and admins see all. The same rule as
-  # SessionsController#repository_unlocked?, as a scope.
+  # of, or has unlocked with the password (unlocked_ids, from RepositoryUnlocks#ids); staff and admins
+  # see all. The same rule as SessionsController#repository_unlocked?, as a scope.
   def self.viewable_by(viewer, unlocked_ids = [])
     return all if viewer.staff?
 
-    member_ids = unscoped.joins(:users).where(users: { id: viewer.id }).select(:id)
-    public_repos.or(where(user_id: viewer.id)).or(where(id: member_ids)).or(where(id: unlocked_ids))
+    open_to_anyone = public_repos.or(where(id: unlocked_ids))
+    # A guest owns nothing and is a member of nothing (as owned_by?), including projects without an owner.
+    viewer.id.blank? ? open_to_anyone : open_to_anyone.or(owned_or_joined_by(viewer))
+  end
+
+  def self.owned_or_joined_by(user)
+    member_ids = unscoped.joins(:users).where(users: { id: user.id }).select(:id)
+    where(user_id: user.id).or(where(id: member_ids))
+  end
+  private_class_method :owned_or_joined_by
+
+  # The category column that repositories had before categories were records, by the slug of the page that lists them.
+  OLD_CATEGORIES = {
+    "internet-of-things" => "Internet of Things",
+    "virtual-reality" => "Virtual Reality",
+    "health-sciences" => "Bio-Medical",
+    "mobile-development" => "Mobile",
+    "other-projects" => "3D-Model",
+    "wearable" => "Wearables"
+  }.freeze
+
+  # The repositories filed under any of these category slugs, by a category or by the old category column.
+  def self.filed_under(slugs)
+    where(id: Category.with_slug(slugs).select(:repository_id))
+      .or(where(category: OLD_CATEGORIES.values_at(*slugs.map { |slug| ProjectLabel.slug(slug) }).compact))
   end
 
   # What a repository card shows: the owner's username and the first photo.
-  scope :with_card_data, -> { includes(:owner, photos: { image_attachment: :blob }) }
+  CARD_DATA = [:owner, { photos: { image_attachment: :blob } }].freeze
+  scope :with_card_data, -> { includes(*CARD_DATA) }
+
+  # with_card_data for repositories already loaded, for cards that are not always drawn (a cached fragment).
+  def self.load_card_data(repositories)
+    ActiveRecord::Associations::Preloader.new(records: repositories, associations: CARD_DATA).call
+  end
 
   # The repositories matching a search text in English or French, most relevant first after any order already
   # chosen (Repository::Search).
@@ -138,6 +171,16 @@ class Repository < ApplicationRecord
     share_type.eql?('private')
   end
 
+  # The username in the project's address: the owner's, see OWNERLESS_ADDRESS_NAME without one.
+  def user_username
+    owner&.username || OWNERLESS_ADDRESS_NAME
+  end
+
+  # Whether +username+, from an address of the project, names its owner (see user_username), in any case.
+  def addressed_as?(username)
+    user_username.casecmp?(username.to_s)
+  end
+
   # The owner (user_id). A guest (User.new) is never an owner.
   def owned_by?(user)
     return false if user.nil? || user.id.blank?
@@ -198,12 +241,19 @@ class Repository < ApplicationRecord
   end
   private_class_method :clear_zip_cache_after_commit
 
-  def self.authenticate(id, password)
-    Repository.find(id).pword == password
-  end
-
   def pword
     @pword ||= Password.new(password)
+  end
+
+  # What counts as a typed password: text that is not empty (spaces count). A list or a hash is not text, and BCrypt
+  # takes no text that holds a NUL character.
+  def self.typed_password?(value)
+    value.is_a?(String) && !value.empty? && !value.include?("\0")
+  end
+
+  # Whether +typed+ is the password of this project.
+  def opened_by?(typed)
+    self.class.typed_password?(typed) && password.present? && pword == typed
   end
 
   def pword=(new_password)

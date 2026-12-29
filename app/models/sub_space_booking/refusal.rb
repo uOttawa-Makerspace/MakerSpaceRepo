@@ -10,6 +10,6 @@ SubSpaceBooking::Refusal = Struct.new(:errors, :alert, keyword_init: true) do
   # The record's own validation errors.
   def self.invalid(record)
     messages = record.errors.full_messages
-    new(errors: messages, alert: messages.join(", "))
+    new(errors: messages, alert: ErrorSentences.join(messages))
   end
 end

@@ -33,8 +33,7 @@ module PageCrawl
     [%r{\A/unlock_account\z}, "mutates: unlocks an account (token)"],
     [%r{\A/confirm\z}, "needs a signed token"],
     [%r{\A/confirm_edited_email\z}, "needs a signed token"],
-    [%r{\A/resend_confirmation\z}, "sends mail, mutates"],
-    [%r{\A/resend_email_confirmation\z}, "sends mail"],
+    [%r{\A/resend_confirmation\z}, "needs an email address in the link; without one it only redirects"],
     [%r{\A/saml/}, "SAML IdP, needs a SAML request"],
     [%r{\A/admin/cdel_reports/generate_output\z}, "heavy report generation"],
     [%r{\A/admin/report_generator/generate_spreadsheet\z}, "heavy spreadsheet generation"],
@@ -155,6 +154,30 @@ module PageCrawl
       v.respond_to?(:id) ? v.id : v
     end
 
+    # The factory's usernames and emails are random, and how long one is can
+    # decide whether a table crosses the edge of a phone. Every user of the
+    # world gets fixed, made-up ones as long as the longest one percent of real
+    # ones, on purpose, so a page that breaks only for a long name fails: 16
+    # characters for a username, 30 for an email and 29 for a name. Calling it
+    # again renames only users created since.
+    def fix_user_names
+      User.unscoped.order(:id).each.with_index(1) do |user, number|
+        user.update_columns(username: format("crawlmember%05d", number),
+                            email: format("crawlmemberaddr%04d@uottawa.ca", number),
+                            name: format("Placeholder Testingsurname%03d", number))
+      end
+      records[:target_username] = records[:target]&.reload&.username
+    end
+
+    # The factory's space names and keycodes are random too. Same rule: fixed,
+    # made-up and long.
+    def fix_space_names
+      Space.unscoped.order(:id).each.with_index(1) do |space, number|
+        space.update_columns(name: format("Example Design Makerspace %02d", number),
+                             keycode: format("KEYCODE%05d", number))
+      end
+    end
+
     private
 
     def make(key)
@@ -165,9 +188,14 @@ module PageCrawl
     end
 
     def build
+      # The queue tables, which the test environment builds in the example's transaction (db/queue_schema.rb): the
+      # admin integrations health page reads them.
+      make(:queue_tables) { ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/queue_schema.rb") } }
       make(:target) { create(:user, :regular_user) }
       records[:user] = records[:target]
       records[:target_username] = records[:target]&.username
+      # a recorded change, so the change history pages render their table
+      make(:admin_change) { records[:target].record_change!(:account_locked, nil) }
       make(:space) { create(:space) }
       make(:sub_space) { create(:sub_space, space: records[:space]) }
       make(:training) { create(:training) }
@@ -207,7 +235,7 @@ module PageCrawl
          create(:program, :volunteer_program, user: create(:user, :regular_user), active: false)]
       end
       make(:volunteer_task_join) { create(:volunteer_task_join, :active, user: records[:target], volunteer_task: records[:volunteer_task]) }
-      make(:volunteer_hour) { create(:volunteer_hour, user: records[:target]) }
+      make(:volunteer_hour) { create(:volunteer_hour, user: records[:target], total_time: 3, approval: true) }
       make(:key) { create(:key, space: records[:space]) }
       make(:key_request) do
         create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: records[:target],

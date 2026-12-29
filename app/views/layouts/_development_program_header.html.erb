@@ -47,7 +47,7 @@
     <% end %>
 
     <%# Badges %>
-    <% if current_user.role == "regular_user" %>
+    <% if current_user.regular_user? %>
       <li class="nav-item">
         <%= link_to t('devprog.nav.badges_view'), all_badges_development_programs_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
       </li>

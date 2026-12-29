@@ -1,3 +1,3 @@
-<% provide(:title, 'Projects Assigned') %>
+<% provide(:title, t('project_proposal.pages.assigned_title')) %>
 
-<%= render partial: 'listing', locals: { title: 'Project Proposals Assigned', project_proposals: @assigned_project_proposals, pagy: @pagy } %>
+<%= render partial: 'listing', locals: { title: t('project_proposal.pages.assigned_heading'), project_proposals: @assigned_project_proposals, pagy: @pagy } %>

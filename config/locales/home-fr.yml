@@ -1,11 +1,15 @@
 fr:
+  time:
+    formats:
+      home_workshop: "%a. %-d %b, %-H\u00A0h\u00A0%M" # mar. 23 déc., 14 h 30
+      home_workshop_month: "%b"
   home:
     show_more: "Voir plus"
     show_all: "Voir tout"
     explore:
       header: "Découvrir"
-      subtext: "Explorez des projects réalisés par les étudiants"
-      no_projects: "Pas de projects récents disponible maintenant..."
+      subtext: "Explorez des projets réalisés par les étudiants"
+      no_projects: "Pas de projets récents disponibles maintenant..."
     makerstore:
       subtext: "Nos meilleures ventes"
     staff_resources:
@@ -26,27 +30,27 @@ fr:
       view_all_repos: "Voir tous les dépôts"
       create_first_repo: "Créer votre premier dépôt"
       recently_opened: "Récemment consultés"
-      no_recently_opened: "Aucune projet consulté récemment"
+      no_recently_opened: "Aucun projet consulté récemment"
       explore_more: "Explorer plus"
-      ask_for_sign_in: "Se connecter pour voir les tâches récemment consultés"
+      ask_for_sign_in: "Se connecter pour voir les tâches récemment consultées"
       volunteer_program_header: "Programme de Bénévolat"
       volunteer_program_desc:
-        - Acquérir des expériences valable dans le domaine de la techologie
-        - Rencontrer des personnes parteagent des intérêts similaires
-        - Collaborer à des nouveaux projets
+        - Acquérir des expériences valables dans le domaine de la technologie
+        - Rencontrer des personnes partageant des intérêts similaires
+        - Collaborer à de nouveaux projets
         - S'impliquer dans le réseau de Maker
-        - Recevoirs des récompeneses géniales!
+        - Recevoir des récompenses géniales!
       development_program_header: "Programme de Développement"
       development_program_desc:
-        - Acquérir des certificats normalisés par l'industrie, façiles à partager et authentifier
+        - Acquérir des certificats normalisés par l'industrie, faciles à partager et à authentifier
         - Planifier, suivre, et développer vos compétences selon votre horaire
-        - Joignez maintenant et améliorer vos possibilités d'emploi avec des qualifications qui comptent
+        - Joignez-vous maintenant et améliorez vos possibilités d'emploi avec des qualifications qui comptent
     volunteer_program:
       header: "Programme des bénévoles"
-      shadowing_scheduled: "Périodes d'observation assignés cette semaine"
+      shadowing_scheduled: "Périodes d'observation assignées cette semaine"
       your_tasks: "Vos tâches"
       add_more_tasks: "S'inscrire à d'autres tâches"
-      no_shifts_scheduled: "Aucune périodes d'observation n'est assignée"
+      no_shifts_scheduled: "Aucune période d'observation n'est assignée"
       no_tasks_assigned: "Aucune tâche n'est assignée"
     development_program:
       header: "Programme de Développement"
@@ -84,7 +88,7 @@ fr:
       sign_up: "S'inscrire"
     workshops:
       header: "Ateliers de la semaine"
-      link: "Visiter notre page d'événments ici."
+      link: "Visitez notre page d'événements ici."
     welcome:
       welcome_to: "Bienvenue à MakerRepo"
       welcome_subheader: "Voici le site de dépôt du <b>CEED</b>"

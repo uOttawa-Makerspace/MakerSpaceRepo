@@ -89,16 +89,6 @@ Rails.application.configure do
   config.active_support.test_parallelization_threshold = 1000
   config.active_support.parallelization(workers: :number_of_processors)
 
-  # Airbrake is configured from credentials and its performance stats subscribe
-  # to every SQL query / request (Kernel.caller + backtrace cleaning per query).
-  # Error notices are already ignored in test; stats are pure overhead here.
-  config.after_initialize do
-    if defined?(Airbrake) && Airbrake.configured?
-      Airbrake::Config.instance.performance_stats = false
-      Airbrake::Config.instance.query_stats = false
-    end
-  end
-
   # Configure Bullet for test suite
   config.after_initialize do
     # Enabled via ENV flag or in CI so your regular unit test runs stay blisteringly fast

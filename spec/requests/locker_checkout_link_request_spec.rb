@@ -41,7 +41,19 @@ RSpec.describe "Locker checkout link", type: :request,
 
   def lookups = fake.calls.count { |c| c[:query].include?("paymentsOpenCheckout") }
 
-  describe "claim first", mutant_expression: "LockerRental#checkout_link" do
+  describe "claim first",
+    mutant_expression: ["LockerRental#checkout_link", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::CheckoutRecords#adopt_unrecorded_draft",
+                        "LockerRental::CheckoutRecords#unrecorded_draft?",
+                        "LockerRental::CheckoutRecords#claim_checkout",
+                        "LockerRental::CheckoutRecords#take_draft",
+                        "LockerRental::CheckoutRecords#checkout_draft_id",
+                        "LockerRental::CheckoutRecords#draft_claimed_checkout",
+                        "LockerRental::CheckoutRecords#open_checkout",
+                        "LockerRental::CheckoutRecords#open_unrecorded_draft"] do
     let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
 
     it "claims the checkout before Shopify is asked, tags the draft with it, and the claim takes the draft" do
@@ -170,7 +182,12 @@ RSpec.describe "Locker checkout link", type: :request,
     end
   end
 
-  it "a renewal voids last term's open checkout in its own transaction, even a claim with no draft yet" do
+  it "a renewal voids last term's open checkout in its own transaction, even a claim with no draft yet",
+    mutant_expression: ["LockerRental::CheckoutRecords#checkout_unpayable?",
+                        "LockerRental::CheckoutRecords#left_await_payment?",
+                        "LockerRental::CheckoutRecords#void_unpayable_checkouts",
+                        "LockerRental#started_new_term?", "LockerRentalsController*",
+                        "LockerRental#checkout_link"] do
     rental = create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.ago)
     claim!(rental)
     log_in!(owner)
@@ -181,7 +198,12 @@ RSpec.describe "Locker checkout link", type: :request,
     expect(PaymentCheckout.find_by!(reference: rental).cleanup_status).to be_nil # no draft to remove
   end
 
-  it "a save that starts no new term keeps the open checkout" do
+  it "a save that starts no new term keeps the open checkout",
+    mutant_expression: ["LockerRental::CheckoutRecords#checkout_unpayable?",
+                        "LockerRental::CheckoutRecords#left_await_payment?",
+                        "LockerRental::CheckoutRecords#void_unpayable_checkouts",
+                        "LockerRental#started_new_term?", "LockerRentalsController*",
+                        "LockerRental#checkout_link"] do
     rental = with_checkout(create(:locker_rental, :await_payment, rented_by: owner), old_id, :open)
     log_in!(staff)
 
@@ -190,7 +212,23 @@ RSpec.describe "Locker checkout link", type: :request,
     expect(checkouts(rental)).to eq([[old_id, "open"]])
   end
 
-  it "a renewal whose last-term draft Shopify could not settle gets the new term's link" do
+  it "a renewal whose last-term draft Shopify could not settle gets the new term's link",
+    mutant_expression: ["LockerRental::CheckoutRecords#checkout_unpayable?",
+                        "LockerRental::CheckoutRecords#left_await_payment?",
+                        "LockerRental::CheckoutRecords#void_unpayable_checkouts",
+                        "LockerRental#started_new_term?", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::CheckoutRecords#adopt_unrecorded_draft",
+                        "LockerRental::CheckoutRecords#unrecorded_draft?",
+                        "LockerRental::CheckoutRecords#claim_checkout",
+                        "LockerRental::CheckoutRecords#take_draft",
+                        "LockerRental::CheckoutRecords#checkout_draft_id",
+                        "LockerRental::CheckoutRecords#draft_claimed_checkout",
+                        "LockerRental::CheckoutRecords#open_checkout",
+                        "LockerRental::CheckoutRecords#open_unrecorded_draft", "LockerRentalsController*",
+                        "LockerRental#checkout_link"] do
     rental = with_checkout(create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.ago), old_id, :paid)
     fake.draft_statuses[old_id] = "COMPLETED"
     fake.on_query = ->(query, _) { raise Errno::ECONNRESET if query.include?("draftOrderDelete") }
@@ -206,7 +244,23 @@ RSpec.describe "Locker checkout link", type: :request,
     expect(checkouts(rental)).to eq([[old_id, "paid"], [new_id, "open"]])
   end
 
-  it "staff sending a cancelled rental back to payment: last term's open draft is not served, even before Shopify removes it" do
+  it "staff sending a cancelled rental back to payment: last term's open draft is not served, even before Shopify removes it",
+    mutant_expression: ["LockerRental::CheckoutRecords#checkout_unpayable?",
+                        "LockerRental::CheckoutRecords#left_await_payment?",
+                        "LockerRental::CheckoutRecords#void_unpayable_checkouts",
+                        "LockerRental#started_new_term?", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::CheckoutRecords#adopt_unrecorded_draft",
+                        "LockerRental::CheckoutRecords#unrecorded_draft?",
+                        "LockerRental::CheckoutRecords#claim_checkout",
+                        "LockerRental::CheckoutRecords#take_draft",
+                        "LockerRental::CheckoutRecords#checkout_draft_id",
+                        "LockerRental::CheckoutRecords#draft_claimed_checkout",
+                        "LockerRental::CheckoutRecords#open_checkout",
+                        "LockerRental::CheckoutRecords#open_unrecorded_draft", "LockerRentalsController*",
+                        "LockerRental#checkout_link"] do
     rental = with_checkout(create(:locker_rental, :await_payment, rented_by: owner), old_id, :open)
     rental.update_columns(state: "cancelled", cancelled_at: Time.current)
     fake.draft_pages = [[{ "id" => old_id, "status" => "OPEN", "tags" => [LockerRental.draft_order_operating_tag] }]]
@@ -229,7 +283,11 @@ RSpec.describe "Locker checkout link", type: :request,
     expect(PaymentCheckout.find_by!(provider_id: old_id).cleanup_status).to eq("deleted")
   end
 
-  it "an unknown draft status is reported even when the cache cannot record the report" do
+  it "an unknown draft status is reported even when the cache cannot record the report",
+    mutant_expression: ["LockerRental#report_unknown_draft_status", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone", "LockerRentalsController*",
+                        "LockerRental#checkout_link"] do
     failing = Class.new(ActiveSupport::Cache::MemoryStore) do
       def write_entry(*, **) = false
       def read_entry(*, **) = nil

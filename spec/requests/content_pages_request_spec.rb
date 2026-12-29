@@ -703,7 +703,7 @@ RSpec.describe "Content pages (part 2)",
       expect(deliveries.last.body.encoded).to include("submitted through the MakerRepo help page")
     end
 
-    it "defangs a guest's text in the public GitHub issue" do
+    it "defangs a guest's text in the GitHub issue" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
@@ -716,7 +716,7 @@ RSpec.describe "Content pages (part 2)",
       expect(posted[:body]).to eq("ping @#{zwj}someone a&amp;b")
     end
 
-    it "defangs the public GitHub issue for a signed-in user too" do
+    it "defangs the GitHub issue for a signed-in user too" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
@@ -727,7 +727,7 @@ RSpec.describe "Content pages (part 2)",
       expect(posted[:title]).to eq("See @\u200Dsomeone and #\u200D123 now")
     end
 
-    it "defangs the public GitHub issue on the JSON endpoint" do
+    it "defangs the GitHub issue on the JSON endpoint" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
@@ -897,7 +897,8 @@ RSpec.describe "Content pages (part 2)",
       end
     end
 
-    describe "with captcha verification off", mutant_expression: "TurnstileHelper*" do
+    describe "with captcha verification off",
+             mutant_expression: ["TurnstileHelper*", "TurnstileHelper.verification_enabled?"] do
       it "accepts a submission without a captcha answer and does not ask Cloudflare" do
         expect(TurnstileHelper.verification_enabled?).to be(false)
         expect { post help_path, params: params }.to change(Help, :count).by(1)
@@ -1016,7 +1017,8 @@ RSpec.describe "Content pages (part 2)",
       post quick_access_links_update_path(link), params: { name: "Bad", path: "/no/such/route/at/all/xyz" },
                                                  headers: { "HTTP_REFERER" => "http://www.example.com/faq" }
       expect(response).to redirect_to("http://www.example.com/faq")
-      expect(flash[:alert]).to eq("The quick access link was not updated. Path must be a valid path")
+      expect(flash[:alert])
+        .to eq("The quick access link was not updated. This address is not valid for a quick access link")
       expect(link.reload).to have_attributes(name: "Home", path: "/")
     end
 

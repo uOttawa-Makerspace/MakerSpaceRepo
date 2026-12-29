@@ -1,21 +1,26 @@
 <% if @user.admin? %>
   <div class="mb-3 text-center">
-    <%= link_to 'See Demotions', demotions_admin_certifications_path, class: 'btn btn-primary' %>
+    <%= link_to t('admin_area.training_sessions.see_demotions'), demotions_admin_certifications_path, class: 'btn btn-primary' %>
   </div>
 <% end %>
+<% certifications = @repo_user.certifications.highest_certifications(@repo_user.id) %>
+<% if certifications.empty? %>
+  <p class="fs-4"><%= t('.none') %></p>
+<% else %>
+<div class="table-responsive">
 <table class="table table-striped text-center">
-  <thead>
+  <thead class="text-uppercase">
   <tr>
-    <th>TRAINING</th>
-    <th>TRAINER</th>
-    <th>CREATED ON</th>
+    <th><%= t('.training') %></th>
+    <th><%= t('.trainer') %></th>
+    <th><%= t('.created_on') %></th>
     <% if @user.admin? %>
-      <th>ACTION</th>
+      <th><%= t('.action') %></th>
     <% end %>
   </tr>
   </thead>
   <tbody>
-    <% @repo_user.certifications.highest_certifications(@repo_user.id).each do |certification| %>
+    <% certifications.each do |certification| %>
       <% unless certification.nil? %>
         <tr>
           <td class="align-middle">
@@ -28,21 +33,21 @@
             <%= certification.trainer.name %>
           </td>
           <td class="align-middle">
-            <% if @user.admin? || (@user.name == certification.trainer.name && @user.role != "regular_user") %>
+            <% if @user.admin? || (certification.trainer == @user && @user.staff?) %>
               <% if certification.training_session.present? %>
-                <%= link_to certification.created_at.strftime('%B %d, %Y'), staff_training_session_path(id: certification.training_session.id), style: 'text-decoration:underline;' %>
+                <%= link_to l(certification.created_at, format: :admin_date), staff_training_session_path(id: certification.training_session.id), style: 'text-decoration:underline;' %>
               <% else %>
-                <%= link_to certification.created_at.strftime('%B %d, %Y'), staff_proficient_project_session_path(id: certification.proficient_project_session.id), style: 'text-decoration:underline;' %>
+                <%= link_to l(certification.created_at, format: :admin_date), staff_proficient_project_session_path(id: certification.proficient_project_session.id), style: 'text-decoration:underline;' %>
               <% end %>
             <% else %>
-              <%= certification.created_at.strftime('%B %d, %Y') %>
+              <%= l(certification.created_at, format: :admin_date) %>
             <% end %>
           </td>
-          <% if @user.admin? || (@user.name == certification.trainer.name && @user.role != "regular_user") %>
+          <% if @user.admin? %>
             <td class="action-cell align-middle">
               <a data-bs-toggle="modal" data-bs-target="#modal-window"
                 href="<%= open_modal_admin_certifications_path(id: certification.id) %>"
-                class="btn btn-danger d-block w-100 btn-sm demote-button">Demote</a>
+                class="btn btn-danger d-block w-100 btn-sm demote-button"><%= t('admin_area.certifications.demote') %></a>
             </td>
           <% end %>
         </tr>
@@ -50,7 +55,10 @@
     <% end %>
   </tbody>
 </table>
+</div>
+<% end %>
 
+<% if @user.admin? %>
 <!-- Manually handles AJAX functionality that isn't working, not sure if good workaround in the long run but it works --->
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -92,3 +100,4 @@
         });
     });
 </script>
+<% end %>

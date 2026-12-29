@@ -1,16 +1,6 @@
 <section>
   <%= form_for([:admin, @job_service_group]) do |f| %>
-    <% if @job_service_group.errors.any? %>
-      <div id="error_explanation">
-        <h2><%= t('admin_pages.job_settings.group_errors_heading', count: @job_service_group.errors.count) %></h2>
-
-        <ul>
-          <% @job_service_group.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% end %>
+    <%= render FormErrorsComponent.new(record: @job_service_group, heading: t('admin_pages.job_settings.group_errors_heading', count: @job_service_group.errors.count)) %>
 
     <div class="text-center">
       <div class="col-lg-10 mx-auto">

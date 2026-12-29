@@ -3,9 +3,9 @@
 require "rails_helper"
 require Rails.root.join("lib/shopify_context")
 
-# The Shopify Admin API version comes only from credentials.<env>.shopify.api_version. Specs see the fake config of
-# spec/support/shopify_http_helpers.rb; the queries the app sends were checked against 2026-10, so the version the
-# specs run against may not be older than that.
+# The Shopify Admin API version comes only from credentials.<env>.shopify.api_version. Specs see the made-up one of
+# config/test_credentials.rb; the queries the app sends were checked against 2026-10, so the version the specs run
+# against may not be older than that.
 RSpec.describe "Shopify Admin API version", :shopify_context do
   let(:oldest_checked_version) { "2026-10" }
 

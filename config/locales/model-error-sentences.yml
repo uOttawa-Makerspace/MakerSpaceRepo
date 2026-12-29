@@ -1,0 +1,90 @@
+# The model attributes whose error messages are whole sentences. Their messages are shown as they are, without the
+# attribute's name in front ("%{attribute} %{message}" is the default). The French page reads the same list.
+# An attribute listed here needs a sentence for every error it can have: spec/config/sentence_error_messages_spec.rb.
+en:
+  activerecord:
+    errors:
+      models: &sentences
+        certification:
+          attributes:
+            user: &sentence
+              format: "%{message}"
+            level: *sentence
+        job_order:
+          attributes:
+            assigned_staff: *sentence
+        key:
+          attributes:
+            user: *sentence
+            supervisor: *sentence
+            space: *sentence
+            number: *sentence
+            custom_keycode: *sentence
+        key_request:
+          attributes:
+            user: *sentence
+            supervisor: *sentence
+            space: *sentence
+            user_status: *sentence
+            student_number: *sentence
+            emergency_contact: *sentence
+            read_lab_rules: *sentence
+            read_policies: *sentence
+            read_agreement: *sentence
+        learning_module:
+          attributes:
+            title: *sentence
+        locker_rental:
+          attributes:
+            requested_as: *sentence
+        proficient_project:
+          attributes:
+            title: *sentence
+        program:
+          attributes:
+            user: *sentence
+            program_type: *sentence
+        project_proposal:
+          attributes:
+            username: *sentence
+            title: *sentence
+            email: *sentence
+            client: *sentence
+            project_cost: *sentence
+            project_files: *sentence
+        project_requirement:
+          attributes:
+            proficient_project_id: *sentence
+        quick_access_link:
+          attributes:
+            path: *sentence
+        repository:
+          attributes:
+            title: *sentence
+            description: *sentence
+            password: *sentence
+            photos: *sentence
+        require_training:
+          attributes:
+            training: *sentence
+        space:
+          attributes:
+            name: *sentence
+        sub_space:
+          attributes:
+            name: *sentence
+        team:
+          attributes:
+            name: *sentence
+        training_session:
+          attributes:
+            user: *sentence
+        user:
+          attributes:
+            email: *sentence
+            password_confirmation: *sentence
+            read_and_accepted_waiver_form: *sentence
+fr:
+  activerecord:
+    errors:
+      models: *sentences

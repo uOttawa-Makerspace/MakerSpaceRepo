@@ -11,7 +11,13 @@ RSpec.describe "Linking a card from the staff dashboard", type: :system do
   let(:reader) { create(:pi_reader, space: space) }
   let!(:card) { create(:rfid, user: nil, mac_address: reader.pi_mac_address) }
 
-  before { LabSession.sign_in(member, space) }
+  # The page's own rows: without its live subscription the page never loads its tables again. Rows that
+  # live updates put on the page are in staff_dashboard_update_while_open_spec.rb.
+  before do
+    LabSession.sign_in(member, space)
+    # the cable server creates the channel instance
+    allow_any_instance_of(Turbo::StreamsChannel).to receive(:subscribed) { |channel| channel.send(:reject) }
+  end
 
   # The highest point of the open menu, counting a pointer drawn above it, against the bottom of its button.
   def open_menu_top_and_button_bottom(button_id)
@@ -35,34 +41,6 @@ RSpec.describe "Linking a card from the staff dashboard", type: :system do
 
     menu_top, button_bottom = open_menu_top_and_button_bottom(button_id)
     expect(menu_top).to be >= button_bottom
-  end
-
-  # A broadcast row is rendered away from any request, so the token in its form belongs to no
-  # session: the link must still go through, with the page's own token.
-  it "links a card from a row that a live table update put on the page" do
-    table_refreshes = Queue.new
-    callback = lambda do |*, payload|
-      refresh = payload[:controller] == "StaffDashboardController" && payload[:action] == "refresh_tables"
-      table_refreshes << true if refresh
-    end
-    ActiveSupport::Notifications.subscribed(callback, "process_action.action_controller") do
-      log_in_as(staff, to: staff_dashboard_index_path(locale: "en"))
-      # the page asks for its tables once its live subscription is confirmed
-      wait_until("the dashboard never subscribed to its live tables") { !table_refreshes.empty? }
-    end
-    # someone who arrives after the page loaded its tables shows up only through the broadcast,
-    # which replaces the whole table, the member's row included
-    newcomer = create(:user, :regular_user, name: "Broadcast Newcomer")
-    LabSession.sign_in(newcomer, space)
-    StaffDashboardChannel.broadcast_table_updates(space.id)
-
-    expect(page).to have_css("#signed-in-table", text: "Broadcast Newcomer")
-    row = "#signed-in-table tr[data-user-id='#{member.id}']"
-    within(row) { click_on "RFID card not set" }
-    find("#{row} .dropdown-menu.show button.dropdown-item", text: /\ATapped at Makerspace /).click
-
-    expect(page).to have_content("RFID linked successfully")
-    expect(card.reload.user_id).to eq(member.id)
   end
 
   it "links the chosen card to the user and drops the menu from their row" do

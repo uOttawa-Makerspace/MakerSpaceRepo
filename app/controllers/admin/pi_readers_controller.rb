@@ -19,7 +19,7 @@ class Admin::PiReadersController < AdminAreaController
       )
         flash[:notice] = t("admin_area.pi_readers.flash.registered")
       else
-        flash[:alert] = legacy.errors.full_messages.to_sentence
+        flash[:alert] = ErrorSentences.of(legacy)
       end
       return redirect_back(fallback_location: root_path)
     end

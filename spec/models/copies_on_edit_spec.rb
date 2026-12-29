@@ -22,6 +22,22 @@ RSpec.describe CopiesOnEdit do
       expect(record.reload).to have_attributes(is_deleted: true, name: original_name)
     end
 
+    it "answers true from update_or_draft when saved, yielding nothing" do
+      expect { |block| expect(record.update_or_draft(changed_attributes, &block)).to be(true) }.not_to yield_control
+
+      expect(live_names(described_class_under_test)).to eq(["Edited"])
+    end
+
+    it "answers false from update_or_draft when refused, yielding what was typed with the errors" do
+      drafts = []
+
+      expect(record.update_or_draft(changed_attributes.merge(name: "")) { |draft| drafts << draft }).to be(false)
+
+      expect(drafts).to contain_exactly(have_attributes(changed_attributes.merge(name: "", id: nil)))
+      expect(drafts.first.errors.full_messages).to include("Name This field is required.")
+      expect(live_names(described_class_under_test)).to eq([original_name])
+    end
+
     it "raises through update! when the copy is invalid, leaving the old row live and untouched" do
       expect { record.update!(name: "") }.to raise_error(ActiveRecord::RecordInvalid)
 
@@ -49,6 +65,15 @@ RSpec.describe CopiesOnEdit do
         expect(live_names(JobOption)).to eq(["Polish"])
         expect(JobOption.count).to eq(2)
         expect(JobOption.find(record.id)).to have_attributes(is_deleted: false, name: "Polish", fee: 5)
+      end
+
+      it "yields a draft of the edit from update_or_draft, with the old row's errors" do
+        drafts = []
+
+        expect(record.update_or_draft(changed_attributes) { |draft| drafts << draft }).to be(false)
+
+        expect(drafts).to contain_exactly(have_attributes(name: "Edited", fee: 9, id: nil))
+        expect(drafts.first.errors.full_messages).to include(/Name/)
       end
 
       it "raises through update!" do

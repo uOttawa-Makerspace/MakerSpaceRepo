@@ -7,16 +7,16 @@ class Admin::JobServiceGroupsController < AdminAreaController
 
   def create
     @job_service_group = JobServiceGroup.new(job_service_group_params)
-    write_flash(@job_service_group, "errors.admin.job_service_groups.not_created", I18n.t("admin_pages.job_settings.flash.group_created")) { @job_service_group.save }
-    redirect_to settings_job_orders_path
+    save_form(:new, "errors.admin.job_service_groups.not_created", I18n.t("admin_pages.job_settings.flash.group_created"),
+              to: settings_job_orders_path) { @job_service_group.save }
   end
 
   def edit
   end
 
   def update
-    write_flash(@job_service_group, "errors.admin.job_service_groups.not_updated", I18n.t("admin_pages.job_settings.flash.group_updated")) { @job_service_group.update(job_service_group_params) }
-    redirect_to settings_job_orders_path
+    save_form(:edit, "errors.admin.job_service_groups.not_updated", I18n.t("admin_pages.job_settings.flash.group_updated"),
+              to: settings_job_orders_path) { @job_service_group.update(job_service_group_params) }
   end
 
   def destroy

@@ -6,13 +6,14 @@ import "datatables.net-select-bs5";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 
-// Handle grabbing the product gid on link paste
+// Handle grabbing the product gid on link paste. Text without a product number
+// empties the field, so Save never stores a number from an earlier link.
 export function handleLinkInput() {
   const id = this.value.match(/\/products\/(\d+)/i)?.[1];
 
   const valueInput = document.querySelector("#value");
-  if (valueInput && id) {
-    valueInput.value = id;
+  if (valueInput) {
+    valueInput.value = id ?? "";
   }
 }
 

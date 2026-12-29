@@ -1,0 +1,65 @@
+<section class="card mt-3" id="inspection-activity" aria-labelledby="inspection-activity-heading">
+  <h2 class="card-header h5" id="inspection-activity-heading"><%= t('.heading') %></h2>
+  <div class="card-body">
+    <h3 class="h6"><%= t('.last_visit_by_space') %></h3>
+    <% if last_sign_in_per_space.any? %>
+      <ul class="list-unstyled" id="inspection-last-visits">
+        <% last_sign_in_per_space.each do |space_name, signed_in_at| %>
+          <li><%= space_name %>: <%= admin_time(signed_in_at, format: :admin_date_seconds) %></li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p><%= t('admin.users.inspections.never') %></p>
+    <% end %>
+
+    <h3 class="h6"><%= t('.visits') %></h3>
+    <% if lab_sessions.any? %>
+      <table class="table table-sm" id="inspection-visits">
+        <thead>
+          <tr>
+            <th scope="col"><%= t('.space') %></th>
+            <th scope="col"><%= t('.signed_in') %></th>
+            <th scope="col"><%= t('.signed_out') %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% lab_sessions.each do |session| %>
+            <tr>
+              <td><%= session.space&.name || '—' %></td>
+              <td><%= admin_time(session.sign_in_time, format: :admin_date_seconds) %></td>
+              <td><%= session.active? ? t('.still_in') : admin_time(session.sign_out_time, format: :admin_date_seconds) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p><%= t('.no_visits') %></p>
+    <% end %>
+
+    <h3 class="h6"><%= t('.taps') %></h3>
+    <% if taps.any? %>
+      <table class="table table-sm mb-0" id="inspection-taps">
+        <thead>
+          <tr>
+            <th scope="col"><%= t('.time') %></th>
+            <th scope="col"><%= t('.event') %></th>
+            <th scope="col"><%= t('.space') %></th>
+            <th scope="col"><%= t('.message') %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% taps.each do |tap| %>
+            <tr>
+              <td><%= admin_time(tap.created_at, format: :admin_date_seconds) %></td>
+              <td><%= tap.event_type.humanize %></td>
+              <td><%= tap.space&.name || '—' %></td>
+              <td><%= tap.message %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p class="mb-0"><%= t('.no_taps') %></p>
+    <% end %>
+  </div>
+</section>

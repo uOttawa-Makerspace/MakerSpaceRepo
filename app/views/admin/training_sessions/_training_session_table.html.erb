@@ -63,23 +63,23 @@
     </div>
   <% end %>
 </div>
-<div>
-  <table class="table table-striped text-center mt-3">
+<div class="mt-3">
+  <%= render TableComponent.new(name: t('table_names.training_sessions'), sortable: true, align: :center) do %>
     <thead class="table-primary">
     <tr>
-      <th><%= t('admin_area.training_sessions.columns.date') %> <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.training') %> <span onclick="sortTable('sessions-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.trainer') %> <span onclick="sortTable('sessions-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.course') %> <span onclick="sortTable('sessions-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.status') %> <span onclick="sortTable('sessions-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.users') %> <span onclick="sortTable('sessions-table', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.date')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.training')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.trainer')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.course')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.status')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.users')) %>
       <th class="action-header"><%= t('admin_area.training_sessions.columns.action') %></th>
     </tr>
     </thead>
     <tbody>
     <% @sessions.each do |sesh| %>
       <tr>
-        <td>
+        <td data-sort-as="<%= date_sort_key(sesh.created_at) %>">
           <%= l(sesh.created_at, format: :admin_date_time) %>
         </td>
         <td><%= sesh.training.localized_name %></td>
@@ -94,13 +94,13 @@
             <%= t('admin_area.training_sessions.status_not_completed') %>
           <% end %>
         </td>
-        <td data-sort-as="<%= sesh.users.length %>">
+        <td data-sort-as="<%= sesh.display_users.length %>">
           <div class="inline-block">
-            <%= sesh.users.length %>
+            <%= sesh.display_users.length %>
             <div class="inline-block">
-              <% sesh.users.each do |user| %>
+              <% sesh.trainees_by_name.each do |user| %>
                 <div class="clickable-username">
-                  <%= link_to user.name, user_url(user.username), class: 'text-blue-500 hover:underline' %><br>
+                  <%= staff_user_link(user, class: 'text-blue-500 hover:underline') %><br>
                 </div>
               <% end %>
             </div>
@@ -114,7 +114,7 @@
       </tr>
     <% end %>
     </tbody>
-  </table>
+  <% end %>
 
   <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 </div>

@@ -185,9 +185,7 @@ describe("calendar page", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
       try {
-        expect((await boot(url)).options.initialDate.toISOString()).toBe(
-          "2026-11-15T12:00:00.000Z",
-        );
+        expect((await boot(url)).options.initialDate).toBe("2026-11-15");
       } finally {
         vi.useRealTimers();
       }
@@ -203,9 +201,7 @@ describe("calendar page", () => {
         const cal = await boot(
           `http://localhost/sub_space_booking?room=4&${start}`,
         );
-        expect(cal.options.initialDate.toISOString()).toBe(
-          "2026-11-15T12:00:00.000Z",
-        );
+        expect(cal.options.initialDate).toBe("2026-11-15");
       } finally {
         vi.useRealTimers();
       }

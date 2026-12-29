@@ -106,6 +106,38 @@ RSpec.describe ApplicationMailDeliveryJob, type: :job do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
+  describe "a record that cannot be loaded" do
+    let(:logged) { StringIO.new }
+
+    around do |example|
+      original = Rails.logger
+      Rails.logger = ActiveSupport::Logger.new(logged)
+      example.run
+    ensure
+      Rails.logger = original
+    end
+
+    before { send_welcome_mail }
+
+    it "drops the mail with a warning when the record no longer exists" do
+      user.destroy!
+
+      expect { perform_enqueued_jobs }.not_to raise_error
+      expect(logged.string).to include("Discarded ApplicationMailDeliveryJob")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "fails the job, and drops nothing, when the database cannot be reached" do
+      allow(GlobalID::Locator).to receive(:locate).and_raise(ActiveRecord::ConnectionNotEstablished, "connection lost")
+
+      expect { perform_enqueued_jobs }.to raise_error(ActiveJob::DeserializationError) do |error|
+        expect(error.cause).to be_a(ActiveRecord::ConnectionNotEstablished)
+      end
+      expect(logged.string).not_to include("Discarded")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+  end
+
   context "with a queued chat notification" do
     let(:order) { create(:job_order) }
     let(:sender) { create(:user, :staff) }
@@ -134,6 +166,48 @@ RSpec.describe ApplicationMailDeliveryJob, type: :job do
       allow_any_instance_of(ChatMessageMailer).to receive(:mail).and_raise(ArgumentError, "boom")
 
       expect { perform_enqueued_jobs }.to raise_error(ArgumentError, "boom")
+    end
+  end
+
+  describe "what is written about a queued mail" do
+    let(:logged) { StringIO.new }
+    let(:events) { [] }
+    let(:subscriber) do
+      seen = events
+      Object.new.tap { |object| object.define_singleton_method(:emit) { |event| seen << event } }
+    end
+
+    around do |example|
+      original = ActiveJob::Base.logger
+      ActiveJob::Base.logger = ActiveSupport::Logger.new(logged, level: :info)
+      Rails.event.subscribe(subscriber)
+      example.run
+    ensure
+      Rails.event.unsubscribe(subscriber)
+      ActiveJob::Base.logger = original
+    end
+
+    def queue_and_deliver
+      perform_enqueued_jobs do
+        MsrMailer.send_cc_money_email("buyer@example.test", 20, "TOKEN123").deliver_later
+      end
+    end
+
+    it "logs the mailer and action with the job id, when queued and when delivered, without the arguments" do
+      queue_and_deliver
+
+      job_id = logged.string[/Job ID: ([\w-]+)/, 1]
+      expect(logged.string.scan("MsrMailer#send_cc_money_email (Job ID: #{job_id})").size).to eq(2)
+      expect(logged.string).not_to include("buyer@example.test", "TOKEN123", "with arguments")
+    end
+
+    it "leaves the arguments out of the structured events" do
+      queue_and_deliver
+
+      job_events = events.select { |event| event[:name].start_with?("active_job.") }
+      expect(job_events.map { |event| event[:name] })
+        .to include("active_job.enqueued", "active_job.started", "active_job.completed")
+      expect(job_events.map { |event| event[:payload].keys }.flatten).not_to include(:arguments)
     end
   end
 end

@@ -1,7 +1,7 @@
 FactoryBot.define do
   factory :key_request do
     association :user
-    association :supervisor, factory: %i[user staff]
+    association :supervisor, factory: %i[user admin]
     association :space
     status { :in_progress }
     student_number { "300000001" }

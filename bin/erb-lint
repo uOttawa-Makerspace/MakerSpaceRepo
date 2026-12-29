@@ -11,6 +11,7 @@
 #                          (use after fixing offenses, never to hide new ones)
 require "json"
 require "open3"
+require_relative "../lib/lint_baseline"
 
 ROOT = File.expand_path("..", __dir__)
 BASELINE = File.join(ROOT, "config", "erb-lint-baseline.txt")
@@ -27,32 +28,4 @@ def current_offenses
   counts
 end
 
-def format_baseline(counts)
-  counts.sort.map { |key, count| "#{count}\t#{key}\n" }.join
-end
-
-current = current_offenses
-
-if ARGV.include?("--update")
-  File.write(BASELINE, format_baseline(current))
-  puts "baseline written: #{current.values.sum} offenses in #{current.size} fingerprints"
-  exit 0
-end
-
-baseline = Hash.new(0)
-File.foreach(BASELINE) do |line|
-  count, key = line.chomp.split("\t", 2)
-  baseline[key] = count.to_i if key
-end
-
-added = current.select { |key, count| count > baseline[key] }
-unless added.empty?
-  $stderr.puts "New ERB lint offenses (not in config/erb-lint-baseline.txt):"
-  added.each { |key, count| $stderr.puts "  #{count - baseline[key]} x #{key.tr("\t", "  ")}" }
-  exit 1
-end
-
-known = baseline.values.sum
-total = current.values.sum
-note = total < known ? ", #{known - total} fewer than the baseline: run bin/erb-lint --update" : ""
-puts "erb-lint: no new offenses (#{total} baselined#{note})"
+exit LintBaseline.new(name: "erb-lint", path: BASELINE, current: current_offenses).run(ARGV)

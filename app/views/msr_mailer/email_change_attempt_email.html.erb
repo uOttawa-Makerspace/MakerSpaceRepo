@@ -1,0 +1,16 @@
+<% content_for :preheader do %>
+  <%= t(".preheader") %>
+<% end %>
+
+<% content_for :team_name do %>
+  <%= t("layouts.mailer.makerrepo_team") %>
+<% end %>
+
+<% content_for :why_received do %>
+  <%= t(".why_received_html", site_link: link_to("makerepo.com", "https://makerepo.com", style: "text-decoration: underline; color: #999999; font-size: 12px; text-align: center;")) %>
+<% end %>
+
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t(".hello") %></p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t(".asked") %></p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t(".if_you") %></p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t(".if_not") %></p>

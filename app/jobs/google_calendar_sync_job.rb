@@ -26,7 +26,7 @@ class GoogleCalendarSyncJob < ApplicationJob
     logger.info "[GCAL] Sync job triggered"
 
     service = Google::Apis::CalendarV3::CalendarService.new
-    service.authorization = SubSpaceBooking.authorizer
+    service.authorization = GoogleCalendar::ServiceAccount.authorizer
 
     # Use the most recent active channel to get the sync token
     channel = GoogleCalendarChannel.active.order(expires_at: :desc).first

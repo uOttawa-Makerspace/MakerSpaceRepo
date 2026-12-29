@@ -26,4 +26,12 @@ module ScormZipHelper
 
     Rack::Test::UploadedFile.new(path, 'application/zip')
   end
+
+  # What the module form posts after a direct upload: the signed id of a zip that is stored already.
+  def create_uploaded_scorm_zip(entry_point = 'index.html')
+    zip = create_scorm_zip(entry_point) # held here: its Tempfile goes when the object is collected
+    File.open(zip.path, 'rb') do |io|
+      ActiveStorage::Blob.create_and_upload!(io:, filename: 'package.zip', content_type: 'application/zip').signed_id
+    end
+  end
 end

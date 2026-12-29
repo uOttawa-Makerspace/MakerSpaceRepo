@@ -29,7 +29,7 @@
                                 <% sessions.each do |user, count| %>
                                     <li>
                                         <div class="d-flex justify-content-between align-items-start">
-                                            <span class="ms-2 me-auto"><%= link_to user.username, user_path(user.username) %>:</span>
+                                            <span class="ms-2 me-auto"><%= staff_user_link(user, attribute: :username) %>:</span>
                                             <span><%= count %> Visits</span>
                                         </div>
                                     </li>
@@ -42,7 +42,7 @@
                                 <% weekend_sessions.each do |user, count| %>
                                     <li>
                                         <div class="d-flex justify-content-between align-items-start">
-                                            <span class="ms-2 me-auto"><%= link_to user.username, user_path(user.username) %>:</span>
+                                            <span class="ms-2 me-auto"><%= staff_user_link(user, attribute: :username) %>:</span>
                                             <span><%= count %> Visits</span>
                                         </div>
                                     </li>

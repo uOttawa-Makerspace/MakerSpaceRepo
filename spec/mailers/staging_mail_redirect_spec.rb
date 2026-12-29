@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Staging runs on a copy of production data, so its accounts belong to real people. Every mail staging sends goes to
-# the one address in STAGING_MAIL_REDIRECT_TO instead, and nothing is sent when that is not set. Other environments
-# deliver as addressed.
+# the one address in credentials.staging.mail_redirect_to (or, without it, STAGING_MAIL_REDIRECT_TO) instead, and
+# nothing is sent when neither is set. Other environments deliver as addressed.
 RSpec.describe StagingMailRedirect do
   let(:redirect_to) { "staging-inbox@example.com" }
 
@@ -18,10 +18,16 @@ RSpec.describe StagingMailRedirect do
     ActionMailer::Base.deliveries.clear
   end
 
-  def in_environment(name, redirect: nil)
+  def in_environment(name, redirect: nil, credential: nil)
     allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(name))
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with("STAGING_MAIL_REDIRECT_TO").and_return(redirect)
+    stub_credential(name, credential)
+  end
+
+  def stub_credential(env, address)
+    allow(Rails.application.credentials).to receive(:dig).and_call_original
+    allow(Rails.application.credentials).to receive(:dig).with(env.to_sym, :mail_redirect_to).and_return(address)
   end
 
   def deliver
@@ -43,6 +49,30 @@ RSpec.describe StagingMailRedirect do
 
   it "sends nothing on staging when no redirect address is set" do
     in_environment("staging", redirect: " ")
+
+    expect(deliver).to be_empty
+  end
+
+  it "delivers to the address in the credentials when no variable is set, without its surrounding spaces" do
+    in_environment("staging", credential: " #{redirect_to} ")
+
+    expect(deliver.sole.to).to eq([redirect_to])
+  end
+
+  it "prefers the address in the credentials over the variable" do
+    in_environment("staging", credential: redirect_to, redirect: "variable-inbox@example.com")
+
+    expect(deliver.sole.to).to eq([redirect_to])
+  end
+
+  it "falls back to the variable when the credential is blank" do
+    in_environment("staging", credential: " ", redirect: " #{redirect_to} ")
+
+    expect(deliver.sole.to).to eq([redirect_to])
+  end
+
+  it "sends nothing on staging when the credential and the variable are both blank" do
+    in_environment("staging", credential: "", redirect: "")
 
     expect(deliver).to be_empty
   end

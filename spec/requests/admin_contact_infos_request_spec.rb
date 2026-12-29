@@ -64,9 +64,10 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       patch admin_contact_info_path(info), params: { contact_info: { opening_hours_attributes: [
         { id: hours.id, target_en: "Staff", target_fr: "Personnel", sunday_closed_all_day: "bogus" }
       ] } }
-      expect(response).to redirect_to(admin_contact_infos_path)
-      expect(flash[:alert]).to include("Selection is not valid.")
-      expect(hours.reload.sunday_closed_all_day).to eq(hours.sunday_closed_all_day)
+      expect(response).to have_http_status(:unprocessable_content)
+      errors = Nokogiri::HTML5(response.body).css("#error_explanation li").map(&:text)
+      expect(errors.join).to include("Selection is not valid.")
+      expect(hours.reload).to have_attributes(target_en: nil, target_fr: nil, sunday_closed_all_day: "open")
     end
 
     it "new renders" do
@@ -184,10 +185,182 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       expect(response).to have_http_status(:not_found)
     end
 
-    it "ContactInfo has no validations: blank records persist" do
+    it "saves a contact with a blank name and email" do
       expect { post admin_contact_infos_path, params: valid_params(space_id: "", email: "") }
         .to change(ContactInfo, :count).by(1)
       expect(ContactInfo.order(:id).last.name).to eq("")
+    end
+  end
+
+  describe "the space box" do
+    before { login!(admin) }
+
+    let(:space) { create(:space, name: "Alpha Lab") }
+    let(:other_space) { create(:space, name: "Zulu Lab") }
+    let(:stored) { create(:contact_info, name: "Front Counter", space_id: space.id) }
+
+    # A label that starts with the number of a space.
+    let(:numbered_label) { "#{space.id}D print desk" }
+
+    def edit_and_send(contact, values = {})
+      get edit_admin_contact_info_path(contact)
+      submit_rendered_form("form[id^=edit_contact_info]", values)
+    end
+
+    def stored_choice(contact)
+      contact.reload.values_at(:name, :space_id)
+    end
+
+    it "takes a new label that starts with a space's number as a label" do
+      post admin_contact_infos_path, params: valid_params(space_id: numbered_label)
+
+      expect(ContactInfo.order(:id).last).to have_attributes(name: numbered_label, space_id: nil)
+    end
+
+    it "saves a label typed on the edit page as the name, with no space" do
+      edit_and_send(stored, "contact_info[space_id]" => "Pop-up desk", "contact_info[phone_number]" => "555-0199")
+
+      expect(response).to redirect_to(admin_contact_infos_path)
+      expect(flash[:notice]).to eq("Contact Info updated")
+      expect(stored_choice(stored)).to eq(["Pop-up desk", nil])
+      expect(stored.phone_number).to eq("555-0199")
+    end
+
+    it "takes an edit's label that starts with a space's number as a label" do
+      edit_and_send(stored, "contact_info[space_id]" => numbered_label)
+
+      expect(stored_choice(stored)).to eq([numbered_label, nil])
+    end
+
+    def error_messages
+      Nokogiri::HTML5(response.body).css("#error_explanation li").map(&:text)
+    end
+
+    def typed(name)
+      Nokogiri::HTML5(response.body).at_css("input[name='#{name}']")["value"]
+    end
+
+    let(:space_gone) { "The chosen space no longer exists. Choose another one." }
+
+    it "refuses a number that is no space's, and keeps the name and space" do
+      edit_and_send(stored, "contact_info[space_id]" => "999999999999999999999")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error_messages).to eq([space_gone])
+      expect(stored_choice(stored)).to eq(["Front Counter", space.id])
+    end
+
+    { "en" => "The chosen space no longer exists. Choose another one.",
+      "fr" => "L'espace choisi n'existe plus. Choisissez-en un autre." }.each do |locale, message|
+      it "refuses a space deleted since the edit page was opened, in #{locale}" do
+        chosen = other_space.id.to_s
+        get edit_admin_contact_info_path(stored, locale: locale)
+        other_space.destroy!
+        submit_rendered_form("form[id^=edit_contact_info]", "contact_info[space_id]" => chosen,
+                                                            "contact_info[phone_number]" => "555-0199")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error_messages).to eq([message])
+        expect(typed("contact_info[phone_number]")).to eq("555-0199")
+        expect(stored_choice(stored)).to eq(["Front Counter", space.id])
+      end
+    end
+
+    it "keeps the stored space when the form refused for a deleted one is sent again without choosing" do
+      chosen = other_space.id.to_s
+      get edit_admin_contact_info_path(stored)
+      other_space.destroy!
+      submit_rendered_form("form[id^=edit_contact_info]", "contact_info[space_id]" => chosen,
+                                                          "contact_info[phone_number]" => "555-0199")
+      expect(response).to have_http_status(:unprocessable_content)
+
+      submit_rendered_form("form[id^=edit_contact_info]", "contact_info[phone_number]" => "555-0142")
+
+      expect(response).to have_http_status(:found)
+      expect(stored_choice(stored)).to eq(["Front Counter", space.id])
+      expect(stored.reload.phone_number).to eq("555-0142")
+    end
+
+    it "refuses a space deleted since the new page was opened, and leaves the box empty" do
+      chosen = other_space.id.to_s
+      get new_admin_contact_info_path
+      other_space.destroy!
+
+      expect do
+        submit_rendered_form("form[id^=new_contact_info]", "contact_info[space_id]" => chosen,
+                                                           "contact_info[email]" => "x@example.com")
+      end.not_to change(ContactInfo, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error_messages).to eq([space_gone])
+      expect(typed("contact_info[email]")).to eq("x@example.com")
+      form = RenderedForm::Form.all(Nokogiri::HTML5(response.body)).find { it.node.matches?("form[id^=new_contact_info]") }
+      expect(form.pairs.filter_map { |name, value| value if name == "contact_info[space_id]" }).to eq([""])
+    end
+
+    it "keeps the typed name over a label typed beside it" do
+      edit_and_send(stored, "contact_info[space_id]" => "Pop-up desk", "contact_info[name]" => "Main Counter")
+
+      expect(stored_choice(stored)).to eq(["Main Counter", nil])
+    end
+
+    it "names the contact by the label when the name field was emptied" do
+      edit_and_send(stored, "contact_info[space_id]" => "Pop-up desk", "contact_info[name]" => "")
+
+      expect(stored_choice(stored)).to eq(["Pop-up desk", nil])
+    end
+
+    it "keeps the stored name and space when the box is left alone" do
+      expect { edit_and_send(stored, "contact_info[phone_number]" => "555-0199") }
+        .not_to(change { stored_choice(stored) })
+      expect(response).to redirect_to(admin_contact_infos_path)
+    end
+
+    it "keeps the name of a contact with no space when the box is left empty" do
+      loose = create(:contact_info, name: "Pop-up desk")
+
+      expect { edit_and_send(loose, "contact_info[phone_number]" => "555-0199") }
+        .not_to(change { stored_choice(loose) })
+      expect(response).to redirect_to(admin_contact_infos_path)
+    end
+
+    it "changes the space and keeps the name when another space is chosen" do
+      edit_and_send(stored, "contact_info[space_id]" => other_space.id.to_s)
+
+      expect(stored_choice(stored)).to eq(["Front Counter", other_space.id])
+    end
+
+    it "clears the space and keeps the name when the box is cleared" do
+      edit_and_send(stored, "contact_info[space_id]" => "")
+
+      expect(stored_choice(stored)).to eq(["Front Counter", nil])
+    end
+
+    it "keeps the space when an update does not send the box" do
+      patch admin_contact_info_path(stored), params: { contact_info: { phone_number: "555-0199" } }
+
+      expect(stored_choice(stored)).to eq(["Front Counter", space.id])
+    end
+
+    it "keeps a typed label in the name field of a refused edit, and saves it when sent again" do
+      edit_and_send(stored, "contact_info[space_id]" => "Pop-up desk",
+                            "contact_info[opening_hours_attributes][0][notes_en]" => "Ring")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML5(response.body).at_css("input#contact_info_name")["value"]).to eq("Pop-up desk")
+      expect(stored_choice(stored)).to eq(["Front Counter", space.id])
+
+      submit_rendered_form("form[id^=edit_contact_info]",
+                           "contact_info[opening_hours_attributes][0][target_en]" => "Desk")
+      expect(stored_choice(stored)).to eq(["Pop-up desk", nil])
+    end
+
+    it "names the box \"Associated Space\" and labels the web address once on the edit page" do
+      get edit_admin_contact_info_path(stored)
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.at_css("label#contact_info_space_label").text).to eq("Associated Space")
+      expect(page.css("label[for=contact_info_url]").size).to eq(1)
     end
   end
 
@@ -226,13 +399,74 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       expect(Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")).to be_empty
     end
 
-    it "keeps the full ordered list with nothing selected when a failed create re-renders the new form" do
+    it "keeps the full ordered list and the chosen space when a failed create re-renders the new form" do
       allow_any_instance_of(ContactInfo).to receive(:save) { |record| record.errors.add(:email, "is invalid") && false }
       post admin_contact_infos_path, params: valid_params(space_id: @zulu.id.to_s)
       doc = Nokogiri::HTML(response.body)
       pairs = doc.css("select#contact_info_space_id option").map { [it.text, it["value"].to_i] }
       expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
-      expect(doc.css("select#contact_info_space_id option[selected]")).to be_empty
+      expect(doc.css("select#contact_info_space_id option[selected]").map { it["value"].to_i }).to eq([@zulu.id])
+    end
+
+    def field(name)
+      "contact_info[opening_hours_attributes][0][#{name}]"
+    end
+
+    def submit_new_form(values)
+      submit_rendered_form("form[id^=new_contact_info]", values)
+    end
+
+    # A footer without a header is refused.
+    def refused_create(values)
+      get new_admin_contact_info_path
+      typed = { field(:notes_en) => "Closed on holidays", "contact_info[email]" => "x@example.com" }
+      submit_new_form(typed.merge(values))
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    def sent_again(name)
+      forms = RenderedForm::Form.all(Nokogiri::HTML5(response.body))
+      form = forms.find { it.node.matches?("form[id^=new_contact_info]") }
+      form.pairs.filter_map { |pair_name, value| value if pair_name == name }
+    end
+
+    it "shows hours as ticked on the untouched new form" do
+      get new_admin_contact_info_path
+      expect(Nokogiri::HTML5(response.body).at_css("input#contact_info_show_hours")["checked"]).to eq("checked")
+    end
+
+    it "keeps the chosen space and the unticked hours of a refused create, and saves them when sent again" do
+      expect { refused_create("contact_info[space_id]" => @zulu.id.to_s, "contact_info[show_hours]" => "0") }
+        .not_to change(ContactInfo, :count)
+      expect([sent_again("contact_info[space_id]"), sent_again("contact_info[show_hours]")])
+        .to eq([[@zulu.id.to_s], ["0"]])
+
+      expect { submit_new_form(field(:target_en) => "Weekdays") }.to change(ContactInfo, :count).by(1)
+      expect(ContactInfo.order(:id).last).to have_attributes(space_id: @zulu.id, name: "Zulu Lab", show_hours: false)
+    end
+
+    it "keeps a typed label through a refused create, and saves it when sent again" do
+      expect { refused_create("contact_info[space_id]" => "Pop-up desk") }.not_to change(ContactInfo, :count)
+      expect(sent_again("contact_info[space_id]")).to eq(["Pop-up desk"])
+
+      expect { submit_new_form(field(:target_en) => "Weekdays") }.to change(ContactInfo, :count).by(1)
+      expect(ContactInfo.order(:id).last).to have_attributes(space_id: nil, name: "Pop-up desk", show_hours: true)
+    end
+
+    it "keeps a cleared space cleared through a refused create, instead of choosing the first one" do
+      refused_create("contact_info[space_id]" => "")
+      expect(sent_again("contact_info[space_id]")).to eq([""])
+    end
+
+    it "names the missing header as the form's own labels do" do
+      { "en" => "table header", "fr" => "en-tête" }.each do |locale, words|
+        get new_admin_contact_info_path(locale: locale)
+        labels = Nokogiri::HTML5(response.body).css("label[for*=_target_]").map { it.text.downcase }
+        expect(labels.size).to eq(2)
+        expect(labels).to all(include(words))
+        expect(I18n.t("activerecord.errors.models.opening_hour.attributes.base.header_missing", locale: locale))
+          .to include(words)
+      end
     end
   end
 end

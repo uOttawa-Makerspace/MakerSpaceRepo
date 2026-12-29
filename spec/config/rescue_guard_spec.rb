@@ -6,8 +6,8 @@ require "rails_helper"
 # the error: its body has to re-raise, or log or report it (report_unexpected,
 # Rails.error, Rails.logger). This scans app/ and lib/ and fails on a new offender.
 #
-# SILENT_RESCUES lists the offenders that exist today, as file => count, each with the
-# slice that removes it. The list only shrinks: a file that gains a silent rescue fails,
+# SILENT_RESCUES lists the files whose rescue keeps the error for other code to report or
+# raise, as file => count, each with where that happens. Any other silent rescue fails,
 # and a file that no longer has one must be taken off the list.
 module RescueGuard
   BROAD_RESCUE = /\A(\s*)rescue\b(?:\s*=>\s*\w+|\s+(?:StandardError|Exception)\b.*)?\s*(?:#.*)?\z/
@@ -19,7 +19,9 @@ module RescueGuard
     # record_failure! stores the error on the row and reports it; it never raises
     "app/jobs/apply_processed_order_job.rb" => 1,
     # the run keeps the error and flush reports it, or the signal is re-raised after the flush
-    "app/models/shopify_draft_sweep.rb" => 2
+    "app/models/shopify_draft_sweep.rb" => 2,
+    # the thread that reads a feed hands its error over as a value, and `get` raises it
+    "app/services/ics_fetcher.rb" => 1
   }.freeze
 end
 

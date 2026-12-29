@@ -19,7 +19,7 @@
     <%= t(".reported_by_html", name: tag.b(@name)) %>
     <% if @account %>
         <br />
-        <b><%= t(".account") %> </b> <%= @account.name %> (<%= @account.username %>, <%= @account.email %>)
+        <b><%= t(".account") %> </b> <%= DisplayUser.marked(@account.name, deleted: @account.deleted?) %> (<%= @account.username %>, <%= @account.email %>)
     <% end %>
     <% if @share_email %>
         <br />
@@ -27,6 +27,9 @@
     <% end %>
     <br />
     <%= t(".subject_line_html", subject: tag.b(@subject)) %> <br>
+    <% if @type_of_request %>
+        <%= t(".type_of_request", type: Help.request_type_label(@type_of_request)) %> <br>
+    <% end %>
     <%= @comments %>
 
     <% if @app_version.present? %>

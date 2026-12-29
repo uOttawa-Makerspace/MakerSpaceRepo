@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# A10 round 3 item 6: reader lookups by the MAC stored on rfids/lab sessions are
+# Reader lookups by the MAC stored on rfids/lab sessions are
 # case/separator-insensitive (they used to be exact PiReader.find_by matches).
 RSpec.describe Admin::UsersHelper, type: :helper do
   it "shows the location of a reader whose stored mac differs in case from the card's mac" do

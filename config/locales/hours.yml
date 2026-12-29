@@ -1,6 +1,7 @@
 en:
   hours:
     title: "Hours of Operation"
+    none_open: "No open hours available"
     disclaimer: "Schedules are subject to change at any time, without notice."
     day: "Day"
     from: "From %{time}"
@@ -23,6 +24,7 @@ en:
 fr:
   hours:
     title: "Heures d'Ouverture"
+    none_open: "Aucune heure d'ouverture disponible"
     disclaimer: "Les horaires sont susceptibles d'être modifiés à tout moment, sans préavis."
     day: "Jour"
     from: "À partir de %{time}"

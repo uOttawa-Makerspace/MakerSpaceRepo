@@ -150,7 +150,7 @@ RSpec.describe "Staff lists of people sorted by name", type: :request do
 
     it "lists the volunteers with hours by name, each once" do
       people = create_people(:volunteer_with_volunteer_program)
-      people.each { |volunteer| 2.times { create(:volunteer_hour, :not_processed, user_id: volunteer.id) } }
+      people.each { |volunteer| 2.times { create(:volunteer_hour, :approved1, user_id: volunteer.id) } }
       get volunteer_hour_per_user_volunteer_hours_path
       expect(response).to have_http_status(:ok)
       expect_profile_links_in_name_order(people)

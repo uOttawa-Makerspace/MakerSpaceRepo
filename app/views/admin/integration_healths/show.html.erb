@@ -1,0 +1,19 @@
+<% provide(:title, t('integration_health.title')) %>
+
+<section class="pb-4">
+  <h2 class="fw-bold py-3 text-center"><%= t('integration_health.title') %></h2>
+  <p class="text-center"><%= t('integration_health.intro') %></p>
+
+  <% @sections.each do |section, checks| %>
+    <h3 class="h5 mt-4"><%= t("integration_health.sections.#{section}") %></h3>
+    <% if checks.any? %>
+      <ul class="list-group">
+        <% checks.each do |check| %>
+          <%= render IntegrationHealthCheckComponent.new(check:) %>
+        <% end %>
+      </ul>
+    <% else %>
+      <p><%= t('integration_health.no_recurring_tasks') %></p>
+    <% end %>
+  <% end %>
+</section>

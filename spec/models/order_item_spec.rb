@@ -117,7 +117,10 @@ RSpec.describe OrderItem, type: :model do
     end
   end
 
-  describe "revoking and awarding a project badge" do
+  describe "revoking and awarding a project badge",
+           mutant_expression: %w[OrderItem#revoke OrderItem#award! OrderItem#project_items OrderItem#deactivate_badge
+                                 OrderItem#grant_badge OrderItem#other_awarded_items OrderItem#lock_order_and_items
+                                 OrderItem#lock_project_items] do
     let(:staff) { create(:user, :staff) }
     let(:buyer) { create(:user) }
     let(:item) do
@@ -189,6 +192,160 @@ RSpec.describe OrderItem, type: :model do
       orphan.save(validate: false)
       expect(orphan.revoke(staff)).to be(false)
       expect(orphan.errors[:order]).to be_present
+    end
+
+    # Another submission for the badge the item above was approved for.
+    def sibling(user: buyer, project: item.proficient_project, status: "Awarded")
+      order = create(:order, :completed, user_id: user.id)
+      create(:order_item, order: order, proficient_project: project, status: status)
+    end
+
+    it "keeps the badge while another approved item of the same user, training and level backs it" do
+      badge = item.proficient_project
+      same = create(:proficient_project, training: badge.training, level: badge.level)
+      sibling(project: same)
+
+      expect(item.revoke(staff)).to be(true)
+      expect(certification).to be_active
+    end
+
+    it "is not backed by another user's item, a cancelled order's, or one of another training or level" do
+      training = item.proficient_project.training
+      sibling(user: create(:user))
+      sibling.order.update_columns(cancelled_at: Time.current)
+      sibling(project: create(:proficient_project, training: training, level: "Advanced"))
+      sibling(project: create(:proficient_project, level: item.proficient_project.level))
+      sibling(status: "Waiting for approval")
+
+      expect(item.revoke(staff)).to be(true)
+      expect(certification).not_to be_active
+    end
+
+    it "leaves a badge that was given back alone when the revoked item is revoked again" do
+      item.revoke(staff)
+      certification.update!(active: true)
+
+      expect(item.revoke(staff)).to be(true)
+      expect(certification.reload).to be_active
+    end
+
+    it "refuses a second approval from a copy loaded before the first" do
+      waiting = sibling(project: create(:proficient_project), status: "Waiting for approval")
+      stale = OrderItem.find(waiting.id)
+      expect(waiting.award!(staff)).to be(true)
+
+      expect(stale.award!(staff)).to be(false)
+    end
+
+    it "leaves a badge demoted by hand with the reason it was given" do
+      certification.update!(active: false, demotion_reason: "safety", demotion_staff: staff)
+
+      expect(item.revoke(create(:user, :admin))).to be(true)
+      expect(certification.reload).to have_attributes(demotion_reason: "safety", demotion_staff: staff)
+    end
+
+    it "records who restored the badge when a revoked item is approved again" do
+      item.revoke(staff)
+      other_staff = create(:user, :staff)
+
+      expect(item.award!(other_staff)).to be(true)
+      expect(ProficientProjectSession.where(certification_id: certification.id).pluck(:user_id))
+        .to contain_exactly(staff.id, other_staff.id)
+    end
+
+    it "grants no badge when the approval cannot be saved" do
+      other = sibling(project: create(:proficient_project), status: "Waiting for approval")
+
+      expect { other.award!(staff, quantity: 0) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(Certification.for_projects(buyer.id, other.proficient_project.training_id, other.proficient_project.level))
+        .to be_empty
+      expect(other.reload.status).to eq("Waiting for approval")
+    end
+
+    it "leaves the item approved when the badge cannot be deactivated" do
+      # The database holds every certification to a level the model accepts, so the certification is made to fail
+      # its validation here instead.
+      allow_any_instance_of(Certification).to receive(:valid?) do |record, *|
+        record.errors.add(:level, :inclusion)
+        false
+      end
+
+      expect { item.revoke(staff) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(item.reload.status).to eq("Awarded")
+    end
+
+    it "refuses to approve or revoke the item of a cancelled order" do
+      waiting = sibling(project: create(:proficient_project), status: "Waiting for approval")
+      [item, waiting].each { |cancelled| cancelled.order.update_columns(cancelled_at: Time.current) }
+
+      expect(item.revoke(staff)).to be(false)
+      expect(item.errors).to be_added(:order, :cancelled)
+      expect(certification).to be_active
+      expect(item.reload.status).to eq("Awarded")
+
+      expect(waiting.award!(staff)).to be(false)
+      expect(waiting.errors).to be_added(:order, :cancelled)
+      expect(waiting.reload.status).to eq("Waiting for approval")
+    end
+
+    it "revokes an item approved again since the caller loaded it as revoked" do
+      item.revoke(staff)
+      stale = OrderItem.find(item.id)
+      item.award!(staff)
+
+      expect(stale.revoke(staff)).to be(true)
+      expect(OrderItem.where(id: item.id).pick(:status)).to eq("Revoked")
+      expect(certification).not_to be_active
+    end
+  end
+
+  describe "#charge" do
+    it "is the price of the item in whole CC" do
+      item = order.order_items.create!(proficient_project: project, quantity: 3)
+
+      expect(item.reload.charge).to eq(36).and be_an(Integer)
+    end
+
+    it "is nil for an item that can no longer be bought" do
+      item = order.order_items.create!(proficient_project: project, quantity: 1)
+      item.update_column(:quantity, 0)
+
+      expect(item.charge).to be_nil
+    end
+  end
+
+  describe "#paid_amount" do
+    it "is what was stored at checkout, fraction and all, whatever the project costs now" do
+      item = order.order_items.create!(proficient_project: project, quantity: 3)
+      project.update!(cc: 50)
+      expect(item.reload.paid_amount).to eq(36)
+
+      item.update_column(:total_price, BigDecimal("12.5"))
+      expect(item.paid_amount).to eq(BigDecimal("12.5"))
+    end
+
+    it "is nil for an old row that never stored one" do
+      item = order.order_items.create!(proficient_project: project, quantity: 3)
+      item.update_columns(total_price: nil, unit_price: nil)
+
+      expect(item.paid_amount).to be_nil
+    end
+  end
+
+  describe "#finalize" do
+    it "stores the unit price and the total when an item is added to a cart and when its quantity changes" do
+      item = order.order_items.create!(proficient_project: project, quantity: 3)
+      expect(OrderItem.where(id: item.id).pick(:unit_price, :total_price)).to eq([12, 36])
+
+      item.update!(quantity: 5)
+      expect(OrderItem.where(id: item.id).pick(:unit_price, :total_price)).to eq([12, 60])
+    end
+  end
+
+  describe "#awarded?" do
+    it "is true only for an approved item" do
+      expect(OrderItem.new(status: "Awarded").awarded?).to be(true)
+      expect(OrderItem.new(status: "Revoked").awarded?).to be(false)
     end
   end
 end

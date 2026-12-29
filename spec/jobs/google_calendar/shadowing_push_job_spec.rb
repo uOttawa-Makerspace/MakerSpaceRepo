@@ -83,4 +83,29 @@ RSpec.describe GoogleCalendar::ShadowingPushJob, type: :job do
     perform_enqueued_jobs(only: described_class) { described_class.perform_later(shift.id) }
     expect(GoogleCalendar::PendingChange.count).to eq(1)
   end
+
+  describe "run twice" do
+    let!(:google_calls) { [] }
+
+    before do
+      GoogleCalendar::PendingChange.ask_shadow_push(shift.id)
+      created = []
+      allow(service).to receive(:insert_event) do |calendar_id, event, options|
+        google_calls << ["insert_event", calendar_id, event.to_h, options]
+        expect(event.id).to eq(shift.reload.event_id)
+        raise Google::Apis::ClientError.new("duplicate", status_code: 409) if created.include?(event.id)
+
+        created << event.id
+        double(status: "confirmed")
+      end
+      allow(service).to receive(:get_event).and_return(double(status: "confirmed"))
+    end
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { described_class.perform_now(shift.id) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(GoogleCalendar::PendingChange, ShadowingHour) } }
+      let(:outside_writes) { -> { google_calls } }
+      let(:repeat_reason) { "the event is created under the shift's own id: a repeat gets 409, not a second event" }
+    end
+  end
 end

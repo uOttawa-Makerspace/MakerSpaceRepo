@@ -24,7 +24,7 @@ RSpec.describe RequireTraining, type: :model do
     it "names a missing task before a missing training" do
       rt = RequireTraining.new
       expect(rt).not_to be_valid
-      expect(rt.errors.full_messages).to eq(["Volunteer task must exist", "Training A training must be selected"])
+      expect(rt.errors.full_messages).to eq(["Volunteer task must exist", "A training must be selected"])
     end
 
     it "requires a volunteer task" do
@@ -57,8 +57,8 @@ RSpec.describe RequireTraining, type: :model do
 
   describe "messages for a missing training" do
     {
-      en: ["Training A training must be selected"],
-      fr: ["Training Une formation doit être sélectionnée"]
+      en: ["A training must be selected"],
+      fr: ["Une formation doit être sélectionnée"]
     }.each do |locale, messages|
       it "asks for a training in #{locale}" do
         record = RequireTraining.new(volunteer_task: create(:volunteer_task))

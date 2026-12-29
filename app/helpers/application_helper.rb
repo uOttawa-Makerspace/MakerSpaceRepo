@@ -8,15 +8,43 @@ module ApplicationHelper
     ImageVariants.at_size(image, variant)
   end
 
+  FORM_PAGE_ACTIONS = { "create" => "new", "update" => "edit" }.freeze
+
+  # The path of the page being shown, for something that comes back to it. A page drawn by a refused create or update
+  # is at the address the form was sent to, which answers no visit, so it is the form's own page when there is one.
+  def shown_page_path
+    return request.path if request.get? || request.head?
+
+    form_page_path || request.path
+  end
+
+  # The new or edit page behind a create or update, nil when the action is neither or the page has no route.
+  def form_page_path
+    page = FORM_PAGE_ACTIONS[action_name]
+    url_for(request.path_parameters.except(:format).merge(action: page, only_path: true)) if page
+  rescue ActionController::UrlGenerationError
+    nil
+  end
+
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
-  # pickers; see app/javascript/src/page_locale.js). Rendered as data attributes of the layout's <html> element.
+  # pickers; see app/javascript/src/page_locale.js) and what a form says while its files upload and why
+  # the editor refuses a pasted file (see app/javascript/src/direct_uploads.js). Rendered as data
+  # attributes of the layout's <html> element.
   def request_text_attributes
     {
       data: {
         request_failed: t("errors.generic.request_failed"),
         request_network: t("errors.generic.network"),
         request_copy_failed: t("errors.generic.copy_failed"),
+        upload_uploading: t("uploads.uploading"),
+        upload_saving: t("uploads.saving"),
+        upload_uploaded: t("uploads.uploaded"),
+        upload_failed: t("uploads.failed"),
+        upload_too_big: t("uploads.too_big"),
+        upload_images_only: t("uploads.images_only"),
+        upload_image_too_big: t("uploads.image_too_big"),
+        upload_no_images: t("uploads.no_images"),
         widget_texts: t("widgets")
       }
     }
@@ -31,6 +59,10 @@ module ApplicationHelper
       year: date.year)
   end
 
+  # The sort key of a date cell (data-sort-as): UTC ISO 8601, because the keys are compared as text.
+  # Nil without a date.
+  def date_sort_key(time) = time&.utc&.iso8601
+
   # The year-of-study choices 1 to 10 for a profile form, plus the user's current
   # year when it is another value (such as Alumni), so saving another field does
   # not blank it.
@@ -43,7 +75,7 @@ module ApplicationHelper
 
   # Keys that are not about who is signed in and must survive the session
   # reset done on sign-in (sign-out keeps only the locale).
-  SESSION_KEYS_KEPT_ON_SIGN_IN = %w[locale authorized_repo_ids selected_dates order_id].freeze
+  SESSION_KEYS_KEPT_ON_SIGN_IN = ["locale", RepositoryUnlocks::SESSION_KEY.to_s, "order_id"].freeze
 
   # Every login path (HTML, JSON, SAML) goes through here, so the refusals live
   # here: a lock still in effect (refused only for the correct password, which is
@@ -56,7 +88,11 @@ module ApplicationHelper
     @sign_in_refusal = result.refusal
     user = result.user
     unless user.nil?
+      # Lists belong to one member; a visitor who signs in keeps theirs.
+      another_member = session.fetch(:user_id, user.id) != user.id
+      cookies.delete(:recently_viewed) if another_member
       kept = session.to_hash.slice(*SESSION_KEYS_KEPT_ON_SIGN_IN)
+      kept.delete(RepositoryUnlocks::SESSION_KEY.to_s) if another_member
       reset_session # new session id on privilege change (session fixation)
       kept.each { |key, value| session[key] = value }
       session[:user_id] = user.id
@@ -67,15 +103,17 @@ module ApplicationHelper
     user
   end
 
-  # " or wait 5 minutes" for a timed (brute-force) lockout (see CredentialAuthenticator).
-  def lock_wait_suffix(user, verb = "wait")
-    CredentialAuthenticator.lock_wait_suffix(user, verb)
+  # " or wait 5 minutes" in the page's language, for the refusals the sign-in pages show.
+  def page_lock_wait(user)
+    wait = CredentialAuthenticator.lock_wait(user)
+    wait ? I18n.t("sessions.refusals.or_wait", time: wait) : ""
   end
 
   def sign_out
     locale = session[:locale]
     reset_session
     session[:locale] = locale if locale
+    cookies.delete(:recently_viewed) # the next person at this computer starts their own list
     reset_auth_memo
   end
 
@@ -85,13 +123,20 @@ module ApplicationHelper
     @user ||= User.new
   end
 
+  # The signed-in user if this request already looked them up (session or token), else nil. Never looks them up:
+  # no query and no change to the session. Error reporting reads it (RecordedError).
+  def loaded_user
+    @session_user || @jwt_user
+  end
+
   # The cookie-session user, or nil. A session that is idle-expired (72h), whose
   # stored token_version no longer matches the user's (password changed/reset
   # elsewhere; a session without the key is version 0), or whose user was
   # deactivated is ended (SessionAuthenticator.valid_for?). A valid
   # session's idle window is extended here, whatever the controller, but only by
   # real user activity (user_activity?): background polling must not keep an
-  # abandoned tab signed in forever.
+  # abandoned tab signed in forever. An admin's previewed role (RolePreview) is
+  # applied here, so it holds for the cookie session only, never for a Bearer token.
   def session_user
     return @session_user if defined?(@session_user)
 
@@ -101,7 +146,7 @@ module ApplicationHelper
     user = User.find_by(id: session[:user_id])
     if SessionAuthenticator.valid_for?(session, user)
       SessionAuthenticator.touch(session) if user_activity?
-      @session_user = user
+      @session_user = RolePreview.apply(session, user)
     else
       sign_out
     end
@@ -131,23 +176,15 @@ module ApplicationHelper
       request.headers["Turbo-Frame"].blank?
   end
 
-  ROLE_FLAGS = %i[admin? staff? volunteer? dev_program?].freeze
-
   # One of the current user's role flags, read at most once per request and only if
-  # asked for (volunteer? and dev_program? are queries). The per-user caches (the
-  # home page fragments, the announcements bar) key on them, so a promotion,
-  # demotion or program join changes what is rendered at once, not after the
-  # fragment's expiry.
+  # asked for (volunteer? and dev_program? are queries). The announcements bar's cache
+  # keys on them, so a promotion or demotion changes what is rendered at once, not
+  # after the entry's expiry.
   def role_flag(name)
     @role_flags ||= {}
     return @role_flags[name] if @role_flags.key?(name)
 
     @role_flags[name] = current_user.public_send(name)
-  end
-
-  # [admin?, staff?, volunteer?, dev_program?] of the current user.
-  def current_role_flags
-    ROLE_FLAGS.map { |name| role_flag(name) }
   end
 
   def current_user_volunteer?

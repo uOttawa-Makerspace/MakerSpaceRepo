@@ -1,0 +1,38 @@
+<section class="card h-100" id="inspection-memberships" aria-labelledby="inspection-memberships-heading">
+  <h2 class="card-header h5" id="inspection-memberships-heading"><%= t('.heading') %></h2>
+  <div class="card-body">
+    <p>
+      <% if covered_until %>
+        <%= render BadgeComponent.new(t('.covered'), kind: :success) %>
+        <%= t('.covered_until', date: admin_time(covered_until)) %>
+      <% else %>
+        <%= render BadgeComponent.new(t('.not_covered'), kind: :neutral) %>
+      <% end %>
+    </p>
+    <% if memberships.any? %>
+      <p class="mb-1"><%= t('.latest', count: total, shown: memberships.size) %></p>
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th scope="col"><%= t('.tier') %></th>
+            <th scope="col"><%= t('.status') %></th>
+            <th scope="col"><%= t('.starts') %></th>
+            <th scope="col"><%= t('.ends') %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% memberships.each do |membership| %>
+            <tr>
+              <td><%= membership.membership_title %></td>
+              <td><%= render MembershipStatusBadgeComponent.new(membership: membership) %></td>
+              <td><%= admin_time(membership.start_date) %></td>
+              <td><%= admin_time(membership.end_date) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p class="mb-0"><%= t('.none') %></p>
+    <% end %>
+  </div>
+</section>

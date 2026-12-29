@@ -21,6 +21,8 @@ RSpec.describe ApplicationHelper do
         @session.clear
       end
 
+      def cookies = @cookies ||= {}
+
       attr_writer :headers
 
       def request
@@ -50,6 +52,44 @@ RSpec.describe ApplicationHelper do
     expect(host.signed_in?).to be(true)
     expect(host.current_user).to eq(second)
     expect(host.session[:user_id]).to eq(second.id)
+  end
+
+  it "drops the recently opened projects when another member signs in" do
+    host.session[:user_id] = first.id
+    host.cookies[:recently_viewed] = "list"
+
+    host.sign_in(second.username, password)
+
+    expect(host.cookies).not_to have_key(:recently_viewed)
+  end
+
+  it "keeps the recently opened projects of a visitor, of the same member, and after a refusal" do
+    host.cookies[:recently_viewed] = "list"
+
+    host.sign_in(second.username, password)
+    host.sign_in(second.username, password)
+    host.sign_in(first.username, "wrong")
+
+    expect(host.cookies[:recently_viewed]).to eq("list")
+  end
+
+  it "starts a new list of opened projects when another member signs in" do
+    host.session[:user_id] = first.id
+    host.session[:unlocked_repositories] = [[1, "digest"]]
+
+    host.sign_in(second.username, password)
+
+    expect(host.session[:unlocked_repositories]).to be_nil
+  end
+
+  it "keeps the list of opened projects of a visitor, of the same member, and after a refusal" do
+    host.session[:unlocked_repositories] = [[1, "digest"]]
+
+    host.sign_in(second.username, password)
+    host.sign_in(second.username, password)
+    host.sign_in(first.username, "wrong")
+
+    expect(host.session[:unlocked_repositories]).to eq([[1, "digest"]])
   end
 
   it "a failed sign_in leaves the memoized user alone" do

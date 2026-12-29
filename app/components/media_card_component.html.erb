@@ -1,0 +1,18 @@
+<div class="media-card card h-100 shadow">
+  <% if image %>
+    <%= image_tag image, alt: "", class: "media-card-picture card-img-top border-bottom object-fit-cover", loading: "lazy" %>
+  <% else %>
+    <%= helpers.vite_image_tag self.class::PLACEHOLDER, alt: "", class: "media-card-picture card-img-top border-bottom object-fit-contain p-4" %>
+  <% end %>
+  <div class="card-body py-2 d-flex flex-column">
+    <%= content_tag heading, class: "media-card-title fs-5 fw-bolder lh-base mb-0" do %>
+      <%= link_to title, href, class: "stretched-link text-reset text-decoration-none" %>
+    <% end %>
+    <% if text.present? %>
+      <p class="media-card-text mb-auto"><%= text %></p>
+    <% end %>
+  </div>
+  <% if footer? %>
+    <div class="media-card-footer card-footer d-flex flex-wrap column-gap-2"><%= footer %></div>
+  <% end %>
+</div>

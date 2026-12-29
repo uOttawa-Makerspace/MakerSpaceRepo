@@ -25,10 +25,25 @@ RSpec.describe FieldErrorMarkup do
       .to eq("class" => "is-invalid", "aria-describedby" => "user_name_error")
   end
 
-  it "joins several messages in one feedback" do
-    user.errors.add(:name, "is reserved")
-    html = Nokogiri::HTML5.fragment(view.text_field(:user, :name, object: user))
-    expect(html.css(".invalid-feedback").map(&:text)).to eq(["is too long, is reserved"])
+  def feedback_markup
+    Nokogiri::HTML5.fragment(view.text_field(:user, :name, object: user)).css(".invalid-feedback").map(&:inner_html)
+  end
+
+  it "shows one message as it is" do
+    expect(feedback_markup).to eq(["is too long"])
+  end
+
+  it "puts two fragments on their own lines, saying a repeated one once and skipping a blank one" do
+    ["is reserved", "is too long", ""].each { |message| user.errors.add(:name, message) }
+
+    expect(feedback_markup).to eq(["is too long<br>is reserved"])
+  end
+
+  it "puts two whole sentences on their own lines" do
+    user.errors.clear
+    ["Please enter your name.", "The name is taken."].each { |message| user.errors.add(:name, message) }
+
+    expect(feedback_markup).to eq(["Please enter your name.<br>The name is taken."])
   end
 
   it "marks a field without an id as invalid and shows its messages, with nothing to link them" do

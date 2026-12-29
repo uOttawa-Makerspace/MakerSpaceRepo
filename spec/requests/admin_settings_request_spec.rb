@@ -195,6 +195,19 @@ RSpec.describe "Admin settings", type: :request, mutant_expression: "Admin::Sett
       expect(flash[:notice]).to eq("Course removed successfully")
     end
 
+    it "asks for a course when the rename or remove form is sent without one, in English and French" do
+      [["en", "Please select a course."], ["fr", "Veuillez choisir un cours."]].each do |locale, message|
+        [
+          -> { patch rename_course_admin_settings_path, params: { id: "", name: "Renamed", locale: locale } },
+          -> { delete remove_course_admin_settings_path, params: { id: "", locale: locale } }
+        ].each do |send_form|
+          expect(&send_form).not_to(change { CourseName.order(:id).pluck(:name) })
+          expect(response).to redirect_to(admin_settings_path)
+          expect(flash[:alert]).to eq(message)
+        end
+      end
+    end
+
     it "404s for an unknown course id" do
       delete remove_course_admin_settings_path, params: { id: 0 }
       expect(response).to have_http_status(:not_found)

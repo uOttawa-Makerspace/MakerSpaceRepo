@@ -181,13 +181,8 @@ multiple_writes:
     }
   - {
       file: app/models/locker_option.rb,
-      method: "LockerOption.locker_product_link=",
-      reason: "setting row created then valued; idempotent, rerun safe",
-    }
-  - {
-      file: app/models/locker_option.rb,
-      method: "LockerOption.lockers_enabled=",
-      reason: "setting row created then valued; idempotent, rerun safe",
+      method: "LockerOption.store_setting",
+      reason: "the insert only adds the row when missing, with no value, which reads the same as no row; the value is one update after it",
     }
   - {
       file: app/models/order.rb,
@@ -245,6 +240,16 @@ multiple_writes:
       reason: "runs inside the shop order applier's transaction",
     }
   - {
+      file: app/models/setting.rb,
+      method: "Setting.claim",
+      reason: "the insert only adds the row when missing, with no value, which reads the same as no row; the claim is one conditional update",
+    }
+  - {
+      file: app/models/setting.rb,
+      method: "Setting.swap",
+      reason: "the insert only adds the row when missing, with no value, which reads the same as no row; the move is one conditional update",
+    }
+  - {
       file: app/models/sub_space_booking/status_check.rb,
       method: "SubSpaceBooking::StatusCheck.settle_one",
       reason: "only called inside the transaction of settle!",
@@ -273,6 +278,11 @@ multiple_writes:
       file: app/models/volunteer_task.rb,
       method: "VolunteerTask#create_certifications",
       reason: "only called inside the transaction of update_from_form",
+    }
+  - {
+      file: app/services/bulk_mail_run.rb,
+      method: "BulkMailRun#reset",
+      reason: "a forced rerun: the insert only adds the row when missing, and a stop before the update leaves the progress as it was",
     }
   - {
       file: app/services/scorm_extractor.rb,

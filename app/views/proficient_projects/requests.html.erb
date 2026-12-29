@@ -4,16 +4,16 @@
   <% if @order_item_waiting_for_approval.present? %>
     <table class="text-center table-striped staff-newly-signed-up-users-table mb-5 table" id="prof-proj-requests">
     <thead class="table-primary">
-      <th>User <span onclick="sortTable('staff-newly-signed-up-users-table', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th>Title <span onclick="sortTable('staff-newly-signed-up-users-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th>Submission Date <span onclick="sortTable('staff-newly-signed-up-users-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th>User Comments <span onclick="sortTable('staff-newly-signed-up-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th>Attached Files <span onclick="sortTable('staff-newly-signed-up-users-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+      <th>User</th>
+      <th>Title</th>
+      <th>Submission Date</th>
+      <th>User Comments</th>
+      <th>Attached Files</th>
       <th>Actions</th>
     </thead>
       <% @order_item_waiting_for_approval.each do |oi| %>
         <tr>
-          <td><%= link_to oi.order.user.username, user_path(oi.order.user.username) %></td>
+          <td><%= staff_user_link(oi.order.display_user, attribute: :username) %></td>
           <td><%= link_to oi.proficient_project.title, oi.proficient_project %></td>
           <td><%= oi.updated_at.strftime('%Y/%m/%d') %></td>
           <td><%= sanitize(oi.user_comments.to_s.truncate(120)) %></td>

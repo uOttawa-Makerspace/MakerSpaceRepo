@@ -53,6 +53,7 @@ export const EVENT_MODAL_HTML = `
     <input type="hidden" name="event[utc_end_time]" id="utc_end_time">
     <input type="hidden" name="event[recurrence_rule]" id="recurrence_rule_field">
     <input type="hidden" name="keep_series_times" id="keep_series_times" value="1" disabled>
+    <input type="hidden" class="occurrence_start" name="start_date">
     <input type="hidden" name="event[space_id]" value="7">
     <div id="accordion"><div class="collapse"></div></div>
     <input type="text" name="event[title]" id="title">
@@ -116,6 +117,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
     <input type="hidden" id="utc_end_time" ${T("utcEnd")}>
     <input type="hidden" id="recurrence_rule_field" ${T("ruleField")}>
     <input type="hidden" name="keep_series_times" id="keep_series_times" value="1" disabled ${T("keepTimes")}>
+    <input type="hidden" name="start_date" ${T("occurrenceStart")}>
     <div id="accordion"><div class="collapse" ${T("collapse")}></div></div>
     <input type="text" id="title" ${T("titleField")}>
     <textarea id="description" ${T("descriptionField")}></textarea>
@@ -127,8 +129,8 @@ export const UNAVAILABILITY_MODAL_HTML = `
     </div>
   </form>
   <div id="delete_forms" style="display: none" ${T("deleteChoices")}>
-    <form id="delete_single_form" action="#" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("deleteStartDate")}></form>
-    <form id="delete_following_form" action="#" data-repeating-only="true" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("deleteStartDate")}></form>
+    <form id="delete_single_form" action="#" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("occurrenceStart")}></form>
+    <form id="delete_following_form" action="#" data-repeating-only="true" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("occurrenceStart")}></form>
     <form id="delete_all_form" action="#" data-repeating-only="true" ${T("deleteForm")}></form>
   </div>
 </div>

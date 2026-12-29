@@ -4,10 +4,11 @@ RSpec.describe ShadowingHour, type: :model do
   it { should belong_to(:user).without_validating_presence }
   it { should belong_to(:space).without_validating_presence }
 
-  describe "times" do
+  describe "times", mutant_expression: "ShadowingHour#times_required?" do
     let(:start_time) { Time.zone.parse("2030-01-07 10:00") }
 
     it "are both required on a new row" do
+      expect(ShadowingHour.new).not_to be_valid
       expect(ShadowingHour.new(end_time: start_time)).not_to be_valid
       expect(ShadowingHour.new(start_time: start_time)).not_to be_valid
       expect(ShadowingHour.new(start_time: start_time, end_time: start_time + 1.hour)).to be_valid
@@ -52,7 +53,7 @@ RSpec.describe ShadowingHour, type: :model do
       allow(Google::Apis::CalendarV3::CalendarService).to receive(:new).and_return(service)
     end
 
-    describe ".create_event" do
+    describe ".create_event", mutant_expression: "ShadowingHour.create_event" do
       it "inserts a '<name> Shadowing' event in the makerspace calendar with no attendees under test" do
         expect(service).to receive(:insert_event) do |calendar_id, event, opts|
           expect(calendar_id).to eq(calendars[:makerspace])
@@ -77,7 +78,7 @@ RSpec.describe ShadowingHour, type: :model do
       end
     end
 
-    describe ".get_event" do
+    describe ".get_event", mutant_expression: "ShadowingHour.get_event" do
       it "reads the makerspace calendar for the makerspace, in any case" do
         expect(service).to receive(:get_event).with(calendars[:makerspace], "e1").and_return(:found)
         expect(ShadowingHour.get_event("e1", "MakerSpace")).to eq(:found)
@@ -89,7 +90,12 @@ RSpec.describe ShadowingHour, type: :model do
       end
     end
 
-    describe "#publish_to_calendar" do
+    describe "#publish_to_calendar",
+      mutant_expression: [
+        "ShadowingHour#publish_to_calendar", "ShadowingHour#create_calendar_event",
+        "ShadowingHour#calendar_time", "ShadowingHour#calendar_ready?", "ShadowingHour#report_cancelled",
+        "ShadowingHour.create_event"
+      ] do
       let(:space) { create(:space, name: "Makerspace") }
       let(:shift) do
         create(:shadowing_hour, user: user, space: space, event_id: "abc123",
@@ -113,14 +119,24 @@ RSpec.describe ShadowingHour, type: :model do
         shift.publish_to_calendar
       end
 
-      it "counts an event Google already has under that id (409) as created, reading it from the shift's calendar" do
+      it "counts an event Google already has under that id (409) as created, reading it from the shift's calendar",
+        mutant_expression: [
+          "ShadowingHour#publish_to_calendar", "ShadowingHour#create_calendar_event",
+          "ShadowingHour#calendar_time", "ShadowingHour#calendar_ready?", "ShadowingHour#report_cancelled",
+          "ShadowingHour.create_event", "ShadowingHour.get_event"
+        ] do
         allow(service).to receive(:insert_event).and_raise(Google::Apis::ClientError.new("duplicate", status_code: 409))
         expect(service).to receive(:get_event).with(calendars[:makerspace], "abc123").and_return(double(status: "confirmed"))
         expect(HandledError).not_to receive(:report)
         expect { shift.publish_to_calendar }.not_to raise_error
       end
 
-      it "reports once, and does not raise, when the id that exists belongs to an event removed by hand (409, cancelled)" do
+      it "reports once, and does not raise, when the id that exists belongs to an event removed by hand (409, cancelled)",
+        mutant_expression: [
+          "ShadowingHour#publish_to_calendar", "ShadowingHour#create_calendar_event",
+          "ShadowingHour#calendar_time", "ShadowingHour#calendar_ready?", "ShadowingHour#report_cancelled",
+          "ShadowingHour.create_event", "ShadowingHour.get_event"
+        ] do
         allow(service).to receive(:insert_event).and_raise(Google::Apis::ClientError.new("duplicate", status_code: 409))
         allow(service).to receive(:get_event).and_return(double(status: "cancelled"))
         expect(HandledError).to receive(:report).with(instance_of(RuntimeError), hash_including(shadowing_hour_id: shift.id)).once
@@ -142,7 +158,7 @@ RSpec.describe ShadowingHour, type: :model do
       end
     end
 
-    describe "#cancel" do
+    describe "#cancel", mutant_expression: ["ShadowingHour#cancel", "ShadowingHour.delete_event"] do
       let(:space) { create(:space, name: "Makerspace") }
       let!(:shift) { create(:shadowing_hour, user: user, space: space, event_id: "abc123") }
 
@@ -167,7 +183,7 @@ RSpec.describe ShadowingHour, type: :model do
       end
     end
 
-    describe ".delete_event" do
+    describe ".delete_event", mutant_expression: ["ShadowingHour.delete_event", "ShadowingHour.already_gone?"] do
       it "uses the makerspace calendar only for the exact name 'Makerspace' (case-sensitive)" do
         expect(service).to receive(:delete_event).with(calendars[:makerspace], "e1").and_return(:ok)
         expect(ShadowingHour.delete_event("e1", "Makerspace")).to eq(:ok)
@@ -212,5 +228,108 @@ RSpec.describe ShadowingHour, type: :model do
         ShadowingHour.delete_event("e1", "Makerspace")
       end
     end
+  end
+end
+
+# The calls to Google, faked at the service boundary.
+RSpec.describe ShadowingHour, "the Google client", type: :model do
+  let(:authorization) { instance_double(Google::Auth::ServiceAccountCredentials) }
+  let(:service) { instance_double(Google::Apis::CalendarV3::CalendarService, :authorization= => nil) }
+  let(:user) { create(:user, :staff, name: "Vera", email: "vera@example.test") }
+  let(:space) { create(:space, name: "Makerspace") }
+  let(:calendars) { Rails.application.credentials[:test][:calendar] }
+
+  before do
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorization)
+    allow(Google::Apis::CalendarV3::CalendarService).to receive(:new).and_return(service)
+  end
+
+  it "signs in as the service account", mutant_expression: "ShadowingHour.authorizer" do
+    expect(described_class.authorizer).to be(authorization)
+  end
+
+  it "signs each call with that account before making it",
+    mutant_expression: [
+      "ShadowingHour.create_event", "ShadowingHour.get_event", "ShadowingHour.delete_event"
+    ] do
+    signed = []
+    allow(service).to receive(:authorization=) { |value| signed << value }
+    allow(service).to receive_messages(insert_event: :made, get_event: :read, delete_event: :deleted)
+
+    expect(described_class.create_event("2030-05-06T09:00:00", "2030-05-06T11:00:00", user, "makerspace")).to eq(:made)
+    expect(described_class.get_event("e1", "makerspace")).to eq(:read)
+    expect(described_class.delete_event("e1", "Makerspace")).to eq(:deleted)
+    expect(signed).to eq([authorization] * 3)
+  end
+
+  it "invites the volunteer outside the test environment", mutant_expression: "ShadowingHour.create_event" do
+    allow(Rails.env).to receive(:test?).and_return(false)
+    sent = nil
+    allow(service).to receive(:insert_event) { |_calendar, event, _options| sent = event }
+
+    described_class.create_event("2030-05-06T09:00:00", "2030-05-06T11:00:00", user, "makerspace")
+
+    expect(sent.attendees.map(&:email)).to eq(["vera@example.test"])
+    expect([sent.start.date_time, sent.end.date_time, sent.end.time_zone])
+      .to eq(["2030-05-06T09:00:00", "2030-05-06T11:00:00", "America/Toronto"])
+  end
+
+  describe "#cancel", mutant_expression: ["ShadowingHour#cancel", "ShadowingHour.delete_event"] do
+    it "removes the event under the id and space the row has now, not the ones read earlier" do
+      shift = create(:shadowing_hour, user: user, space: space, event_id: "old")
+      stale = described_class.find(shift.id)
+      shift.update!(event_id: "new", space: create(:space, name: "Brunsfield Centre"))
+
+      expect(service).to receive(:delete_event).with(calendars[:brunsfield], "new")
+
+      expect(stale.cancel).to eq(:removed)
+    end
+  end
+
+  it "reports a failed delete with where it happened and the event", mutant_expression: "ShadowingHour.delete_event" do
+    allow(service).to receive(:delete_event).and_raise(Google::Apis::ClientError.new("refused", status_code: 403))
+    expect(Rails.error).to receive(:report)
+      .with(instance_of(Google::Apis::ClientError), handled: true, severity: :error,
+            context: { source: "shadowing_hour.delete_event", event_id: "e1" })
+
+    expect(described_class.delete_event("e1", "Makerspace")).to eq("error")
+  end
+
+  it "reports a delete that could not reach Google the same way", mutant_expression: "ShadowingHour.delete_event" do
+    allow(service).to receive(:delete_event).and_raise(Faraday::ConnectionFailed, "down")
+    expect(Rails.error).to receive(:report)
+      .with(instance_of(Faraday::ConnectionFailed), handled: true, severity: :error,
+            context: { source: "shadowing_hour.delete_event", event_id: "e1" })
+
+    expect(described_class.delete_event("e1", "Makerspace")).to eq("error")
+  end
+
+  it "says which shift's event Google reports cancelled",
+    mutant_expression: [
+      "ShadowingHour#report_cancelled", "ShadowingHour#create_calendar_event",
+      "ShadowingHour#publish_to_calendar"
+    ] do
+    shift = create(:shadowing_hour, user: user, space: space, event_id: "abc")
+    allow(service).to receive(:insert_event).and_raise(Google::Apis::ClientError.new("duplicate", status_code: 409))
+    allow(service).to receive(:get_event).and_return(Google::Apis::CalendarV3::Event.new(status: "cancelled"))
+    reported = nil
+    allow(Rails.error).to receive(:report) { |error, **options| reported = [error.message, options[:context]] }
+
+    shift.publish_to_calendar
+
+    expect(reported).to eq(["Google Calendar reports the shadowing shift's event cancelled",
+                            { source: "shadowing_hour.publish_to_calendar", shadowing_hour_id: shift.id }])
+  end
+
+  it "puts nothing on the calendar for a shift without an end",
+    mutant_expression: [
+      "ShadowingHour#calendar_ready?", "ShadowingHour#create_calendar_event",
+      "ShadowingHour#publish_to_calendar"
+    ] do
+    shift = create(:shadowing_hour, user: user, space: space)
+    shift.update_columns(end_time: nil) # an older row
+    expect(service).not_to receive(:insert_event)
+
+    shift.reload.publish_to_calendar
   end
 end

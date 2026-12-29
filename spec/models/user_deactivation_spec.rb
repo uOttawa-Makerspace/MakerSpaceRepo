@@ -6,7 +6,8 @@ require "rails_helper"
 # (attr_readonly): they bump token_version in the same UPDATE, and deactivation keeps the
 # last usable admin. The legacy `active` column (2021-22 dormancy snapshot) is never read
 # or written by any of it.
-RSpec.describe User, "#deactivated_at" do
+RSpec.describe User, "#deactivated_at",
+  mutant_expression: ["User#deactivate!", "User#reactivate!", "User#change_deactivation!"] do
   let(:user) { create(:user, :regular_user) }
 
   def legacy_inactive!(*users)
@@ -52,7 +53,8 @@ RSpec.describe User, "#deactivated_at" do
     end
   end
 
-  describe "#deactivate!" do
+  describe "#deactivate!",
+    mutant_expression: ["User#deactivate!", "User#change_deactivation!", "User.guarding_last_admin!"] do
     it "sets deactivated_at and bumps token_version in one UPDATE, without writing active" do
       version = user.token_version
       expect { expect(user.deactivate!).to be(true) }.not_to(change { User.find(user.id).active })

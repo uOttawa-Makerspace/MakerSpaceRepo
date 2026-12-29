@@ -75,7 +75,7 @@ class Admin::EventsController < AdminAreaController
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    removals = Event.destroy_drafts!(space_id, @view_start..@view_end)
+    removals = Event.destroy_drafts!(space_id, @shown_starts)
     removals.each { |copy| Event.remove_from_google_later(copy) }
     redirect_back(fallback_location: admin_calendar_index_path,
       notice: "#{removals.size} draft event(s) deleted. Any recurring events were untouched and must be deleted separately.")
@@ -112,7 +112,7 @@ class Admin::EventsController < AdminAreaController
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user)
+    published, failed = Event.publish_drafts(space_id, @shown_starts, by: current_user)
     published.each(&:push_to_google_later)
     if failed.any?
       redirect_back(fallback_location: admin_calendar_index_path, alert: publish_range_alert(failed))
@@ -137,7 +137,7 @@ class Admin::EventsController < AdminAreaController
   end
 
   def publish_failure(event)
-    "#{event.title.presence || "Event ##{event.id}"} (#{event.errors.full_messages.to_sentence})"
+    "#{event.title.presence || "Event ##{event.id}"} (#{ErrorSentences.of(event)})"
   end
 
   # Copies the published, non-recurring events of the space in the range to drafts starting on the new date;
@@ -181,9 +181,9 @@ class Admin::EventsController < AdminAreaController
   end
 
   def parse_view_range
-    @view_start = parse_view_time(params[:view_start_date])
-    @view_end = parse_view_time(params[:view_end_date])
-    return if @view_start && @view_end
+    from = parse_view_time(params[:view_start_date])
+    to = parse_view_time(params[:view_end_date])
+    return @shown_starts = CalendarWindow.starts(from, to) if from && to
 
     redirect_back(fallback_location: admin_calendar_index_path, alert: t("admin_events.dates_required"))
   end
@@ -200,19 +200,30 @@ class Admin::EventsController < AdminAreaController
     RecurrenceRule.new(@event.recurrence_rule, @event.start_time)
   end
 
-  # Excludes the occurrence from the series and creates it as its own event, in one transaction (Event#split_occurrence!),
-  # so a refusal leaves the series and its events as they were. Both are pushed to Google once it has committed.
-  # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
+  # Excludes the occurrence the dialog was opened on from the series and creates it as its own event.
   def update_this_occurrence
-    excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?)
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
+    opened = opened_occurrence_start
+    excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?, opened: opened)
+    return refuse_gone_occurrence unless excluded
+
     replacement = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
                             recurrence_rule: nil, created_by_id: current_user.id)
-    raise ActiveRecord::RecordInvalid, replacement unless replacement.valid?
+    split_off(replacement, excluded, opened)
+  end
 
+  # The series and the replacement are written in one transaction (Event#split_occurrence!), so a refusal leaves the
+  # series and its events as they were. Both are pushed to Google once it has committed.
+  # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
+  def split_off(replacement, excluded, opened)
+    replacement.validate!
+    split = nil
     saved = refusing_invalid("failed_saves.event_update") do
-      @event.split_occurrence!(series_rule.appending_exdate(excluded), replacement, staff_ids, by: current_user)
+      split = @event.split_occurrence!(excluded, replacement, staff_ids, by: current_user, opened: opened)
     end
     return unless saved
+    return refuse_gone_occurrence unless split
 
     @event.push_to_google_later
     replacement.push_to_google_later
@@ -245,8 +256,9 @@ class Admin::EventsController < AdminAreaController
   end
 
   def shorten_event_series(notice, change)
-    @event.updated_by = current_user
-    return dialog_done(alert: t("admin_events.start_date_required")) unless shorten_series(@event, change)
+    unless shorten_series(@event, change, updated_by: current_user)
+      return dialog_done(alert: t("admin_events.start_date_required"))
+    end
 
     @event.push_to_google_later
     dialog_done(notice: notice)

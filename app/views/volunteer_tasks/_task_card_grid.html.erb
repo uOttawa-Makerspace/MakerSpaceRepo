@@ -28,9 +28,9 @@
             <!-- Header Badges -->
             <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
               <span class="badge bg-body-secondary text-body-secondary border text-uppercase"><%= task_category_name(vt.category, vt.category.capitalize) %></span>
-              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+              <%= render BadgeComponent.new(kind: :warning, look: :soft) do %>
                 <i class="fa-solid fa-location-dot me-1"></i><%= vt.space.try(:name)&.capitalize || t('volunteer_area.shared.general') %>
-              </span>
+              <% end %>
             </div>
 
             <!-- Title -->
@@ -57,7 +57,7 @@
                   <% end %>
                 </div>
               <% else %>
-                <span class="badge bg-success-subtle text-success border border-success-subtle"><%= t('volunteer_area.tasks.card.no_certifications_required') %></span>
+                <%= render BadgeComponent.new(t('volunteer_area.tasks.card.no_certifications_required'), kind: :success, look: :soft) %>
               <% end %>
             </div>
           </div>
@@ -68,7 +68,8 @@
               <div class="text-truncate me-2">
                 <span class="text-body-secondary"><%= t('volunteer_area.tasks.card.staff') %></span>
                 <% if responsible_staff.present? %>
-                  <strong class="text-body"><%= responsible_staff.first.user.name.titleize %></strong>
+                  <% person = responsible_staff.first.display_user %>
+                  <strong class="text-body"><%= viewer_user_label(person) { staff_user_name(person) } %></strong>
                 <% else %>
                   <span class="text-body-secondary">-</span>
                 <% end %>
@@ -79,13 +80,13 @@
                     <i class="fa fa-check me-1"></i> <%= t('volunteer_area.shared.completed') %>
                   </span>
                 <% elsif assigned_volunteers.present? %>
-                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1">
+                  <%= render BadgeComponent.new(kind: :warning, look: :soft, padding: :medium) do %>
                     <i class="fa fa-user me-1"></i> <%= t('volunteer_area.tasks.card.assigned', count: assigned_volunteers.count) %>
-                  </span>
+                  <% end %>
                 <% else %>
-                  <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                  <%= render BadgeComponent.new(kind: :success, look: :soft, padding: :medium) do %>
                     <i class="fa fa-unlock me-1"></i> <%= t('volunteer_area.shared.available') %>
-                  </span>
+                  <% end %>
                 <% end %>
               </div>
             </div>

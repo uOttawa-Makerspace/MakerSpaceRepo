@@ -4,7 +4,10 @@ require "rails_helper"
 
 # Real second connections, deterministic interleavings (no sleeps for ordering:
 # the main thread waits until Postgres reports the other backend blocked on a lock).
-RSpec.describe ApiRefreshToken, "concurrency", type: :model do
+RSpec.describe ApiRefreshToken, "concurrency", type: :model,
+                                 mutant_expression: ["ApiRefreshToken", "ApiRefreshToken#rotate!",
+                                                     "ApiRefreshToken.lock_family!", "ApiRefreshToken.revoke_family!",
+                                                     "ApiRefreshToken.revoke_all_for!"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).

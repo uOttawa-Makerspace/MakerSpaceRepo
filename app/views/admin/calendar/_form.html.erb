@@ -113,6 +113,8 @@
                     <%= f.hidden_field :recurrence_rule, id: "recurrence_rule_field" %>
                     <%= hidden_field_tag :keep_series_times, "1", id: "keep_series_times", disabled: true %>
                     <%= f.hidden_field :space_id, value: @space_id %>
+                    <%# The occurrence the dialog was opened on, for "update this"; filled like the delete forms' %>
+                    <%= hidden_field_tag :start_date, nil, id: nil, class: "occurrence_start" %>
 
                     <div id="accordion" class="accordion mt-3">
                         <div class="accordion-item">

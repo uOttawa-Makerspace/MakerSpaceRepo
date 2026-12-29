@@ -22,4 +22,9 @@ You can setup turbo streams using only ERB tags.
 `signed_in_table` which is defined in `staff_dashboard_channel.rb` as a
 `Turbo::StreamsChannel`.
 
+Streams followed this way are for staff: `config/initializers/turbo_streams.rb`
+lets only staff and admins subscribe. A stream for other people needs a channel
+of its own, not a subclass of `Turbo::StreamsChannel`, that says who may follow
+it: `<%= turbo_stream_from 'name', channel: 'SomeChannel' %>`.
+
 A stream can broadcast multiple HTML fragments,

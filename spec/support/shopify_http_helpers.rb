@@ -8,34 +8,18 @@
 module ShopifyHttpHelpers
   JSON_HEADERS = { "Content-Type" => "application/json" }.freeze
 
-  # Fixed fake Shopify config. config/credentials.yml.enc's test section holds a real-looking
-  # access token; WebMock failure diffs print request headers, which would leak it into CI
-  # logs. Every example sees these values instead (see the before hook below), and the
-  # real credential is never read, asserted against or printed.
-  FAKE_SHOPIFY_CONFIG = {
-    shop_name: "fake-shop", api_key: "fake_api_key", password: "shpat_test_fake", api_version: "2026-10"
-  }.freeze
+  # The Shopify section of the test credentials (config/test_credentials.rb), without the webhook secret.
+  FAKE_SHOPIFY_CONFIG = TestCredentials::SHOPIFY
 
   def shopify_test_config
     FAKE_SHOPIFY_CONFIG
   end
 
-  # Replaces credentials.test.shopify (dig and [] access, as used by ShopifyContext
-  # and Payments::ShopifyCatalog) with FAKE_SHOPIFY_CONFIG.
-  def stub_shopify_credentials!
-    creds = Rails.application.credentials
-    env = Rails.env.to_sym
-    allow(creds).to receive(:dig).and_wrap_original do |original, *keys|
-      next original.call(*keys) unless keys.first(2) == [env, :shopify] && keys[2] != :webhook
-
-      keys.size > 2 ? FAKE_SHOPIFY_CONFIG.dig(*keys.drop(2)) : FAKE_SHOPIFY_CONFIG
-    end
-    allow(creds).to receive(:[]).and_wrap_original do |original, key|
-      value = original.call(key)
-      next value unless key == env
-
-      (value || {}).merge(shopify: FAKE_SHOPIFY_CONFIG.merge(webhook: value&.dig(:shopify, :webhook)))
-    end
+  # Every credential reads as config/test_credentials.rb has it. An example can then stub one of them
+  # (`receive(:dig).with(:test, :shopify)`) while the rest still answer, and call this to end that stub.
+  def restore_credentials!
+    allow(Rails.application.credentials).to receive(:dig).and_call_original
+    allow(Rails.application.credentials).to receive(:[]).and_call_original
   end
 
   def shopify_graphql_url
@@ -97,12 +81,8 @@ end
 
 RSpec.configure do |config|
   config.include ShopifyHttpHelpers
-  # EVERY example sees the fake Shopify credentials, tagged or not: config/credentials.yml.enc's
-  # test section holds a real shppa_ token, and any untagged spec that reaches Shopify (the
-  # homepage makerstore query, a WebMock failure diff) would otherwise print or send it.
-  # The :shopify_context tag (shopify_context_isolation.rb) only snapshots/restores the Context.
   config.before(:each) do
-    stub_shopify_credentials!
+    restore_credentials!
     # failure reports are throttled per process; keep examples independent
     ShopifyContext::REPORT_THROTTLE.reset!
     CustomWebhooksController.reset_missing_secret_report_throttle!

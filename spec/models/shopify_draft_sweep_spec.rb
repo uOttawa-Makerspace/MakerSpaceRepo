@@ -250,7 +250,9 @@ RSpec.describe ShopifyDraftSweep, type: :model do
     end
   end
 
-  describe "a run that is aborted" do
+  describe "a run that is aborted",
+           mutant_expression: ["ShopifyDraftSweep*", "ShopifyDraftSweep#abort_report",
+                               "ShopifyDraftSweep#locked_sweep"] do
     it "says why when the sweep lock cannot be taken, with the error's message, or its class when it has none" do
       report, blank = failing_lock_statement("pg_try_advisory_lock", ActiveRecord::ConnectionFailed.new("down"),
                                              ActiveRecord::ConnectionFailed.new("")) { [kind.run, kind.run] }
@@ -302,6 +304,127 @@ RSpec.describe ShopifyDraftSweep, type: :model do
       expect(Rails.logger).to have_received(:warn).with("[LockerRental::DraftSweep] interrupted: Interrupt: stop")
       unlock = reports.find { |e, _| e.is_a?(ActiveRecord::ConnectionFailed) }
       expect(unlock.last).to eq(handled: true, context: { where: "LockerRental::DraftSweep#run", step: "unlock" })
+    end
+  end
+
+  describe "an abort whose report cannot be built",
+           mutant_expression: ["ShopifyDraftSweep*", "ShopifyDraftSweep#abort_report",
+                               "ShopifyDraftSweep#failed_report", "ShopifyDraftSweep#locked_sweep"] do
+    # The first Report the run builds fails; the one the flush falls back to is real.
+    before do
+      failed = false
+      allow(ShopifyDraftSweep::Report).to receive(:new).and_wrap_original do |original, **args|
+        next original.call(**args) if failed
+
+        failed = true
+        raise ArgumentError, "no report"
+      end
+    end
+
+    let(:zero_counts) { { kept: 0, deleted: 0, cleared: 0, unmarked: 0 } }
+
+    def reported_as_the_run_s
+      reports.filter_map do |error, opts|
+        [error.class, opts[:context][:where]] unless error.is_a?(ShopifyDraftSweep::Unresolved)
+      end
+    end
+
+    it "returns a report, and raises nothing, for an error met while the lock is held" do
+      report = kind.run
+
+      expect(report.unresolved).to eq(["aborted: ArgumentError: no report"])
+      expect(reported_as_the_run_s).to eq([[ArgumentError, "LockerRental::DraftSweep#run"]])
+    end
+
+    it "gives the tracker both the error that aborted the run and the one that stopped its report" do
+      failing_lock_statement("pg_try_advisory_lock", ActiveRecord::ConnectionFailed.new("down")) { kind.run }
+
+      expect(reported_as_the_run_s).to eq([[ActiveRecord::ConnectionFailed, "LockerRental::DraftSweep#run"],
+                                           [ArgumentError, "LockerRental::DraftSweep#run"]])
+    end
+
+    it "counts the outcomes of the kind that was running" do
+      stub_const("#{kind}::OUTCOMES", %i[kept listed])
+      report = failing_lock_statement("pg_try_advisory_lock", ActiveRecord::ConnectionFailed.new("down")) { kind.run }
+
+      expect(report.counts).to eq(kept: 0, listed: 0)
+    end
+
+    it "names the error that aborted the run and why there is no report, with every count at 0" do
+      report = failing_lock_statement("pg_try_advisory_lock", ActiveRecord::ConnectionFailed.new("down")) { kind.run }
+
+      expect(report.unresolved).to eq(["aborted: ActiveRecord::ConnectionFailed: down",
+                                       "the report of the abort could not be built: ArgumentError: no report"])
+      expect(report.counts).to eq(zero_counts)
+      expect(report.unresolved_gids).to eq([])
+      expect(report.skipped).to be(false)
+    end
+
+    it "names the interrupt and why there is no report, then lets the interrupt through" do
+      allow(Rails.logger).to receive(:warn)
+      shopify.draft_pages = [[node(gid(1))]]
+      shopify.on_query = ->(query, _variables) { raise Interrupt, "stop" if query.include?("getDraftOrder") }
+
+      expect { kind.run }.to raise_error(Interrupt)
+      expect(summary.last[:context][:unresolved])
+        .to eq(["interrupted: Interrupt: stop", "the report of the abort could not be built: ArgumentError: no report"])
+    end
+  end
+
+  describe "a second signal while the lock is released",
+           mutant_expression: ["ShopifyDraftSweep*", "ShopifyDraftSweep#locked_sweep"] do
+    before do
+      allow(Rails.logger).to receive(:warn)
+      shopify.draft_pages = [[node(gid(1))]]
+    end
+
+    it "lets the first signal through when a second one comes while the lock is released" do
+      shopify.on_query = ->(query, _variables) { raise Interrupt, "first" if query.include?("getDraftOrder") }
+
+      failing_lock_statement("pg_advisory_unlock", SignalException.new("TERM")) do
+        expect { kind.run }.to raise_error(Interrupt, "first")
+      end
+    end
+  end
+
+  describe "a kind of sweep that leaves out what it has to supply",
+           mutant_expression: ["ShopifyDraftSweep*", "ShopifyDraftSweep#model", "ShopifyDraftSweep#record_label",
+                               "ShopifyDraftSweep#record_id_key", "ShopifyDraftSweep#orphan_count",
+                               "ShopifyDraftSweep#reconcile_draft"] do
+    # What a kind has to supply.
+    def hooks
+      refusal = ShopifyDraftSweep::Outcome.refused(:draft_not_voidable, RuntimeError.new("kept"))
+      { model: -> { LockerRental }, record_label: -> { "locker rental" }, record_id_key: -> { :locker_rental_id },
+        orphan_count: ->(drafts, _context) { drafts.size }, reconcile_draft: ->(_id, _gid, **) { refusal } }
+    end
+
+    # A complete kind, less the one method named: written straight on the base class.
+    def kind_without(missing)
+      supplied = hooks.except(missing)
+      stub_const("IncompleteDraftSweep", Class.new(ShopifyDraftSweep) do
+        const_set(:SUMMARY_MESSAGE, "incomplete sweep")
+        const_set(:LOCK_KEY, 918_273)
+        supplied.each { |name, body| define_method(name, &body) }
+      end)
+    end
+
+    before { shopify.draft_pages = [[node(gid(1))]] }
+
+    %i[model record_label reconcile_draft].each do |missing|
+      it "fails with NotImplementedError without ##{missing}" do
+        expect { kind_without(missing).run }.to raise_error(NotImplementedError)
+      end
+    end
+
+    it "fails with NotImplementedError without #record_id_key, once there is an error to report" do
+      sweep = kind_without(:record_id_key)
+      sweep.define_method(:reconcile_draft) { |*, **| raise ArgumentError, "boom" }
+
+      expect { sweep.run }.to raise_error(NotImplementedError)
+    end
+
+    it "fails with NotImplementedError without #orphan_count, once there are more drafts than the cap" do
+      expect { kind_without(:orphan_count).run(max_deletes: 0) }.to raise_error(NotImplementedError)
     end
   end
 end

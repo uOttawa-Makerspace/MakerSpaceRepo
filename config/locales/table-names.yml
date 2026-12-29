@@ -1,0 +1,20 @@
+# What each table shows, read out by a screen reader while the table's box scrolls (TableComponent), for the
+# pages that have no heading to reuse.
+en:
+  table_names:
+    printer_models: "Printer models"
+    printers: "%{model} printers"
+    session_users: "Users in this training session"
+    space_users: "Users inside %{space}"
+    training_sessions: "Training sessions"
+    trainings: "Trainings"
+    users: "Users"
+fr:
+  table_names:
+    printer_models: "Modèles d'imprimante"
+    printers: "Imprimantes %{model}"
+    session_users: "Utilisateurs de cette séance de formation"
+    space_users: "Utilisateurs présents : %{space}"
+    training_sessions: "Séances de formation"
+    trainings: "Formations"
+    users: "Utilisateurs"

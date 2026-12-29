@@ -21,18 +21,18 @@ class VolunteerTasksController < SessionsController
     # 1. Available Tasks (Open tasks with NO active volunteer assigned)
     available_scope = VolunteerTask.where(status: "open")
                                    .where.not(id: active_assigned_task_ids)
-                                   .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :user)
+                                   .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :display_user)
                                    .order(created_at: :desc)
 
     # 2. Assigned Tasks (Open tasks WITH an active volunteer assigned)
     assigned_scope = VolunteerTask.where(status: "open")
                                   .where(id: active_assigned_task_ids)
-                                  .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :user)
+                                  .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :display_user)
                                   .order(created_at: :desc)
 
     # 3. Completed Tasks
     completed_scope = VolunteerTask.where(status: "completed")
-                                   .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :user)
+                                   .includes(:space, :volunteer_task_joins, { require_trainings: :training }, responsible_staff_joins: :display_user)
                                    .order(updated_at: :desc)
 
     @pagy_available, @available_volunteer_tasks = pagy(available_scope, page_key: "page_available", limit: 50)
@@ -77,7 +77,7 @@ class VolunteerTasksController < SessionsController
     @completed_task_requests = current_user.volunteer_task_requests
                                            .processed
                                            .approved
-                                           .includes(volunteer_task: :space)
+                                           .includes(:award, volunteer_task: :space)
                                            .order(updated_at: :desc)
   end
 
@@ -170,7 +170,7 @@ class VolunteerTasksController < SessionsController
   end
 
   def task_refusal(task)
-    task.errors.full_messages.to_sentence
+    ErrorSentences.of(task)
   end
 
   # New photos (at most five) are added before any ticked one is removed, so a refused photo

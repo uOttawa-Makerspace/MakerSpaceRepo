@@ -72,6 +72,35 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect(response.body).not_to include(captcha_error)
   end
 
+  # What the visitor gets of the refused form: the status, its text, and how each field is marked.
+  def refused_form(email)
+    sign_up(user: attrs.merge(email: email))
+    page = Nokogiri::HTML(response.body).at_css("body")
+    page.css("script, style").remove
+    [response.status, page.text.squish.gsub(email, "the address"), field_marks(page)]
+  end
+
+  def field_marks(page)
+    page.css("input, select").map { |field| field.to_h.slice("name", "class", "aria-invalid") }
+  end
+
+  it "shows the same refused form whether or not the email has an account" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+    create(:user, :regular_user, email: "first.known@example.com")
+
+    known = refused_form("first.known@example.com")
+    expect(known).to eq(refused_form("first.other@example.com"))
+    expect(known.first).to eq(422)
+    expect(known.second).to include(captcha_error)
+  end
+
+  it "still shows what is wrong with the other fields" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+
+    sign_up(user: attrs.merge(username: ""))
+    expect(Nokogiri::HTML(response.body).at_css("[name='user[username]']")["aria-invalid"]).to eq("true")
+  end
+
   it "answers a JSON signup with a captcha failure and creates nothing" do
     stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
 
@@ -129,6 +158,29 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect { sign_up }.not_to change(User, :count)
     expect(response).to have_http_status(:internal_server_error)
     expect_no_account
+  end
+
+  it "asks Cloudflare about a signup sent without a widget answer, and refuses it on its word" do
+    stub = stub_request(:post, siteverify)
+      .with { |req| JSON.parse(req.body).fetch("response").nil? }
+      .to_return(status: 200, body: { success: false }.to_json)
+
+    expect { post users_path, params: { user: attrs } }.not_to change(User, :count)
+    expect(stub).to have_been_requested.once
+    expect(response).to have_http_status(:unprocessable_content)
+    expect_no_account
+  end
+
+  it "says in the log and in the error report where an unreadable or missing answer came from" do
+    reports = []
+    allow(Rails.error).to receive(:report) { |_error, **opts| reports << opts[:context] }
+    allow(Rails.logger).to receive(:warn)
+    stub_request(:post, siteverify).to_return(status: 502, body: "<html>Bad gateway</html>").then.to_timeout
+
+    2.times { sign_up }
+
+    expect(Rails.logger).to have_received(:warn).with("Turnstile siteverify answer is not a JSON object").once
+    expect(reports).to eq([{ source: "turnstile_siteverify" }] * 2)
   end
 
   it "refuses the signup when the JSON has no success key" do

@@ -6,7 +6,7 @@ require "rails_helper"
 # this request's token lookup and its write. The request's query cache must not answer
 # the re-check after the failed compare-and-set.
 RSpec.describe "Password reset race with a committed password change", type: :request,
-  mutant_expression: "UsersController*" do
+  mutant_expression: ["UsersController*", "User#store_new_password!"] do
   self.use_transactional_tests = false
 
   let!(:user) { create(:user, :regular_user) }

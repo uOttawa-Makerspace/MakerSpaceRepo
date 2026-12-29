@@ -6,7 +6,6 @@ class Admin::DropOffLocationsController < AdminAreaController
   end
 
   def new
-    @new_location = DropOffLocation.new
   end
 
   def edit
@@ -36,7 +35,7 @@ class Admin::DropOffLocationsController < AdminAreaController
   private
 
   def drop_off_location_params
-    params.permit(:name, drop_off_location: [:name])
+    params.permit(:name)
   end
 
   def set_location

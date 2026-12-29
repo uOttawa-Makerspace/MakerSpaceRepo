@@ -69,7 +69,7 @@ RSpec.describe "Content models (part 1 characterization)" do
       it "requires at least one photo" do
         r = Repository.new(owner: owner, title: "No pics", share_type: "public")
         expect(r).not_to be_valid
-        expect(r.errors[:photos]).to include("Must have between 1 and 10 photos")
+        expect(r.errors[:photos]).to include("A project must have between 1 and 10 photos")
       end
 
       it "allows up to 10 photos and no more" do
@@ -79,7 +79,7 @@ RSpec.describe "Content models (part 1 characterization)" do
         r.photos.build(image: FilesTestHelper.png)
         r.photos.build(image: FilesTestHelper.png)
         expect(r).not_to be_valid
-        expect(r.errors[:photos]).to include("Must have between 1 and 10 photos")
+        expect(r.errors[:photos]).to include("A project must have between 1 and 10 photos")
       end
 
       it "rejects a non-image photo on create" do
@@ -108,22 +108,17 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(build(:repository, owner: create(:user), title: "Scope Check")).to be_valid
     end
 
-    it "authenticate/pword compare against the bcrypt hash" do
+    it "opened_by? takes typed text that matches the stored hash" do
       repo.update_columns(password: BCrypt::Password.create("pw"))
-      expect(Repository.authenticate(repo.id, "pw")).to be(true)
-      expect(Repository.authenticate(repo.id, "no")).to be(false)
+      answers = ["pw", "no", "", nil, ["pw"]].map { |typed| repo.opened_by?(typed) }
+      expect(answers).to eq([true, false, false, false, false])
     end
 
-    it "authenticate keeps no class-level state shared between threads (review)" do
-      repo.update_columns(password: BCrypt::Password.create("pw"))
-      Repository.authenticate(repo.id, "pw")
-      expect(Repository.instance_variable_get(:@repository)).to be_nil
-    end
-
-    it "authenticate raises on a soft-deleted repository (default_scope) and on a blank stored password" do
-      expect { Repository.authenticate(repo.id, "x") }.to raise_error(BCrypt::Errors::InvalidHash)
-      repo.update_columns(deleted: true)
-      expect { Repository.authenticate(repo.id, "x") }.to raise_error(ActiveRecord::RecordNotFound)
+    it "opened_by? is false without a stored password" do
+      repo.password = nil
+      expect(repo.opened_by?("x")).to be(false)
+      repo.password = ""
+      expect(repo.opened_by?("x")).to be(false)
     end
 
     it "search matches words of the title or description, and a title close to a mistyped text" do
@@ -143,35 +138,41 @@ RSpec.describe "Content models (part 1 characterization)" do
     end
 
     describe "zip cache" do
-      it "zip_path is tmp/repository_zips/makerepo_<id>.zip and clear_zip_cache removes it" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        repo.clear_zip_cache
-        expect(File.exist?(repo.zip_path)).to be(false)
+      it "zip_path is tmp/repository_zips/makerepo_<id>.zip" do
+        expect(repo.zip_path).to eq(Rails.root.join("tmp/repository_zips/makerepo_#{repo.id}.zip"))
       end
 
-      it "is not cleared by saving or destroying the record itself" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        repo.update!(description: "changed")
-        repo.destroy
-        expect(File.exist?(repo.zip_path)).to be(true)
-      ensure
-        FileUtils.rm_f(repo.zip_path)
+      context "with a cached zip" do
+        include_context "own zip cache folder"
+
+        before { FileUtils.touch(repo.zip_path) }
+
+        it "is removed by clear_zip_cache" do
+          repo.clear_zip_cache
+          expect(File.exist?(repo.zip_path)).to be(false)
+        end
+
+        it "is not cleared by saving or destroying the record itself" do
+          repo.update!(description: "changed")
+          repo.destroy
+          expect(File.exist?(repo.zip_path)).to be(true)
+        end
+
+        it "is reported when it cannot be deleted" do
+          allow(File).to receive(:delete).with(repo.zip_path).and_raise(Errno::EACCES)
+          expect(Rails.error).to receive(:report)
+            .with(instance_of(Errno::EACCES), hash_including(handled: true, severity: :warning, context: hash_including(repository_id: repo.id)))
+          expect { repo.clear_zip_cache }.not_to raise_error
+        end
       end
 
-      it "a missing cache file is not an error and is not reported" do
-        expect(Rails.error).not_to receive(:report)
-        expect { repo.clear_zip_cache }.not_to raise_error
-      end
+      context "without a cached zip" do
+        include_context "own zip cache folder"
 
-      it "reports a cache file that cannot be deleted" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        allow(File).to receive(:delete).with(repo.zip_path).and_raise(Errno::EACCES)
-        expect(Rails.error).to receive(:report)
-          .with(instance_of(Errno::EACCES), hash_including(handled: true, severity: :warning, context: hash_including(repository_id: repo.id)))
-        expect { repo.clear_zip_cache }.not_to raise_error
+        it "is not an error and is not reported" do
+          expect(Rails.error).not_to receive(:report)
+          expect { repo.clear_zip_cache }.not_to raise_error
+        end
       end
     end
 
@@ -395,23 +396,26 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(ProjectProposal.by_semester.to_a).to eq([c, b, a, d])
     end
 
+    # The client is searched for a signed-in viewer.
+    let(:viewer) { create(:user, :regular_user) }
+
     it "search matches title, client, username and description case-insensitively; blank returns everything" do
       match = create(:project_proposal, title: "Quantum Widget")
       miss = create(:project_proposal, title: "Boring Thing", client: "Zed", description: "plain", username: "nobody")
-      expect(ProjectProposal.search("QUANTUM")).to include(match)
-      expect(ProjectProposal.search("quantum")).not_to include(miss)
-      expect(ProjectProposal.search("  ").to_a).to include(match, miss)
-      expect(ProjectProposal.search(nil).to_a).to include(match, miss)
+      expect(ProjectProposal.search("QUANTUM", viewer:)).to include(match)
+      expect(ProjectProposal.search("quantum", viewer:)).not_to include(miss)
+      expect(ProjectProposal.search("  ", viewer:).to_a).to include(match, miss)
+      expect(ProjectProposal.search(nil, viewer:).to_a).to include(match, miss)
     end
 
     it "search ignores accents and matches wildcard characters literally" do
       accented = create(:project_proposal, title: "José 100% Done", client: "Acme", description: "plain",
                                           username: "u1")
       miss = create(:project_proposal, title: "Boring Thing", client: "Zed", description: "plain", username: "nobody")
-      expect(ProjectProposal.search("jose")).to include(accented)
-      expect(ProjectProposal.search("jose")).not_to include(miss)
-      expect(ProjectProposal.search("%").to_a).to eq([accented])
-      expect(ProjectProposal.search("_").to_a).to be_empty
+      expect(ProjectProposal.search("jose", viewer:)).to include(accented)
+      expect(ProjectProposal.search("jose", viewer:)).not_to include(miss)
+      expect(ProjectProposal.search("%", viewer:).to_a).to eq([accented])
+      expect(ProjectProposal.search("_", viewer:).to_a).to be_empty
     end
 
     it "search ranks a title match before a client match before a description match" do
@@ -419,7 +423,7 @@ RSpec.describe "Content models (part 1 characterization)" do
                                                username: "u1")
       by_client = create(:project_proposal, title: "Gamma", client: "Gizmo Corp", description: "plain", username: "u2")
       by_title = create(:project_proposal, title: "Gizmo Maker", client: "Delta", description: "plain", username: "u3")
-      expect(ProjectProposal.search("gizmo").to_a).to eq([by_title, by_client, by_description])
+      expect(ProjectProposal.search("gizmo", viewer:).to_a).to eq([by_title, by_client, by_description])
     end
 
     it "enum approved: nil is neither approved nor not_approved; the :approved scope matches 1 only" do

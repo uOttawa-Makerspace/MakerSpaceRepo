@@ -50,6 +50,15 @@ RSpec.describe "A visit that is still running", type: :request do
       get "/staff_dashboard/search", params: { username: ending.username }
       expect(status_of(ending)).to eq(I18n.t("staff_dashboard.search.signed_out"))
     end
+
+    def last_seen_of(user) = page.find("tr.sign-in-or-out", text: user.name).find("td.signed_in-cell").text.squish
+
+    it "says somebody with a running visit is here now, and when an ended one ended" do
+      get "/staff_dashboard/search", params: { username: running.username }
+      expect(last_seen_of(running)).to eq("now at Here Lab")
+      get "/staff_dashboard/search", params: { username: ending.username }
+      expect(last_seen_of(ending)).to eq("less than a minute ago at Here Lab")
+    end
   end
 
   describe "Staff dashboard new sign-ups" do

@@ -104,7 +104,7 @@ class LearningAreaController < DevelopmentProgramsController
 
     redirect_to scorm_asset_learning_area_url(
                   @learning_module,
-                  path: @learning_module.scorm_entry_point
+                  path: @learning_module.scorm_launch_path
                 ),
                 allow_other_host: true
   end
@@ -118,7 +118,7 @@ class LearningAreaController < DevelopmentProgramsController
     return scorm_refusal(:not_found) unless path.valid_encoding?
 
     path = path.unicode_normalize(:nfc)
-    key = "#{@learning_module.scorm_prefix}/#{path}"
+    key = @learning_module.scorm_asset_key(path)
     blob = @learning_module.scorm_package_files.blobs.find_by(key: key)
     return scorm_refusal(:not_found) unless blob
 

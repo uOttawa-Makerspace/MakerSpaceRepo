@@ -21,7 +21,7 @@ RSpec.describe GoogleCalendarSyncJob, type: :job do
   let!(:creator) { create(:user, :regular_user, email: "creator@example.test") }
 
   before do
-    allow(SubSpaceBooking).to receive(:authorizer).and_return(authorizer)
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorizer)
   end
 
   def stub_events(events_or_status, **json_opts)
@@ -210,6 +210,20 @@ RSpec.describe GoogleCalendarSyncJob, type: :job do
       allow(GoogleCalendar::EventProcessor).to receive(:process).and_raise(ActiveRecord::RecordInvalid.new(SubSpaceBooking.new))
       expect(Rails.error).to receive(:report).once
       expect { described_class.perform_now }.not_to raise_error
+    end
+  end
+
+  describe "run twice" do
+    # Google lists the same events again: the second run finds every booking as the first left it.
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        channel(sync_token: "OLD")
+        stub_events([c18_gcal_event(id: "e1"), c18_gcal_event(id: "e2", summary: "Second meeting")],
+                    next_sync_token: "NEW")
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(SubSpaceBooking, GoogleCalendarChannel) } }
     end
   end
 end

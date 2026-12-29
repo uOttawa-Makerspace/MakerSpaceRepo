@@ -149,7 +149,7 @@ RSpec.describe ProficientProjectsController, type: :controller do
           post :create, params: { proficient_project: pp_params }
         end.to change(ProficientProject, :count).by(0)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq("The project could not be created: Title A title is required.")
+        expect(flash[:alert]).to eq("The project could not be created: A title is required.")
       end
     end
   end
@@ -270,7 +270,7 @@ RSpec.describe ProficientProjectsController, type: :controller do
                   title: ""
                 }
               }
-        expect(flash[:alert]).to eq("The changes could not be saved: Title A title is required.")
+        expect(flash[:alert]).to eq("The changes could not be saved: A title is required.")
         expect(response).to have_http_status(:unprocessable_content)
       end
     end

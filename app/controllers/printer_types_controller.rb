@@ -43,7 +43,7 @@ class PrinterTypesController < StaffAreaController
     if @printer_type.destroy
       redirect_to printer_types_path, notice: "Successfully deleted printer model"
     else
-      redirect_to printer_types_path, alert: @printer_type.errors.full_messages.to_sentence
+      redirect_to printer_types_path, alert: ErrorSentences.of(@printer_type)
     end
   end
 

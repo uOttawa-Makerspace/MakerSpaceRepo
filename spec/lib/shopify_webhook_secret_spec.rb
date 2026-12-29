@@ -43,8 +43,7 @@ RSpec.describe ShopifyWebhookSecret do
     expected = described_class.resolve(
       env: Rails.env, credential: Rails.application.credentials.dig(Rails.env.to_sym, :shopify, :webhook)
     )
-    # boolean compare: a failure diff must not print the real webhook secret
-    expect(ShopifyApp.configuration.secret == expected).to be(true)
+    expect(ShopifyApp.configuration.secret).to eq(expected)
   end
 
   describe "config/initializers/shopify_app.rb" do

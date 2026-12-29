@@ -128,12 +128,6 @@ RSpec.describe VolunteerTaskJoin, "#finish!", type: :model do
     expect { join.finish!(:gone, by: staff) }.to raise_error(ArgumentError)
     expect(join.reload.state).to eq("joined")
   end
-
-  it "worked_on covers joined and completed rows only" do
-    task = create(:volunteer_task)
-    rows = %i[active completed left not_active].map { |trait| create(:volunteer_task_join, trait, volunteer_task: task) }
-    expect(task.volunteer_task_joins.worked_on).to contain_exactly(rows[0], rows[1])
-  end
 end
 
 RSpec.describe VolunteerTaskJoin, "user_type values", type: :model do

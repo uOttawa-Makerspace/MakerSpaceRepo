@@ -7,7 +7,8 @@ const PAGE = `
 <button id="open-btn" data-bs-toggle="collapse" data-bs-target="#open-panel" aria-expanded="false"></button>
 <div id="open-panel" class="collapse"></div>
 <button id="shut-btn" data-bs-toggle="collapse" data-bs-target="#shut-panel" aria-expanded="true"></button>
-<div id="shut-panel" class="collapse show"></div>`;
+<div id="shut-panel" class="collapse show"></div>
+<div id="forgetful-panel" class="collapse" data-forget-state></div>`;
 
 const load = () => document.dispatchEvent(new Event("turbo:load"));
 
@@ -71,5 +72,24 @@ describe("accordion state restore", () => {
     expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
       "shut-panel": false,
     });
+  });
+
+  it("does not remember a panel marked to start as the page drew it", () => {
+    load();
+    document
+      .getElementById("forgetful-panel")
+      .dispatchEvent(new Event("show.bs.collapse"));
+    expect(localStorage.getItem(location.pathname)).toBeNull();
+  });
+
+  it("leaves a marked panel as the page drew it, whatever an earlier visit stored", () => {
+    localStorage.setItem(
+      location.pathname,
+      JSON.stringify({ "forgetful-panel": true }),
+    );
+    load();
+    expect(
+      document.getElementById("forgetful-panel").classList.contains("show"),
+    ).toBe(false);
   });
 });

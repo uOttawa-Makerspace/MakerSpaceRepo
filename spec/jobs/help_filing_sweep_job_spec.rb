@@ -90,4 +90,16 @@ RSpec.describe HelpFilingSweepJob, type: :job do
     expect(help.reload.resends).to eq(1)
     expect(Rails.error).to have_received(:report).with(an_instance_of(ActiveRecord::ConnectionNotEstablished), hash_including(handled: true))
   end
+
+  describe "run twice" do
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        travel_to(20.minutes.ago) { help_request }
+        travel_to(1.hour.ago) { help_request(filed_at: Time.current, mailed_at: Time.current) }
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Help) } }
+    end
+  end
 end

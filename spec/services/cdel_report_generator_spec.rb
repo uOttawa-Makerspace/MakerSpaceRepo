@@ -38,6 +38,23 @@ RSpec.describe CdelReportGenerator do
     expect(rows[2][1]).to eq("Second Visitor")
   end
 
+  it "visitors and certifications are listed oldest first, whichever way round their rows were created" do
+    space = create(:space, name: "S1")
+    session = create(:training_session, space: space)
+    { "Middle" => 1, "Oldest" => 0, "Newest" => 2 }.each do |name, days|
+      user = create(:user, :student, name: name)
+      at = march_10 + days.days
+      create(:lab_session, space: space, user: user, created_at: at)
+      create(:certification, user: user, training_session: session, created_at: at)
+    end
+
+    reports = [described_class.generate_visitors_report(from, to),
+               described_class.generate_certifications_report(from, to)]
+
+    expect(reports.map { |report| CSV.parse(report[:data]).drop(1).map { |row| row[1] } })
+      .to eq([%w[Oldest Middle Newest]] * 2)
+  end
+
   it "visitors renders NULL columns as empty fields and the range is inclusive of the 'to' date's midnight" do
     user = create(:user, :student)
     create(:lab_session, user: user, created_at: march_10, sign_in_time: nil, sign_out_time: nil)
@@ -84,9 +101,25 @@ RSpec.describe CdelReportGenerator do
     user.soft_delete!
     visitors, certifications, new_users = described_class.generate_all_reports(from, to).map { |r| CSV.parse(r[:data]) }
     expect(visitors.size).to eq(2)
-    expect(visitors[1][1]).to eq("Deleted Visitor")
+    expect(visitors[1][1]).to eq("Deleted Visitor (deleted account)")
     expect(certifications.size).to eq(2)
+    expect(certifications[1][1]).to eq("Deleted Visitor (deleted account)")
     expect(new_users.flatten).to include(user.username)
+  end
+
+  it "marks the name cell of a deleted account only, a name like a formula still quoted" do
+    create(:user, :student, name: "Stan Stays", created_at: march_10)
+    gone = create(:user, :student, name: "=Lee", email: "lee.left@uottawa.ca", created_at: march_10 + 1.hour)
+    gone.soft_delete!
+
+    csv = I18n.with_locale(:fr) { described_class.generate_new_users_report(from, to)[:data] }
+    header, stays, left = CSV.parse(csv)
+
+    expect(stays[1]).to eq("Stan Stays")
+    field = header.zip(left).to_h
+    expect(field.values_at("users.name", "users.email", "users.username"))
+      .to eq(["'=Lee (deleted account)", "lee.left@uottawa.ca", gone.username])
+    expect(header).not_to include("users.deleted")
   end
 
   describe "the columns of each report" do

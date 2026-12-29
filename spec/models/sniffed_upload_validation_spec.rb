@@ -45,7 +45,7 @@ RSpec.describe SniffedUploadValidation do
     other.project_files.attach(content_named_upload("tiny.txt", content: "just text"))
     blob = other.project_files.first.blob
     user = create(:user)
-    expect(user.update(avatar: blob.signed_id)).to be(false)
+    expect(user.update(avatar: blob)).to be(false)
     expect(user.errors[:avatar].join).to include("not allowed")
     expect(user.reload.avatar).not_to be_attached
   end
@@ -53,7 +53,7 @@ RSpec.describe SniffedUploadValidation do
   it "validates a proposal-file blob offered as a video" do
     other = create(:project_proposal)
     other.project_files.attach(content_named_upload("tiny.txt", content: "just text"))
-    video = Video.new(video: [other.project_files.first.blob.signed_id])
+    video = Video.new(video: [other.project_files.first.blob])
     expect(video).not_to be_valid
   end
 
@@ -236,7 +236,7 @@ RSpec.describe RepoFile, "sniff rules for the same attachment name" do
   it "refuses a general-repository blob re-attached to a proficient-project RepoFile" do
     general = RepoFile.create!(repository: create(:repository, owner: create(:user)),
                                file: content_named_upload("a.zip", content: "PK\x03\x04".b + ("\x00" * 40), type: "application/zip"))
-    reuse = RepoFile.new(proficient_project: create(:proficient_project), file: general.file.signed_id)
+    reuse = RepoFile.new(proficient_project: create(:proficient_project), file: general.file.blob)
     expect(reuse).not_to be_valid
     expect(reuse.errors[:file].join).to include("not allowed")
   end

@@ -48,7 +48,7 @@ class JobOrdersController < SessionsController
     @job_orders = []
     @archived_job_orders = []
     @drafts = []
-    @user.job_orders.not_deleted.includes(latest_job_order_status: :job_status).each do |jo|
+    @user.job_orders.not_deleted.includes(latest_job_order_status: :job_status).order(:id).each do |jo|
       next unless jo.latest_status
 
       if jo.latest_status.job_status == JobStatus.draft
@@ -75,7 +75,7 @@ class JobOrdersController < SessionsController
     end
 
     @job_order.load_status_history
-    @staff = User.staff
+    @staff = User.staff.by_name
     @message = processed_message_text
     mark_chat_read_by_owner
     flash.now[:notice] = t("job_orders.alerts.action_required_scroll_to_timeline") if owner_input_needed?
@@ -144,6 +144,8 @@ class JobOrdersController < SessionsController
   def user_approval
     if change_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES)
       notify_user_decision(rendered: false)
+      # The team is mailed, the customer's confirmation is dropped.
+      warn_customer_not_mailed("job_orders.alerts.customer_not_emailed_deleted")
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -200,6 +202,7 @@ class JobOrdersController < SessionsController
   def paid
     if change_status(params[:paid], :completed, { "true" => :paid })
       JobOrderMailer.payment_succeeded(@job_order.id).deliver_later
+      warn_customer_not_mailed
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -248,13 +251,13 @@ class JobOrdersController < SessionsController
   end
 
   def admin
-    @staff = User.staff
+    @staff = User.staff.by_name
 
     # get all stuff for filtering
     @statuses = JobStatus.where.not(name: "Draft")
-    @job_types = JobType.all
+    @job_types = JobType.order(:id)
 
-    @job_orders = JobOrder.without_drafts.includes(:user, :assigned_staff, latest_job_order_status: :job_status, job_tasks: :job_type)
+    @job_orders = JobOrder.without_drafts.includes(:display_user, :assigned_staff, latest_job_order_status: :job_status, job_tasks: :job_type)
                        .order(created_at: :desc)
     @expedited_ids = JobOrder.expedited_ids(@job_orders)
     @unread_counts = ChatMessage.unread_by_admin_counts(@job_orders)
@@ -385,7 +388,7 @@ class JobOrdersController < SessionsController
 
   # The model's refusal of the assignee (not staff) as it words it; any other failure with the record's messages.
   def assignment_failure
-    @job_order.errors.messages_for(:assigned_staff).to_sentence.presence ||
+    ErrorSentences.join(@job_order.errors.messages_for(:assigned_staff)).presence ||
       validation_message(@job_order, "errors.job_orders.assign_failed")
   end
 
@@ -453,7 +456,7 @@ class JobOrdersController < SessionsController
   # names of the staff files it attached. Validation failures and a failed rename raise, which rolls the transition
   # back.
   def apply_quote_params!
-    @job_order.job_tasks.includes(:job_task_quote, :job_task_options).find_each do |task|
+    @job_order.job_tasks.includes(:job_task_quote, :job_task_options).each do |task|
       apply_task_quote_params!(task)
     end
     replace_quote_line_items! if params[:job_quote_line_items].present?
@@ -512,7 +515,7 @@ class JobOrdersController < SessionsController
   def attach_staff_file(task, file)
     return if task.staff_files.attach(file)
 
-    refused_staff_files << [file.try(:original_filename) || file.to_s, task.errors.full_messages.to_sentence]
+    refused_staff_files << [file.try(:original_filename) || file.to_s, task.errors.full_messages]
     task.reload
   end
 
@@ -525,7 +528,7 @@ class JobOrdersController < SessionsController
     return if refused_staff_files.empty?
 
     names = refused_staff_files.map(&:first).to_sentence
-    reasons = refused_staff_files.map(&:last).uniq.join(" ")
+    reasons = ErrorSentences.join(refused_staff_files.flat_map(&:last))
     refused = t("job_orders.alerts.staff_files_refused", files: names, reasons: reasons)
     flash[:alert] = [flash[:alert], refused].compact.join(" ")
   end
@@ -564,10 +567,15 @@ class JobOrdersController < SessionsController
     # the quote mail is queued, so a mail failure can neither undo nor hide a quote whose old Shopify draft is
     # already deleted. The mail job retries transient errors.
     post_user_comment
-    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
+    queue_quote_mail
     notice_status_updated
     alert_refused_staff_files
     redirect_to_order
+  end
+
+  def queue_quote_mail
+    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
+    warn_customer_not_mailed
   end
 
   # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
@@ -579,6 +587,7 @@ class JobOrdersController < SessionsController
     post_user_comment
     if deliver_decline_email
       notice_status_updated
+      warn_customer_not_mailed
     else
       flash[:alert] = t("job_orders.alerts.decline_recorded_email_failed", reference: error_reference)
     end
@@ -611,9 +620,17 @@ class JobOrdersController < SessionsController
   end
 
   def send_reminder_email
-    return if deliver_quote_mail(true)
+    return warn_customer_not_mailed if deliver_quote_mail(true)
 
     flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
+  end
+
+  # For staff, beside the usual answer of an action whose customer mail ApplicationMailer drops: it was not sent, and
+  # nothing failed.
+  def warn_customer_not_mailed(key = "job_orders.alerts.no_email_customer_deleted")
+    return unless @job_order.display_user&.deleted?
+
+    flash[:alert_yellow] = t(key)
   end
 
   def notice_status_updated(rendered: false)
@@ -686,11 +703,18 @@ class JobOrdersController < SessionsController
   # A $0 order that was paid tells the customer it is ready for pickup (with the staff message when staff chose to
   # send it); any other completed order gets the completion mail only when staff asked for it.
   def send_completion_mail(result)
-    if result.value == :paid
-      JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message).deliver_now
-    elsif params[:send_email] == "true"
-      JobOrderMailer.send_job_completed(@job_order.id, params[:message]).deliver_now
-    end
+    delivery = completion_mail(result)
+    return unless delivery
+
+    delivery.deliver_now
+    warn_customer_not_mailed
+  end
+
+  # The mail of a completion, nil when none goes out.
+  def completion_mail(result)
+    return JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message) if result.value == :paid
+
+    JobOrderMailer.send_job_completed(@job_order.id, params[:message]) if params[:send_email] == "true"
   end
 
   # A staff row action: the status change, then back to the order page.

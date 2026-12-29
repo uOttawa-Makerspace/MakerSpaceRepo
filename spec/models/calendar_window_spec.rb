@@ -49,6 +49,17 @@ RSpec.describe CalendarWindow do
     end
   end
 
+  describe ".starts" do
+    it "takes the starts from the first moment to just before the end, as the window does" do
+      from = toronto.local(2027, 3, 14)
+      to = toronto.local(2027, 3, 21)
+      starts = described_class.starts(from, to)
+
+      expect([from, to - 1.second].map { |time| starts.cover?(time) }).to eq([true, true])
+      expect([from - 1.second, to].map { |time| starts.cover?(time) }).to eq([false, false])
+    end
+  end
+
   describe ".bounded" do
     it "needs both params" do
       expect { described_class.bounded(ActionController::Parameters.new({})) }

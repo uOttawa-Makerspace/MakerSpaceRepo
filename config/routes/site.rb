@@ -66,6 +66,9 @@ end
 # LANGUAGE SWITCH
 resource :locale, only: :update
 
+# ADMIN ROLE PREVIEW (view the site as staff or as a regular user)
+resource :role_preview, only: %i[create destroy]
+
 # HELP
 resource :help, only: [:show, :create], controller: "help"
 put "send_email", to: "help#send_email"

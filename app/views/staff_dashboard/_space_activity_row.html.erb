@@ -30,7 +30,7 @@
         <td class="align-middle">
             <%= render 'staff_dashboard/flag', staff_dashboard_user: user %>
             <% if user.flagged? %>
-                <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#flag_message_<%= user.id %>"><%= t('staff_dashboard.flags.see_flag') %></button>
+                <button type="button" class="btn btn-sm btn-danger" id="see_flag_<%= user.id %>" data-bs-toggle="modal" data-bs-target="#flag_message_<%= user.id %>"><%= t('staff_dashboard.flags.see_flag') %></button>
             <% else %>
                 <%= t('staff_dashboard.flags.none') %>
             <% end %>
@@ -61,10 +61,11 @@
                 <% end %>
             </td>
         <% end %>
-        <td><%= user.lab_sessions.where(space: space, created_at: 2.months.ago..DateTime.now).count %></td>
+        <td><%= user.visits_in_past_two_months(space) %></td>
     <% end %>
     <td class="align-middle">
-        <%= previous_visit_text(user) %>
+        <%# Who left: when they left this space. Who is inside: their visit before this one. %>
+        <%= local_assigns[:signed_out] ? departure_text(user, space) : previous_visit_text(user) %>
     </td>
     <td class="align-middle dt-center">
         <% if local_assigns[:signed_out] %>

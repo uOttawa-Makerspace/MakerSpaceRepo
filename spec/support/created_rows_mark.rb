@@ -22,9 +22,18 @@ module CreatedRowsMark
     model.unscoped.where(model.arel_table[:id].gt(@id_marks.fetch(model)))
   end
 
-  # Deletes the rows created since the marks, in the order given: rows that point at others first.
+  # Deletes the rows created since the marks, in the order given: rows that point at others first. Users go with
+  # the change history rows about them or by them (AdminChange), which keep a user from being deleted.
   def delete_created_since_mark(*models)
-    models.each { |model| created_since_mark(model).delete_all }
+    models.each do |model|
+      delete_admin_changes_of(created_since_mark(model)) if model == User
+      created_since_mark(model).delete_all
+    end
+  end
+
+  def delete_admin_changes_of(users)
+    ids = users.select(:id)
+    AdminChange.where(subject_id: ids).or(AdminChange.where(actor_id: ids)).delete_all
   end
 
   # Deletes the rows of the join table +table+ whose +column+ points at a row of +model+ created since the mark.

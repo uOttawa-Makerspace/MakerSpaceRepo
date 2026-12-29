@@ -119,7 +119,8 @@ class MsrMailerPreview < ActionMailer::Preview
       "julia@gmail.com",
       "issue",
       "photo upload not working",
-      "0xDEADBEEF"  # app_version
+      "0xDEADBEEF",  # app_version
+      type_of_request: "Technical issue"
     )
   end
 

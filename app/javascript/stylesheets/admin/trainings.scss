@@ -1,0 +1,5 @@
+// Room between the trainings list and what follows it. DataTables sets the margin
+// of the tables it takes over to nothing, so the id is what outweighs it.
+#trainings-table {
+  margin-bottom: 3rem;
+}

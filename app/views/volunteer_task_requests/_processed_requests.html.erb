@@ -1,8 +1,6 @@
 <% if @processed_volunteer_task_requests.blank? %>
   <div class="text-center py-5 px-3">
-    <div class="rounded-circle bg-body-secondary text-body-secondary d-inline-flex align-items-center justify-content-center p-4 fs-1 mb-3">
-      <i class="fa-solid fa-clock-rotate-left"></i>
-    </div>
+    <%= render IconCircleComponent.new("fa-clock-rotate-left", kind: :neutral, look: :muted, size: :large, class: "mb-3") %>
     <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.requests.processed.empty_title') %></h5>
     <p class="text-body-secondary small mb-0"><%= t('volunteer_area.requests.processed.empty_body') %></p>
   </div>
@@ -22,7 +20,7 @@
       <tbody class="divide-y">
         <% @processed_volunteer_task_requests.each do |req| %>
           <% task = req.volunteer_task %>
-          <% volunteer = req.user %>
+          <% volunteer = req.display_user %>
           <% next if task.blank? || volunteer.blank? %>
           <tr>
             <!-- Volunteer Info -->
@@ -32,9 +30,7 @@
                   <%= volunteer.name.to_s.first&.upcase || "V" %>
                 </div>
                 <div>
-                  <%= link_to user_path(volunteer.username), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" do %>
-                    <%= volunteer.name.to_s.titleize %>
-                  <% end %>
+                  <%= staff_user_link(volunteer, class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm") %>
                   <span class="text-body-secondary small">@<%= volunteer.username %></span>
                 </div>
               </div>
@@ -44,9 +40,7 @@
             <td class="py-3">
               <div class="d-flex flex-column gap-1">
                 <div>
-                  <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle text-uppercase small">
-                    <%= task_category_name(task.category, task.category.to_s.capitalize) %>
-                  </span>
+                  <%= render VolunteerCategoryBadgeComponent.new(category: task.category) %>
                 </div>
                 <%= link_to task.localized_title.to_s.capitalize, volunteer_task_path(task.id), class: "fw-semibold text-body-emphasis text-decoration-none d-block lh-sm hover-primary" %>
               </div>
@@ -54,37 +48,27 @@
 
             <!-- Space Badge -->
             <td class="py-3">
-              <% if task.space&.name&.downcase&.include?("makerspace") %>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
-                  <i class="fa-solid fa-cube"></i>
-                  <span><%= task.space.name.capitalize %></span>
-                </span>
-              <% else %>
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
-                  <i class="fa-solid fa-industry"></i>
-                  <span><%= task.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
-                </span>
-              <% end %>
+              <%= render VolunteerSpaceBadgeComponent.new(space: task.space) %>
             </td>
 
             <!-- Reward Credited -->
             <td class="py-3">
               <% if req.approval %>
                 <div class="d-inline-flex flex-column gap-1">
-                  <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small d-inline-flex align-items-center gap-1">
+                  <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                     <i class="fa-solid fa-coins text-success"></i>
                     <span><%= t('volunteer_area.shared.cc_gain', cc: task.cc) %></span>
-                  </span>
-                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small d-inline-flex align-items-center gap-1">
+                  <% end %>
+                  <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                     <i class="fa-regular fa-clock text-primary"></i>
-                    <span><%= t('volunteer_area.shared.hours_short', hours: task.hours) %></span>
-                  </span>
+                    <span><%= t('volunteer_area.shared.hours_short', hours: req.hours) %></span>
+                  <% end %>
                 </div>
               <% else %>
-                <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill px-2 py-1 small d-inline-flex align-items-center gap-1">
+                <%= render BadgeComponent.new(kind: :neutral, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                   <i class="fa-solid fa-ban text-secondary"></i>
                   <span><%= t('volunteer_area.requests.processed.no_credits') %></span>
-                </span>
+                <% end %>
               <% end %>
             </td>
 
@@ -102,15 +86,15 @@
             <!-- Status Outcome Badge -->
             <td class="pe-3 pe-md-4 py-3 text-end text-nowrap">
               <% if req.approval %>
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 small d-inline-flex align-items-center gap-1">
+                <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, aligned: true, padding: :large) do %>
                   <i class="fa-solid fa-circle-check text-success"></i>
                   <span><%= t('volunteer_area.shared.approved') %></span>
-                </span>
+                <% end %>
               <% else %>
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2 small d-inline-flex align-items-center gap-1">
+                <%= render BadgeComponent.new(kind: :danger, look: :soft, pill: true, small: true, aligned: true, padding: :large) do %>
                   <i class="fa-solid fa-circle-xmark text-danger"></i>
                   <span><%= t('volunteer_area.shared.denied') %></span>
-                </span>
+                <% end %>
               <% end %>
             </td>
           </tr>

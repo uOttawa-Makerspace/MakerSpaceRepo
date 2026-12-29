@@ -392,6 +392,13 @@ RSpec.describe "/api/v1 training sessions",
       expect(enqueued_jobs.select { |j| j["job_class"].to_s.include?("Mail") }).to be_empty
     end
 
+    it "answers the same with a deleted account among the trainees" do
+      second.update_columns(deleted: true)
+
+      expect { api_post path, as: staff }.to change(Certification, :count).by(1)
+      expect(body).to eq("certified" => true)
+    end
+
     it "lets an admin certify another staff member's session" do
       expect { api_post path, as: admin }.to change(Certification, :count).by(2)
       expect(body).to eq("certified" => true)

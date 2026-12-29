@@ -33,4 +33,17 @@ RSpec.describe OrderItem, "#reject!", type: :model do
     expect { item.reject!(quantity: 0) }.to raise_error(ActiveRecord::RecordInvalid)
     expect(item.reload.status).to eq("Waiting for approval")
   end
+
+  it "decides on the submission as it is stored now, not as the caller loaded it" do
+    stale = OrderItem.find(item.id)
+    item.update!(status: "Awarded")
+
+    expect(stale.reject!(admin_comments: "x")).to be(false)
+    expect(item.reload.status).to eq("Awarded")
+  end
+
+  it "needs no attributes" do
+    expect(item.reject!).to be(true)
+    expect(item.reload.status).to eq("Revoked")
+  end
 end

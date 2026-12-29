@@ -6,8 +6,10 @@ class ApplicationController < ActionController::Base
   include Authorization
   include FlashWrite
   include RequestLocale
+  include ReadOnlyWhilePreviewing
   rescue_from ActionController::ParameterMissing, with: :parameter_missing
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
+  rescue_from PostedBlobLookup::Refused, with: :unusable_upload
 
   # CSRF: every non-GET request must carry the session's token (Rails
   # helpers and Turbo add it; fetch() calls use src/csrf.js). A GET answered
@@ -32,8 +34,9 @@ class ApplicationController < ActionController::Base
   STALE_FORM_MESSAGE = "Your session changed; please try again."
   include ApplicationHelper
   require "zip"
-  include Pagy::Method
+  include SteadyPaging
   around_action :switch_locale
+  before_action :refuse_changes_while_previewing
   before_action :set_last_seen_at,
                 if:
                   proc {
@@ -76,7 +79,8 @@ class ApplicationController < ActionController::Base
           render plain: STALE_FORM_MESSAGE, status: :unprocessable_content
         else
           # 303: fetch() keeps PATCH/PUT/DELETE across a 302, and would replay the refused write.
-          redirect_to stale_form_target, alert: STALE_FORM_MESSAGE, status: :see_other
+          alert = with_request_locale { t("errors.generic.stale_form") }
+          redirect_to stale_form_target, alert: alert, status: :see_other
         end
       end
       format.json { render json: { error: STALE_FORM_MESSAGE }, status: :unprocessable_content }
@@ -192,6 +196,18 @@ class ApplicationController < ActionController::Base
       respond_to do |format|
         format.html { redirect_to root_path, alert: message }
         format.json { render json: { error: message, reference: error_reference }, status: :bad_request }
+      end
+    end
+  end
+
+  # A posted file id that cannot be attached (PostedBlobLookup). The id is read before anything is saved, or inside
+  # the save's transaction, so nothing the form sent is stored and it is sent back to be filled in again.
+  def unusable_upload(_exception)
+    with_request_locale do
+      message = I18n.t("errors.generic.unprocessable")
+      respond_to do |format|
+        format.html { redirect_back_or_to root_path, alert: message, status: :see_other }
+        format.any { render json: { error: message, reference: error_reference }, status: :unprocessable_content }
       end
     end
   end

@@ -75,6 +75,21 @@ RSpec.describe CredentialAuthenticator do
     expect(described_class.call(user.username, password).refusal).to eq(:inactive)
   end
 
+  it "refuses a deactivated account that is also locked as locked" do
+    User.unscoped.where(id: user.id)
+        .update_all(deactivated_at: Time.current, locked: true, locked_until: 5.minutes.from_now)
+    expect(described_class.call(user.username, password))
+      .to have_attributes(user: nil, refusal: :locked, candidate: user)
+  end
+
+  it "refuses a deactivated account whose timed lockout has lapsed as inactive, clearing the lock" do
+    User.unscoped.where(id: user.id)
+        .update_all(deactivated_at: Time.current, locked: true, locked_until: 1.minute.ago)
+    expect(described_class.call(user.username, password))
+      .to have_attributes(user: nil, refusal: :inactive, candidate: user)
+    expect(user.reload.locked).to be(false)
+  end
+
   it "answers a soft-deleted account as an unknown login" do
     User.unscoped.where(id: user.id).update_all(deleted: true)
     expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: nil, candidate: nil)
@@ -92,6 +107,21 @@ RSpec.describe CredentialAuthenticator do
     expect(described_class.lock_wait_suffix(user)).to match(/\A or wait .*minutes\z/)
     user.admin_lock!
     expect(described_class.lock_wait_suffix(user)).to eq("")
+  end
+
+  it "words the wait of a timed lockout exactly, and nothing without an account or a lock" do
+    expect([described_class.lock_wait_suffix(nil), described_class.lock_wait_suffix(user)]).to eq(["", ""])
+
+    user.update_columns(locked: true, locked_until: 5.minutes.from_now)
+    expect(described_class.lock_wait_suffix(user)).to eq(" or wait 5 minutes")
+  end
+
+  it "words the refusal of a locked account, with the wait of a timed lockout" do
+    user.update_columns(locked: true, locked_until: 5.minutes.from_now)
+
+    expect(described_class.locked_message(user, support_email: "help@example.test"))
+      .to eq("Your account has been locked due to too many failed login attempts. Use the unlock link in your " \
+             "email or contact an administrator at help@example.test to unlock your account or wait 5 minutes.")
   end
 end
 

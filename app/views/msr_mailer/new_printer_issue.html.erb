@@ -29,7 +29,7 @@
   </tr>
   <tr>
     <td style="font-family: sans-serif; font-size: 14px; vertical-align: top; padding: 5px 0;" valign="top">
-      <strong>Reporter:</strong> <%= @issue.reporter.name %>
+      <strong>Reporter:</strong> <%= DisplayUser.marked(@issue.display_reporter.name, deleted: @issue.display_reporter.deleted?) %>
     </td>
   </tr>
   <tr>

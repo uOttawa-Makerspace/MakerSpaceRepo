@@ -1,8 +1,9 @@
 class LockerRentalsController < SessionsController
   before_action :current_user
   before_action :signed_in
+  before_action :check_staff_page, only: %i[expired admin assign_locker]
   # Also sets @locker_rental
-  before_action :check_permission, except: %i[index new create]
+  before_action :check_permission, except: %i[index new create expired admin assign_locker]
   before_action :refuse_renter_edits_beyond_state, only: :update
   before_action :refuse_unoffered_request_type, only: :create
   layout 'staff_area', only: [:admin]
@@ -16,7 +17,7 @@ class LockerRentalsController < SessionsController
 
   def expired
     @expired_locker_rentals =
-      LockerRental.active.where(owned_until: ..DateTime.current)
+      LockerRental.active.where(owned_until: ..DateTime.current).includes(:locker, :rented_by)
   end
 
   def admin
@@ -136,7 +137,10 @@ class LockerRentalsController < SessionsController
       return
     end
 
-    @locker_rental.update_column(:contacted_for_clearance, !@locker_rental.contacted_for_clearance)
+    # The state of the box, not the opposite of the stored mark: a page may be out of date.
+    return head :bad_request unless %w[0 1].include?(params[:contacted])
+
+    @locker_rental.record_contacted(params[:contacted] == '1')
     head :no_content
   end
 
@@ -159,19 +163,19 @@ class LockerRentalsController < SessionsController
     @locker_rental.state_changed?(to: :active) || (current_user.staff? && @locker_rental.active?)
   end
 
-  def check_permission
-    # If user accesses a locker rental by ID
-    return if rental_visible_to_current_user?
-
-    redirect_to locker_rentals_path, alert: t('lockers.access_denied')
+  # The pages that list or assign everyone's rentals.
+  def check_staff_page
+    refuse_access unless current_user.staff?
   end
 
-  # A rental reached by id is for its renter and staff; without an id, staff only.
-  def rental_visible_to_current_user?
-    return current_user.staff? if params[:id].blank?
-
+  # A rental's own pages are for its renter and staff.
+  def check_permission
     @locker_rental = LockerRental.find(params[:id])
-    @locker_rental.accessible_by?(current_user)
+    refuse_access unless @locker_rental.accessible_by?(current_user)
+  end
+
+  def refuse_access
+    redirect_to locker_rentals_path, alert: t('lockers.access_denied')
   end
 
   # A renter may only change the state of their own rental (to cancel it). Any other field in the request is
@@ -335,8 +339,7 @@ class LockerRentalsController < SessionsController
   def update_failed_response
     respond_to do |format|
       format.html do
-        flash[:alert] = t('errors.lockers.update_failed') + helpers.tag.br +
-          @locker_rental.errors.full_messages.join(helpers.tag.br)
+        flash[:alert] = validation_message(@locker_rental, 'errors.lockers.update_failed')
         redirect_back fallback_location: :locker_rentals
       end
       # the field errors as before, plus the sentence to show
@@ -426,7 +429,6 @@ class LockerRentalsController < SessionsController
       course_name_id
       section_name
       team_name
-      contacted_for_clearance
       indefinite # Permit the indefinite virtual attribute
     ]
 
@@ -456,8 +458,8 @@ class LockerRentalsController < SessionsController
       end
 
       admin_params
-    elsif params[:id]
-      # If updating, only allow cancellations
+    elsif action_name == 'update'
+      # Only cancellations
       locker_rental_fields.permit(:state)
     else
       locker_rental_fields.permit(*common_permitted)

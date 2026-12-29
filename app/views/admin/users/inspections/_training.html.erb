@@ -1,0 +1,35 @@
+<section class="card h-100" id="inspection-training" aria-labelledby="inspection-training-heading">
+  <h2 class="card-header h5" id="inspection-training-heading"><%= t('.heading') %></h2>
+  <div class="card-body">
+    <% if certifications.any? %>
+      <ul class="list-unstyled">
+        <% certifications.each do |certification| %>
+          <li>
+            <%= certification.training.localized_name %>:
+            <%= TrainingLevel.label(certification.level) %>
+            <span class="text-body-secondary"><%= t('.certified', date: admin_time(certification.created_at), trainer: staff_user_name(certification.trainer)) %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p><%= t('.none') %></p>
+    <% end %>
+    <% if demoted_count.positive? %>
+      <p><%= t('.demoted', count: demoted_count) %></p>
+    <% end %>
+    <dl class="row mb-0">
+      <dt class="col-sm-5"><%= t('.programs') %></dt>
+      <dd class="col-sm-7"><%= admin_sentence_or_none(programs) %></dd>
+      <dt class="col-sm-5"><%= t('.teams') %></dt>
+      <dd class="col-sm-7">
+        <%= render layout: 'list_or_none', locals: { items: team_memberships } do |membership| %>
+          <%= t('admin.users.inspections.training.team', team: membership.team&.name, role: membership.role.to_s.humanize) %>
+        <% end %>
+      </dd>
+      <dt class="col-sm-5"><%= t('.staff_spaces') %></dt>
+      <dd class="col-sm-7"><%= admin_sentence_or_none(staff_space_names) %></dd>
+      <dt class="col-sm-5"><%= t('.managed_spaces') %></dt>
+      <dd class="col-sm-7"><%= admin_sentence_or_none(managed_space_names) %></dd>
+    </dl>
+  </div>
+</section>

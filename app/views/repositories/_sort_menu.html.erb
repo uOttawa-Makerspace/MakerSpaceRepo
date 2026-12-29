@@ -1,0 +1,7 @@
+<%# The sort menu of a page that lists projects. The button names the sort applied; `url` gives a sort's address. %>
+<%# locals: (url:) %>
+<%= render LinkMenuComponent.new(label: t("search.sort_names.#{sort_key}"), id: 'sort-dropdown-menu') do |menu| %>
+  <% RepositorySorting::SORT_ORDERS.each_key do |sort| %>
+    <% menu.with_link(t("search.sort_names.#{sort}"), url.call(sort), current: sort == sort_key) %>
+  <% end %>
+<% end %>

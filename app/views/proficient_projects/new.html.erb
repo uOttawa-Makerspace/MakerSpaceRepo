@@ -1,6 +1,6 @@
 <% provide(:title, 'New Proficient Project') %>
 <section class="card mt-4">
-  <div class="col-lg-7 mx-auto mt-4">
+  <div class="col-12 col-lg-7 mx-auto mt-4">
     <h2 class="text-center mb-4"><b>New Proficient Project</b></h2>
     <div class="row">
       <div class="col-lg-12">
@@ -56,8 +56,8 @@
               <div id="link-container">
                 <% unless @training_requirements.nil? %>
                   <% @training_requirements.each_with_index do |tr, i| %>
-                    <div class="d-flex upload-file-input mb-2 gap-1">
-                      <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]' %>
+                    <div class="d-flex flex-wrap upload-file-input mb-2 gap-1">
+                      <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]', class: 'mw-100' %>
                       <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
                       <button class="btn btn-danger tr-delete-button ms-2" type="button">
                         <i class="fa-solid fa-trash-can"></i>
@@ -110,8 +110,8 @@
     </div>
   </div>
   <%# template %>
-            <div class="d-flex upload-file-input mb-2 gap-1" id="new-link-input" style="visibility: hidden;">
-              <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]' %>
+            <div class="d-flex flex-wrap upload-file-input mb-2 gap-1" id="new-link-input" style="visibility: hidden;">
+              <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]', class: 'mw-100' %>
               <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
               
                 <button class="btn btn-danger tr-delete-button ms-2" type="button">

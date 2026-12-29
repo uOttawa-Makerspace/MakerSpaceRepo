@@ -93,18 +93,18 @@
                 <% else %>
                   <% @bookings.each do |booking| %>
                     <tr>
-                      <td class="text-center"><span class="badge text-bg-secondary"><%= booking.sub_space.name %></span></td>
+                      <td class="text-center"><%= render BadgeComponent.new(booking.sub_space.name, kind: :neutral) %></td>
                       <td><strong><%= booking.name %></strong></td>
                       <td><small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small></td>
                       <td><%= l(booking.start_time, format: :booking_moment) %></td>
                       <td><%= l(booking.end_time, format: :booking_moment) %></td>
                       <td class="text-center">
                         <% if booking.approved? %>
-                          <span class="badge text-bg-success"><%= t("sub_space_booking.statuses.approved") %></span>
+                          <%= render BadgeComponent.new(t("sub_space_booking.statuses.approved"), kind: :success) %>
                         <% elsif booking.declined? %>
-                          <span class="badge text-bg-danger"><%= t("sub_space_booking.statuses.declined") %></span>
+                          <%= render BadgeComponent.new(t("sub_space_booking.statuses.declined"), kind: :danger) %>
                         <% else %>
-                          <span class="badge text-bg-warning"><%= t("sub_space_booking.statuses.pending") %></span>
+                          <%= render BadgeComponent.new(t("sub_space_booking.statuses.pending"), kind: :warning) %>
                         <% end %>
                       </td>
                       <td>

@@ -1,1 +1,1 @@
-<span class="badge <%= colour_class %>"><%= t("memberships.purchase.history.#{state}") %></span>
+<%= render BadgeComponent.new(t("memberships.purchase.history.#{state}"), kind: kind) %>

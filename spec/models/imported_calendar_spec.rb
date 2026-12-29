@@ -43,7 +43,13 @@ RSpec.describe ImportedCalendar do
 
   def reported
     reports = []
-    subscriber = Class.new { define_method(:report) { |error, handled:, severity:, context:, source:| reports << [error, context] } }.new
+    levels = @levels = []
+    subscriber = Class.new do
+      define_method(:report) do |error, handled:, severity:, context:, source:| # rubocop:disable Lint/UnusedBlockArgument
+        reports << [error, context]
+        levels << [handled, severity]
+      end
+    end.new
     Rails.error.subscribe(subscriber)
     yield
     reports
@@ -323,6 +329,7 @@ RSpec.describe ImportedCalendar do
       "a monthly weekday ordinal of 53" => "FREQ=MONTHLY;BYDAY=53MO",
       "a yearly weekday ordinal of 53 in a month" => "FREQ=YEARLY;BYMONTH=2;BYDAY=53MO",
       "a date that never comes" => "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+      "a count of 0" => "FREQ=DAILY;COUNT=0",
       "an interval of 0" => "FREQ=WEEKLY;INTERVAL=0",
       "a rule finer than daily" => "FREQ=HOURLY"
     }.each do |label, rule|
@@ -367,7 +374,9 @@ RSpec.describe ImportedCalendar do
       entries = nil
       reports = reported { entries = entries_of(body) }
       expect(entries.map(&:uid)).to eq(%w[e0 e1])
-      expect(reports.map { |_, context| context[:kinds] }).to eq([{ "too many events" => 1 }])
+      expect(reports.map { |_, context| context.values_at(:kinds, :event_uids) })
+        .to eq([[{ "too many events" => 1 }, []]])
+      expect(@levels).to eq([[true, :warning]])
     end
 
     it "reads a zone name that is neither IANA nor Windows as Toronto and reports it once per feed, not per event" do
@@ -381,6 +390,55 @@ RSpec.describe ImportedCalendar do
       expect(entries.size).to eq(3)
       expect(reports.size).to eq(1)
       expect(reports.first.last[:kinds]).to eq({ "unknown time zone" => 2 })
+    end
+  end
+
+  describe "what is reported" do
+    it "is nothing for a feed that reads cleanly" do
+      body = ics(vevent("a", "DTSTART:20270215T150000Z", "SUMMARY:Fine", "RRULE:FREQ=WEEKLY"))
+      expect(reported { entries_of(body) }).to eq([])
+    end
+
+    it "names at most five events, and counts them all" do
+      body = ics((1..7).map { |i| vevent("n#{i}", "SUMMARY:No start") })
+      reports = reported { entries_of(body) }
+      expect(reports.first.last[:event_uids]).to eq((1..5).map { |i| uid_digest("n#{i}") })
+      expect(reports.first.last[:kinds]).to eq("ICS event has no usable start" => 7)
+      expect(reports.first.first.message).to eq("Problems in an imported calendar: 7")
+    end
+
+    it "counts every kind of problem in its message, not only events" do
+      stub_const("ImportedCalendar::MAX_EVENTS", 1)
+      body = ics(vevent("a", "DTSTART;TZID=Nowhere/Land:20270215T090000", "SUMMARY:A"), vevent("b", "SUMMARY:B"))
+      reports = reported { entries_of(body) }
+      expect(reports.map { |error, context| [error.message, context[:kinds]] })
+        .to eq([["Problems in an imported calendar: 2", { "too many events" => 1, "unknown time zone" => 1 }]])
+    end
+
+    it "is a handled warning for a feed that cannot be parsed" do
+      reports = reported { entries_of(ics(vevent("bad", "DTSTART:notadate"))) }
+      expect(reports.first.last).to eq(calendar: Digest::MD5.hexdigest(url), kinds: {}, event_uids: [])
+      expect(@levels).to eq([[true, :warning]])
+    end
+  end
+
+  describe "a calendar before it is read, and one whose fetch raises" do
+    it "has no entries, and is neither failed nor fetched before it is read; a link may be a URI" do
+      calendar = described_class.new(URI(url), "Hours", "#123456")
+      expect(calendar).to have_attributes(id: Digest::MD5.hexdigest(url), name: "Hours", color: "#123456", entries: [])
+      expect(calendar).not_to be_failed
+      expect(calendar).not_to be_fetched
+    end
+
+    it "is failed with no entries, and logs the host and the kind of error" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(SocketError, "no such host")
+      logged = []
+      allow(Rails.logger).to receive(:error) { |message| logged << message }
+
+      calendar = described_class.load(url, name: "x", color: "#000")
+
+      expect(calendar).to have_attributes(failed?: true, fetched?: true, entries: [])
+      expect(logged).to eq(["ICS parse error for calendar.example.test: SocketError"])
     end
   end
 
@@ -400,6 +458,29 @@ RSpec.describe ImportedCalendar do
         ["moved@ics.test_#{epoch.call(2027, 3, 14, 10)}", "2027-03-15T14:00:00-04:00"]
       )
       expect(rows).to all(include(groupId: Digest::MD5.hexdigest(url), display: "auto", extendedProps: hash_including(name: "Hours")))
+    end
+
+    it "puts the prefix before the title and the page's own properties on the row" do
+      body = ics(vevent("one", "DTSTART:20270317T150000Z", "DTEND:20270317T160000Z", "SUMMARY:Once",
+                        "DESCRIPTION:Walk in"))
+      window = CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))
+      calendar = calendar_of(body)
+
+      row = calendar.feed_rows(window, prefix: "Open: ", props: { kind: "hours" }, color: "#fff").sole
+      expect(row).to include(title: "Open: Once", color: "#fff", display: "auto", groupId: calendar.id)
+      expect(row[:extendedProps]).to include(name: "Hours", description: "Walk in", kind: "hours")
+
+      plain = calendar.feed_rows(window).sole
+      expect(plain[:title]).to eq("Once")
+      expect(plain.keys).to contain_exactly(:id, :groupId, :title, :display, :start, :end, :allDay, :extendedProps)
+      expect(plain[:extendedProps].keys).to contain_exactly(:name, :description, :occurrenceStart)
+    end
+
+    it "has no description and an empty title for an event without them" do
+      calendar = calendar_of(ics(vevent("bare", "DTSTART:20270317T150000Z")))
+      expect(calendar.entries.sole).to have_attributes(summary: nil, description: nil, uid: "bare")
+      row = calendar.feed_rows(CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))).sole
+      expect(row[:title]).to eq("")
     end
 
     it "gives each occurrence its entry" do
@@ -459,6 +540,21 @@ RSpec.describe ImportedCalendar do
       expect(time.time_zone).to eq(toronto)
     end
 
+    it "keeps the minutes and seconds of a floating time" do
+      expect(described_class.time_of(value("DTSTART:20270315T093015"))).to eq(toronto.local(2027, 3, 15, 9, 30, 15))
+    end
+
+    it "reads a plain Date as midnight" do
+      expect(described_class.time_of(Date.new(2027, 3, 15))).to eq(toronto.local(2027, 3, 15))
+    end
+
+    it "gives the block the name of a zone it cannot resolve, and only then" do
+      names = []
+      described_class.time_of(value("DTSTART;TZID=Nowhere/Land:20270315T090000")) { |name| names << name }
+      described_class.time_of(value("DTSTART;TZID=Europe/Paris:20270315T090000")) { |name| names << name }
+      expect(names).to eq(["Nowhere/Land"])
+    end
+
     it "is nil for no value" do
       expect(described_class.time_of(nil)).to be_nil
     end
@@ -475,37 +571,178 @@ RSpec.describe ImportedCalendar do
 
     def load_calendar(**options) = described_class.load(url, name: "x", color: "#000", **options)
 
-    it "reads the link once for a repeated load within ten minutes, then again after" do
+    it "reads the link once for a repeated load within an hour, then again after" do
       2.times { expect(load_calendar.entries.map(&:uid)).to eq(["a"]) }
+      travel(59.minutes)
+      load_calendar
       expect(IcsFetcher).to have_received(:get).once
-      travel(11.minutes)
+      travel(2.minutes)
       load_calendar
       expect(IcsFetcher).to have_received(:get).twice
     end
 
-    it "reads the link again, and keeps the new copy, when asked for a fresh load" do
+    it "builds the block once and keeps it" do
+      calls = 0
+      build = -> { "value #{calls += 1}" }
+      expect(2.times.map { described_class.cached(["ics-body", "k"], &build) }).to eq(["value 1", "value 1"])
+    end
+
+    it "parses the same body again only after the code that makes entries changed" do
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+      2.times { load_calendar }
+      expect(Icalendar::Calendar).to have_received(:parse).once
+      stub_const("ImportedCalendar::VERSION", "other code")
+      load_calendar
+      expect(Icalendar::Calendar).to have_received(:parse).twice
+    end
+
+    it "gives the entries of the body it has now, not ones made from an earlier body" do
+      load_calendar
+      store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(body.sub("Private class", "Changed class"))
+
+      expect(load_calendar.entries.map(&:summary)).to eq(["Changed class"])
+      expect(store.instance_variable_get(:@data).keys.join).not_to include("Changed class", "Private class")
+    end
+
+    it "reads the link again, and keeps the new copy, when refreshed" do
       load_calendar
       newer = body.sub("Private class", "Changed class")
       allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(newer)
       expect(load_calendar.entries.first.summary).to eq("Private class")
-      expect(load_calendar(fresh: true).entries.first.summary).to eq("Changed class")
+      expect(described_class.refresh(url).entries.first.summary).to eq("Changed class")
       expect(load_calendar.entries.first.summary).to eq("Changed class")
       expect(IcsFetcher).to have_received(:get).twice
     end
 
-    it "does not keep a failure: no body, or an error from the fetch" do
-      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil, body)
-      expect(load_calendar).to be_failed
-      expect(load_calendar).not_to be_failed
-      expect(IcsFetcher).to have_received(:get).twice
-
-      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(IcsFetcher::Refused, "host is not public")
-      store.clear
-      expect(load_calendar).to be_failed
-      expect(store.instance_variable_get(:@data)).to be_empty
+    it "makes the entries with the download, so a page neither downloads nor parses after a refresh" do
+      described_class.refresh(url)
+      expect(Icalendar::Calendar).not_to receive(:parse)
+      expect(load_calendar.entries.map(&:uid)).to eq(["a"])
+      expect(IcsFetcher).to have_received(:get).once
     end
 
-    it "keeps the body and the entries encrypted, under keys that do not hold the link" do
+    it "remembers a download that gave nothing for a few minutes, then asks again" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil)
+      2.times { expect([load_calendar.failed?, load_calendar.fetched?]).to eq([true, false]) }
+      expect(IcsFetcher).to have_received(:get).once
+
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(body)
+      travel(10.minutes)
+      expect(load_calendar).to be_failed
+      travel(2.minutes)
+      expect(load_calendar).not_to be_failed
+      expect(IcsFetcher).to have_received(:get).twice
+    end
+
+    it "remembers a download that raised, without its text, and logs it once, by host" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(IcsFetcher::Refused, "host is not public")
+      logged = []
+      allow(Rails.logger).to receive(:error) { |message| logged << message }
+
+      2.times { expect([load_calendar.failed?, load_calendar.fetched?, load_calendar.entries]).to eq([true, true, []]) }
+
+      expect(IcsFetcher).to have_received(:get).once
+      expect(logged).to eq(["ICS parse error for #{IcsFetcher.host(url)}: IcsFetcher::Refused"])
+      expect(store.read(["ics-body", Digest::SHA256.hexdigest(url)])).to eq(:error)
+    end
+
+    it "remembers the latest failure from when it happened, and logs a refresh that fails by host" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil)
+      expect(load_calendar).to be_failed
+      travel(10.minutes)
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(SocketError, "no such host")
+      logged = []
+      allow(Rails.logger).to receive(:error) { |message| logged << message }
+      described_class.refresh(url)
+      travel(5.minutes)
+
+      expect([load_calendar.failed?, load_calendar.fetched?]).to eq([true, true])
+      expect(IcsFetcher).to have_received(:get).twice
+      expect(logged).to eq(["ICS parse error for #{IcsFetcher.host(url)}: SocketError"])
+    end
+
+    it "leaves out every download time, not only the first" do
+      second = vevent("b", "DTSTART:20270216T150000Z")
+      two = lambda do |time|
+        ics(vevent("a", "DTSTART:20270215T150000Z"), second.map { |line| line.sub(/DTSTAMP:.*/, "DTSTAMP:#{time}") })
+      end
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10)
+        .and_return(two.call("20270101T000000Z"), two.call("20270101T001000Z"))
+
+      described_class.refresh(url)
+      expect(described_class.refresh(url).entries.map(&:uid)).to eq(%w[a b])
+      expect(Icalendar::Calendar).to have_received(:parse).once
+    end
+
+    it "gives the entries a new hour at each refresh, so a page does not parse them between two runs" do
+      described_class.refresh(url)
+      expect(Icalendar::Calendar).not_to receive(:parse)
+      travel(50.minutes)
+      described_class.refresh(url)
+      travel(11.minutes)
+
+      expect(load_calendar.entries.map(&:uid)).to eq(["a"])
+    end
+
+    # Solid Cache, as production has it: during a request it remembers what it read, a miss too. The in-memory store
+    # does not.
+    describe "with a request's own cache in front of it" do
+      let(:store) { SolidCache::Store.new(expiry_method: :job) }
+
+      before { ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/cache_schema.rb") } }
+
+      it "does not write a failure over a copy made while the request was downloading" do
+        allow(IcsFetcher).to receive(:get).with(url, timeout: 10) do
+          store.with_local_cache { described_class.keep(described_class.body_key(url), body) }
+          raise SocketError, "no such host"
+        end
+
+        store.with_local_cache { expect(load_calendar).to be_failed }
+
+        expect(load_calendar).not_to be_failed
+      end
+    end
+
+    it "forgets a remembered failure of a link, and keeps a good copy" do
+      good = "https://calendar.example/good.ics"
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil, body)
+      allow(IcsFetcher).to receive(:get).with(good, timeout: 10).and_return(body)
+      expect(load_calendar).to be_failed
+      described_class.body(good)
+
+      described_class.forget_failures([{ link: "not a text" }, url, good])
+
+      expect(load_calendar).not_to be_failed
+      described_class.body(good)
+      expect(IcsFetcher).to have_received(:get).with(good, timeout: 10).once
+    end
+
+    it "asks a failed link again when refreshed" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil, body)
+      expect(load_calendar).to be_failed
+      expect(described_class.refresh(url)).not_to be_failed
+      expect(load_calendar.entries.map(&:uid)).to eq(["a"])
+      expect(IcsFetcher).to have_received(:get).twice
+    end
+
+    it "shows the last good copy while downloads fail, until it is an hour old" do
+      described_class.refresh(url)
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(SocketError, "no such host")
+      travel(30.minutes)
+      expect(described_class.refresh(url)).not_to be_failed
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(nil)
+      travel(29.minutes)
+      described_class.refresh(url)
+      expect([load_calendar.failed?, load_calendar.entries.map(&:uid)]).to eq([false, ["a"]])
+
+      travel(2.minutes)
+      expect(load_calendar).to be_failed
+    end
+
+    it "keeps the body and the entries encrypted, under keys that do not hold the link",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       load_calendar
       data = store.instance_variable_get(:@data)
       expect(data.keys.size).to eq(2)
@@ -517,6 +754,7 @@ RSpec.describe ImportedCalendar do
       expect(raw).not_to include("Private class", "BEGIN:VCALENDAR")
       expect(described_class.cipher("ics-body").decrypt_and_verify(raw)).to eq(body)
       entries_key = data.keys.find { |key| key.start_with?("ics-entries/") }
+      expect(entries_key).to match(%r{\Aics-entries/\h{64}/\h{64}/\h{64}\z})
       expect(data[entries_key].value.to_s).not_to include("Private class")
     end
 
@@ -531,13 +769,63 @@ RSpec.describe ImportedCalendar do
       expect(again.first.series.occurrences_starting_in(everything, limit: 10).occurrences.size).to eq(4)
     end
 
-    it "parses again when the feed changes, and when a fresh load is asked for" do
-      load_calendar
-      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(body.sub("Private class", "Changed class"))
-      expect(load_calendar(fresh: true).entries.first.summary).to eq("Changed class")
+    it "keeps the entries of a feed of which only the time of the download changed" do
+      stamped = ->(time, note) { body.sub("DTSTAMP:20270101T000000Z", "DTSTAMP:#{time}\r\nDESCRIPTION:Room\r\n #{note}") }
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10)
+        .and_return(stamped.call("20270101T000000Z", "DTSTAMP:1"), stamped.call("20270101T001000Z", "DTSTAMP:1"),
+                    stamped.call("20270101T002000Z", "DTSTAMP:2"))
+
+      2.times do
+        expect(load_calendar.entries.map(&:uid)).to eq(["a"])
+        store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      end
+      expect(Icalendar::Calendar).to have_received(:parse).once
+      # a folded line of a description that looks like one is not one
+      expect(load_calendar.entries.map(&:description)).to eq(["RoomDTSTAMP:2"])
+      expect(Icalendar::Calendar).to have_received(:parse).twice
     end
 
-    it "uses a different key for each kind of cached value" do
+    it "keeps the entries per link and body" do
+      other = "https://calendar.example/two.ics"
+      allow(IcsFetcher).to receive(:get).with(other, timeout: 10).and_return(body)
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+
+      load_calendar
+      described_class.load(other, name: "x", color: "#000")
+
+      expect(Icalendar::Calendar).to have_received(:parse).twice
+    end
+
+    it "keeps each link's own entries when the bodies differ by a line that is not a plain download time" do
+      links = { url => "One", "https://calendar.example/two.ics" => "Two" }
+      links.each do |link, summary|
+        event = vevent("a", "DTSTART:20270215T150000Z", "DTSTAMP;;SUMMARY:#{summary}")
+        allow(IcsFetcher).to receive(:get).with(link, timeout: 10).and_return(ics(event))
+      end
+
+      summaries = links.keys.map { |link| described_class.load(link, name: "x", color: "#000").entries.map(&:summary) }
+
+      expect(summaries).to eq([["One"], ["Two"]])
+    end
+
+    it "does not leave out a stamp that is folded or cannot be read" do
+      stamps = ["DTSTAMP:20270101T000000Z\r\n 1", "DTSTAMP:20270101T000000Z\r\n 2", "DTSTAMP:soon", "DTSTAMP:later",
+                "DTSTAMP;;COLOR:20270101T000000Z", "DTSTAMP;;COLOR:20270102T000000Z"]
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10)
+        .and_return(*stamps.map { |stamp| body.sub("DTSTAMP:20270101T000000Z", stamp) })
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+
+      stamps.size.times do
+        load_calendar
+        store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      end
+
+      expect(Icalendar::Calendar).to have_received(:parse).exactly(stamps.size).times
+    end
+
+    it "uses a different key for each kind of cached value",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       expect(described_class.cipher("ics-body").encrypt_and_sign("x")).not_to eq(described_class.cipher("ics-entries").encrypt_and_sign("x"))
       expect { described_class.cipher("ics-entries").decrypt_and_verify(described_class.cipher("ics-body").encrypt_and_sign("x")) }
         .to raise_error(ActiveSupport::MessageEncryptor::InvalidMessage)
@@ -569,10 +857,10 @@ RSpec.describe ImportedCalendar do
       expect(reports.first.last.to_s).not_to include("someone@example.test")
     end
 
-    it "does not keep an empty body" do
+    it "keeps no copy of an empty body" do
       allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return("")
-      expect(load_calendar).to be_failed
-      expect(store.instance_variable_get(:@data)).to be_empty
+      expect([load_calendar.failed?, load_calendar.fetched?]).to eq([true, false])
+      expect(store.read(["ics-body", Digest::SHA256.hexdigest(url)])).to eq(:no_body)
     end
 
     it "reports a copy it cannot decrypt (without the link), then reads the feed again" do
@@ -585,6 +873,8 @@ RSpec.describe ImportedCalendar do
       expect(calendar).not_to be_failed
       expect(calendar.entries.map(&:uid)).to eq(["a"])
       expect(reports.map { |error, _| error.class }).to eq([ImportedCalendar::Problem])
+      expect(reports.map { |_, context| context }).to eq([{ cache: "ics-body" }])
+      expect(@levels).to eq([[true, :warning]])
       expect(reports.first.first.message).to include("InvalidMessage")
       expect(logged.join).to match(/ICS cache copy unreadable: ActiveSupport::MessageEncryptor::InvalidMessage/)
       expect(logged.join).not_to include("secret-token")
