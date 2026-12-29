@@ -242,4 +242,60 @@ RSpec.describe "Admin calendar: the people of an event", type: :system do
       expect_chosen("Wanda Worker", "Frank Former (n'est pas sur la liste du personnel)")
     end
   end
+
+  describe "a new unavailability" do
+    def start_unavailability
+      click_button "+ Add Event"
+      expect_dialog_shown
+      fill_datetime("start_time_field", "2027-03-18T10:00")
+      fill_datetime("end_time_field", "2027-03-18T11:00")
+    end
+
+    def expect_nobody_chosen
+      expect(page).to have_css("#staff_select_container .ts-control input[placeholder='Select a person']")
+      expect(page).to have_no_css("#staff_select_container .ts-control .item")
+    end
+
+    it "starts with nobody chosen and is not saved without a person", js: true, skip_bullet: true do
+      open_admin_calendar
+      start_unavailability
+      select "Unavailability", from: "event_type_select"
+
+      expect_nobody_chosen
+      click_button "Save Draft"
+
+      expect(page).to have_css("#eventModal.show #calendar_dialog_alert",
+                               text: "Select a person for the unavailability. Nothing was saved.")
+
+      # typing now chooses nobody the field does not show
+      page.driver.browser.action.send_keys("w").perform
+      find("#calendar_dialog_alert .btn-close").click
+      click_button "Save Draft"
+
+      expect(page).to have_css("#calendar_dialog_alert", text: "Nothing was saved.")
+      expect(StaffUnavailability.count).to eq(0)
+
+      pick("Wanda Worker")
+      click_button "Save Draft"
+      expect_flash("Unavailability created for Wanda Worker.")
+      expect(StaffUnavailability.pluck(:user_id)).to eq([worker.id])
+    end
+
+    it "has nobody chosen when two people were chosen before the type, and gives them back to an event",
+       js: true, skip_bullet: true do
+      open_admin_calendar
+      start_unavailability
+      pick("Ada Admin")
+      pick("Wanda Worker")
+
+      select "Unavailability", from: "event_type_select"
+      expect_nobody_chosen
+
+      select "Meeting", from: "event_type_select"
+      expect_chosen("Ada Admin", "Wanda Worker")
+      click_button "Save Draft"
+      expect_flash("Event created successfully.")
+      expect(assigned_to(Event.order(:id).last)).to contain_exactly(admin.id, worker.id)
+    end
+  end
 end

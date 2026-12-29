@@ -212,4 +212,62 @@ RSpec.describe "Admin events: the people of an event through a save", type: :req
       expect(assigned_to(one_off)).to contain_exactly(former.id, other_listed.id)
     end
   end
+
+  describe "a new unavailability", mutant_expression: "Staff::UnavailabilitiesController#require_a_named_person" do
+    let(:entry) do
+      { title: "Class", utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" }
+    end
+    let(:dialog) { { "Accept" => "text/vnd.turbo-stream.html", "Referer" => admin_calendar_index_url } }
+
+    it "is refused when the admin calendar names nobody" do
+      expect do
+        post staff_unavailabilities_path, params: { staff_unavailability: entry.merge(user_id: "") }, headers: dialog
+      end.not_to change(StaffUnavailability, :count)
+
+      expect(response).to have_http_status(:ok)
+      expect(flash[:alert]).to eq("Select a person for the unavailability. Nothing was saved.")
+      expect(response.body).to include('target="calendar_dialog_alert"')
+    end
+
+    it "is refused for one that is there already" do
+      stored = create(:staff_unavailability, user: listed)
+
+      patch staff_unavailability_path(stored), headers: dialog,
+                                               params: { staff_unavailability: entry.merge(user_id: "") }
+
+      expect(flash[:alert]).to eq("Select a person for the unavailability. Nothing was saved.")
+      expect(stored.reload.title).not_to eq("Class")
+    end
+
+    it "is the chosen person's" do
+      post staff_unavailabilities_path, headers: dialog,
+                                        params: { staff_unavailability: entry.merge(user_id: listed.id) }
+
+      expect(StaffUnavailability.sole.user_id).to eq(listed.id)
+    end
+
+    it "says so in French" do
+      post staff_unavailabilities_path(locale: "fr"), params: { staff_unavailability: entry.merge(user_id: "") },
+                                                      headers: dialog
+
+      expect(flash[:alert]).to eq("Choisissez une personne pour l'indisponibilité. Rien n'a été enregistré.")
+    end
+
+    it "is the signed-in person's from their own page, which names nobody" do
+      post staff_unavailabilities_path, params: { staff_unavailability: entry }
+
+      expect(StaffUnavailability.order(:id).last.user_id).to eq(admin.id)
+    end
+
+    it "stays a staff member's own whatever they post for the person" do
+      staff = create(:user, :staff)
+      post login_authentication_path, params: { username_email: staff.username, password: "asa32A353#" }
+
+      ["", other_listed.id.to_s].each do |user_id|
+        post staff_unavailabilities_path, params: { staff_unavailability: entry.merge(user_id: user_id) }
+      end
+
+      expect(StaffUnavailability.order(:id).pluck(:user_id)).to eq([staff.id, staff.id])
+    end
+  end
 end

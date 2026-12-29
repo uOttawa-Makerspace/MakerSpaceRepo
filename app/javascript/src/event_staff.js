@@ -77,6 +77,8 @@ export class EventStaff {
   #shownFields;
   #asked = 0; // the number of the latest question
   #picker;
+  #several; // whether the picker takes several people
+  #chosenForEvent = [];
 
   constructor(select) {
     this.#select = select;
@@ -104,6 +106,23 @@ export class EventStaff {
     // the list shows the latest answer; the value names what it was asked
     if (ranked) this.#select.dataset.ranked = query.toString();
     onAnswer(ranked !== null);
+  }
+
+  // The field takes several people for an event and one for an
+  // unavailability. A picker cannot change that, so it is drawn anew: nobody
+  // is chosen for an unavailability, and an event gets its people back.
+  followType() {
+    const several = this.#select.multiple;
+    if (several === this.#several) return;
+    // the picker's own list: its getValue reads the select, already switched
+    const chosen = [...this.#picker.items];
+    this.#dropPicker();
+    if (several) {
+      this.#draw(this.#chosenForEvent.length ? this.#chosenForEvent : chosen);
+    } else {
+      this.#chosenForEvent = chosen;
+      this.#draw([]);
+    }
   }
 
   // Every name an automatic title of this event may hold.
@@ -154,13 +173,17 @@ export class EventStaff {
   #writeOptions(chosen) {
     const select = this.#select;
     const options = this.#people().map((person) => optionOf(person, chosen));
-    if (options.length === 0) {
+    // a single select with nothing chosen would take its first option
+    if (!select.multiple) {
+      options.unshift(newOption(select.dataset.selectPerson, ""));
+    } else if (options.length === 0) {
       options.push(newOption("No staff yet", ""));
     }
     select.replaceChildren(...options);
   }
 
   #startPicker() {
+    this.#several = this.#select.multiple;
     this.#picker = newTomSelect(this.#select, PICKER_OPTIONS);
   }
 

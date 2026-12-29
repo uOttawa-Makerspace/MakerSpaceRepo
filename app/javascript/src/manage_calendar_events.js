@@ -224,6 +224,12 @@ onPageLoad("#eventModal", () => {
 
   // Confirm before modal exit
   const modal = document.getElementById("eventModal");
+  // Heard on the dialog: each opening replaces the type select, and its own
+  // listener (which switches the form) runs first.
+  modal.addEventListener("change", (e) => {
+    const { id } = /** @type {HTMLElement} */ (e.target);
+    if (id === "event_type_select") staff?.followType();
+  });
   modal.addEventListener("hide.bs.modal", (e) => {
     if (!modal.dataset.saved && !confirm(modal.dataset.exitMessage)) {
       e.preventDefault();

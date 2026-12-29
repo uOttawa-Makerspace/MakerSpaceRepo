@@ -14,6 +14,7 @@ const answer = (body) => ({ ok: true, json: async () => body });
 const select = () => document.getElementById("staff_select");
 const options = () =>
   [...select().options].map((o) => [o.value, o.textContent, o.selected]);
+const chosen = () => [...select().selectedOptions].map((o) => o.value);
 const shown = () =>
   [...document.querySelectorAll("[name='shown_staff[]']")].map((f) => f.value);
 const pick = (id) => select().tomselect.addItem(String(id));
@@ -32,7 +33,7 @@ function open(assigned = []) {
 
 beforeEach(() => {
   document.body.innerHTML = `<form><select name="staff_select[]" id="staff_select" multiple
-    data-unlisted-staff="${MARK}"></select></form>`;
+    data-unlisted-staff="${MARK}" data-select-person="Select a person"></select></form>`;
   select().dataset.staff = JSON.stringify(listed);
 });
 
@@ -128,5 +129,79 @@ describe("an opening that has ended", () => {
 
     expect(answered).not.toHaveBeenCalled();
     expect(select().tomselect).toBeUndefined();
+  });
+});
+
+describe("the type of the entry", () => {
+  const asUnavailability = (staff) => {
+    select().removeAttribute("multiple");
+    staff.followType();
+  };
+  const asEvent = (staff) => {
+    select().setAttribute("multiple", "multiple");
+    staff.followType();
+  };
+
+  it("leaves nobody chosen for an unavailability", () => {
+    const staff = open();
+    pick(1);
+    pick(2);
+
+    asUnavailability(staff);
+
+    expect(chosen()).toEqual([""]);
+    expect(select().options[0].textContent).toBe("Select a person");
+    expect(select().tomselect.settings.mode).toBe("single");
+    expect(select().tomselect.items).toEqual([]);
+  });
+
+  it("does not offer nobody as a choice, also after an answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer([listed[1], listed[0]])),
+    );
+    const staff = open();
+    asUnavailability(staff);
+
+    await staff.rank(new URLSearchParams(), () => {});
+    expect(chosen()).toEqual([""]);
+    expect(Object.keys(select().tomselect.options)).toEqual(["1", "2"]);
+
+    pick(2);
+    await staff.rank(new URLSearchParams(), () => {});
+    expect(chosen()).toEqual(["2"]);
+  });
+
+  it("gives an event back the people it had", () => {
+    const staff = open([
+      ["1", "Ada"],
+      ["2", "Bob"],
+    ]);
+    asUnavailability(staff);
+    pick(2);
+
+    asEvent(staff);
+
+    expect(chosen()).toEqual(["1", "2"]);
+    expect(select().tomselect.settings.mode).toBe("multi");
+  });
+
+  it("keeps the person chosen for an unavailability when the event had nobody", () => {
+    const staff = open();
+    asUnavailability(staff);
+    pick(2);
+
+    asEvent(staff);
+
+    expect(chosen()).toEqual(["2"]);
+  });
+
+  it("keeps the picker when the number of people does not change", () => {
+    const staff = open();
+    const picker = select().tomselect;
+
+    asEvent(staff);
+
+    expect(select().tomselect).toBe(picker);
   });
 });
