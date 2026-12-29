@@ -49,6 +49,8 @@ gem "sitemap_generator", "~> 6.3"
 gem "solid_cable"
 gem "solid_cache", "~> 1.0"
 gem "solid_queue", "~> 1.2"
+# Stops a migration that is unsafe while the app still serves (config/initializers/strong_migrations.rb)
+gem "strong_migrations", "3.0.0"
 gem "view_component", "4.19.0"
 gem "vite_rails"
 gem "youtube_id"

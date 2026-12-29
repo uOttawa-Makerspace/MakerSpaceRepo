@@ -27,6 +27,29 @@ Read this before you write or change a migration, a rake task, a backfill, a job
 - Two checks read the structure: `bin/schema-drift` (the schema files are what the migrations give, and the new migrations roll back) and `spec/config/schema_rules_spec.rb` (keys, indexes, `NOT NULL`); see "Schema checks" in `doc/maintenance.md`.
 - Build large indexes concurrently and cap lock waits; read the recent migrations in `db/migrate/` for the pattern this repository uses.
 
+## Code that does not know the new structure
+
+A deploy recreates `web` and `worker` together and the new `web` migrates as it starts, so a worker can run beside a migration, and the previous image put back afterwards runs on the new structure ("Releasing to production" in `doc/maintenance.md`). Active Record remembers the columns it saw, so code that still knows a removed or renamed column fails.
+
+The gem `strong_migrations` (`config/initializers/strong_migrations.rb`) stops the structure changes that do this, such as removing or renaming a column, and a check of ours there stops `drop_table` and `drop_schema`. It looks at what a migration does to the structure, never at stored rows.
+
+To remove a column:
+
+1. Stop using it: `self.ignored_columns += ["name"]` in the model. Active Record then leaves it out of every INSERT, so if it is `NOT NULL` without a default, make it nullable or give it a default in the same release (`change_column_null`, `change_column_default`; a boolean gets a default), or every INSERT fails. Deploy.
+2. In a later release, remove it inside `safety_assured { ... }` and keep the `ignored_columns` line: the new worker starts beside the `web` that is still migrating.
+3. In the release after that, take the line out.
+
+To rename one, add the new column and write both. Once only that code runs, copy the old values; then move the reads; then remove the old column as above.
+
+- `safety_assured { ... }` lets a step through. Say why in a comment beside it and in the pull request. Keep the block to that step: nothing inside it is checked.
+- `safety_assured` is about the code only: removing a column or a table that holds data still needs the maintainers' approval for that case.
+
+What the gem does not catch, so the review has to:
+
+- SQL given to `execute` that removes, renames or retypes something the old code uses;
+- a new `NOT NULL`, check constraint, foreign key or unique index that refuses what the previous code writes;
+- a `down`: only what goes up is checked.
+
 ## Rehearse and record
 
 - On the scratch database: count the rows of every table you touch before `up`, after `up` and after `down`. The counts after `down` match the counts before.
