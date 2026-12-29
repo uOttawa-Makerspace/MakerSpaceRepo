@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { Modal } from "bootstrap";
 
+import { latestOnly } from "../src/latest_only.js";
 import { reportFailure, requestText } from "../src/request_error.js";
 
 export default class extends Controller {
@@ -12,6 +13,7 @@ export default class extends Controller {
   modal = null;
   title = null;
   bootstrapModal = null;
+  latest = latestOnly();
 
   openModal(event) {
     const data = event.currentTarget.dataset;
@@ -39,13 +41,17 @@ export default class extends Controller {
     let html;
     try {
       // Marked as a background request, so a refused fragment is answered 403, not redirected to a whole page.
-      html = await requestText(this.url, {
-        headers: { "X-Requested-With": "XMLHttpRequest" },
-      });
+      // Of two quick presses, only the last one's page goes into the dialog.
+      html = await this.latest(
+        requestText(this.url, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        }),
+      );
     } catch (error) {
       reportFailure(error);
       return;
     }
+    body.innerHTML = "";
     body.appendChild(document.createRange().createContextualFragment(html));
 
     // Create and show native Bootstrap modal instance

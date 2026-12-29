@@ -104,6 +104,25 @@ describe("launch-modal", () => {
     expect($("order-body").textContent).toBe("");
   });
 
+  it("puts one page in the dialog for two presses, that of the last", async () => {
+    const pending = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise((resolve) => pending.push(resolve))),
+    );
+    const answer = (text) => ({ ok: true, text: async () => text });
+    await mount(page);
+    $("open").click();
+    $("open").click();
+    await settle();
+    pending[1](answer("<p>second</p>"));
+    pending[0](answer("<p>first</p>"));
+    await vi.waitFor(() => expect(modal.show).toHaveBeenCalled());
+    await settle();
+    expect($("order-body").innerHTML).toBe("<p>second</p>");
+    expect(modal.show).toHaveBeenCalledTimes(1);
+  });
+
   it("works for a dialog with no id or title slots", async () => {
     vi.stubGlobal(
       "fetch",

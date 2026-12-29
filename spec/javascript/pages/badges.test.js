@@ -98,6 +98,30 @@ describe("badge search", () => {
     expect(document.querySelector(".badge_list").innerHTML).toBe("initial");
   });
 
+  it("draws the answer of the last search only, and says nothing of an older failure", async () => {
+    await load();
+    toasts.length = 0;
+    const pending = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise((...settle) => pending.push(settle))),
+    );
+    const answer = (text) => ({ ok: true, text: async () => text });
+    await search("las");
+    await search("lase");
+    await search("laser");
+    const [[first], [, secondFails], [third]] = pending;
+    third(answer("<p>laser</p>"));
+    await flush();
+    first(answer("<p>las</p>"));
+    secondFails(new TypeError("offline"));
+    await flush();
+    expect(document.querySelector(".badge_list").innerHTML).toBe(
+      "<p>laser</p>",
+    );
+    expect(toasts).toEqual([]);
+  });
+
   it("waits for more characters on a short search", async () => {
     await load();
     const fetchMock = stub();
