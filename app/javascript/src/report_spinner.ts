@@ -5,7 +5,7 @@ document.addEventListener("turbo:load", function () {
       // Show the spinner only once the (confirmed) form is really submitted.
       const form = element.closest("form") || element;
       form.addEventListener("turbo:submit-start", function () {
-        [...document.getElementsByClassName("spinner")].forEach(
+        [...document.querySelectorAll<HTMLElement>(".spinner")].forEach(
           function (element) {
             element.style.display = "inline-block";
           },

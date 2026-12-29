@@ -3,12 +3,7 @@
 // of an older one is ever heard.
 export function latestOnly() {
   let latest = 0;
-  /**
-   * @template T
-   * @param {Promise<T>} request
-   * @returns {Promise<T>}
-   */
-  return (request) => {
+  return <T>(request: Promise<T>): Promise<T> => {
     const turn = ++latest;
     return new Promise((resolve, reject) => {
       request.then(
