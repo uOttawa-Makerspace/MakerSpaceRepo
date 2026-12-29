@@ -1,5 +1,5 @@
 import { Tooltip } from "bootstrap";
-import type TomSelect from "tom-select";
+import type { PickerSelect } from "../src/tom_select.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
 import DataTable from "datatables.net-bs5";
@@ -7,7 +7,6 @@ import "datatables.net-select-bs5";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 
-type PickerSelect = HTMLSelectElement & TomSelect["input"];
 type InlineField = HTMLInputElement | HTMLSelectElement;
 
 // Handle grabbing the product gid on link paste. Text without a product number

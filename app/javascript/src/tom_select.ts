@@ -6,6 +6,9 @@ import type { PickerSettings } from "./page_locale.js";
 // hold as any Element).
 type PickerElement = TomSelect["input"];
 
+// A select with the TomSelect built on it.
+export type PickerSelect = HTMLSelectElement & PickerElement;
+
 // TomSelect sets the select's tabindex to -1 and uses the select's own tabindex
 // for its control. The tabindex the view gave the select (often none) is kept
 // on the select, so a cached copy can give it back.

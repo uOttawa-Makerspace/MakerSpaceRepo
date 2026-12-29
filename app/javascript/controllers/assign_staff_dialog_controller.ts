@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import type TomSelect from "tom-select";
+import type { PickerSelect } from "../src/tom_select.js";
 
 // The one assign-staff dialog of the admin job order list. Each row's Assign
 // Staff button carries its order's assign URL; opening the dialog from a
@@ -9,7 +9,7 @@ export default class extends Controller {
   static targets = ["form", "select", "submit"];
 
   declare readonly formTarget: HTMLFormElement;
-  declare readonly selectTarget: HTMLSelectElement & TomSelect["input"];
+  declare readonly selectTarget: PickerSelect;
   declare readonly submitTarget: HTMLInputElement;
   // Bootstrap's modal events name the button that opened the dialog
   declare retarget: (

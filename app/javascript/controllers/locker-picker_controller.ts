@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import type TomSelect from "tom-select";
-import { newTomSelect } from "../src/tom_select.js";
+import { newTomSelect, type PickerSelect } from "../src/tom_select.js";
 
 // Tell TomSelect to use Bootstrap's classes
 const bootstrapClasses = {
@@ -8,7 +7,6 @@ const bootstrapClasses = {
   invalid_cls: "is-invalid",
 };
 
-type PickerSelect = HTMLSelectElement & TomSelect["input"];
 type Escape = (text: string) => string;
 
 const lockerLine = (

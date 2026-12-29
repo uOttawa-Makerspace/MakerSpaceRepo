@@ -56,8 +56,8 @@ describe("the lines of an event", () => {
 
   it("say in the page's words that nobody is on it, and nothing where the feed says nothing", () => {
     const nobody = [{ id: 0, name: "Unassigned" }];
-    // a deleted account has no name
-    const gone = [{ id: 7, name: null }];
+    // a deleted account has neither
+    const gone = [{ id: null, name: null }];
 
     expect(lines({ event: event({ assignedUsers: nobody }) })).toContainEqual([
       "event-people",

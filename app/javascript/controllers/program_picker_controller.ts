@@ -1,6 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
-import type TomSelect from "tom-select";
-import { removeTomSelect, tomSelectFor } from "../src/tom_select.js";
+import {
+  removeTomSelect,
+  tomSelectFor,
+  type PickerSelect,
+} from "../src/tom_select.js";
 
 // The program picker of the sign-up and profile forms: a searchable list of
 // programs that shows only the programs of the chosen faculty. The full list
@@ -9,7 +12,7 @@ export default class extends Controller {
   static targets = ["faculty", "program"];
 
   declare readonly facultyTarget: HTMLSelectElement;
-  declare readonly programTarget: HTMLSelectElement & TomSelect["input"];
+  declare readonly programTarget: PickerSelect;
   declare optgroups: HTMLOptGroupElement[];
 
   connect() {

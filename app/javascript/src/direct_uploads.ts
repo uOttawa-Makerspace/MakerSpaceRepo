@@ -228,7 +228,7 @@ function failureText(fileName: string, error: string) {
 
 // Action Text shows nothing under an editor: with its English alert cancelled it
 // leaves the image there as if it had gone up.
-function dropFailedImage(attachment: TrixAttachment, error: string) {
+function dropFailedImage(attachment: TrixManagedAttachment, error: string) {
   attachment.remove();
   alert(failureText(attachment.file!.name, error));
 }

@@ -5,10 +5,10 @@
 import { Application } from "@hotwired/stimulus";
 
 const CONTROLLERS = {
-  "booking-calendar": "booking_calendar_controller.js",
-  "booking-modal": "booking_modal_controller.js",
-  "booking-toast": "booking_toast_controller.js",
-  "recurring-approval": "recurring_approval_controller.js",
+  "booking-calendar": "booking_calendar_controller.ts",
+  "booking-modal": "booking_modal_controller.ts",
+  "booking-toast": "booking_toast_controller.ts",
+  "recurring-approval": "recurring_approval_controller.ts",
   "select-all": "select_all_controller.ts",
 };
 

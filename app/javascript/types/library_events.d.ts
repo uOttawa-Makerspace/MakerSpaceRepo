@@ -4,10 +4,15 @@
 export {};
 
 declare global {
-  // a file of a trix editor (Trix's Attachment and ManagedAttachment)
+  // a file in a trix editor's document (Trix's Attachment), which lets go of
+  // the file once it is stored
   interface TrixAttachment {
-    file?: File;
+    file?: File | null;
     hasAttribute(name: string): boolean;
+  }
+
+  // the same file as the events hand it over (Trix's ManagedAttachment)
+  interface TrixManagedAttachment extends TrixAttachment {
     remove(): void;
   }
 
@@ -22,7 +27,7 @@ declare global {
 
   interface DocumentEventMap {
     "trix-file-accept": Event & { target: HTMLElement; file: File };
-    "trix-attachment-add": Event & { attachment: TrixAttachment };
+    "trix-attachment-add": Event & { attachment: TrixManagedAttachment };
   }
 
   // Active Storage dispatches on the file input, with the upload's id and file.
@@ -47,7 +52,7 @@ declare global {
       id?: number;
       file?: File;
       error: string;
-      attachment?: TrixAttachment;
+      attachment?: TrixManagedAttachment;
     }>;
     "direct-upload:end": DirectUploadEvent<{ id?: number }>;
   }

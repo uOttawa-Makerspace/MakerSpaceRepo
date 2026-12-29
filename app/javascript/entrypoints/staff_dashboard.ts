@@ -1,8 +1,8 @@
 import DataTable from "datatables.net-bs5";
 import { Modal } from "bootstrap";
-import type TomSelect from "tom-select";
 import { staffDashboardChannelConnection } from "../channels/staff_dashboard_channel";
 import { oncePerElement } from "../src/on_page.js";
+import type { PickerSelect } from "../src/tom_select.js";
 
 // What StaffDashboardChannel.send_tap_in broadcasts.
 interface TappedUser {
@@ -60,7 +60,7 @@ function popupSwitchedOff() {
 }
 
 function typingInUserSearch() {
-  const search = document.querySelector<HTMLSelectElement & TomSelect["input"]>(
+  const search = document.querySelector<PickerSelect>(
     "#user_dashboard_select",
   )?.tomselect;
   return Boolean(search?.isOpen) && search!.inputValue() !== "";

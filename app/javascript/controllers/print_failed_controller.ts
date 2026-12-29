@@ -1,8 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import type TomSelect from "tom-select";
-
-// A select with the picker the tom-select controller builds on it.
-type PickerSelect = HTMLSelectElement & TomSelect["input"];
+import type { PickerSelect } from "../src/tom_select.js";
 
 // What /printers/last_user_assigned_to_printer answers under each printer id.
 interface LastUser {
@@ -19,7 +16,7 @@ export default class extends Controller {
 
   declare readonly userTarget: PickerSelect;
   declare readonly printerTarget: PickerSelect;
-  declare readonly notesTarget: HTMLInputElement;
+  declare readonly notesTarget: TrixEditorElement;
   declare lastUsers: Partial<Record<string, LastUser>>;
 
   connect() {

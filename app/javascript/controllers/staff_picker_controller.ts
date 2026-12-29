@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import type TomSelect from "tom-select";
-import { tomSelectFor } from "../src/tom_select.js";
+import { tomSelectFor, type PickerSelect } from "../src/tom_select.js";
 
 // The searchable staff picker of a job order's assign form (on the order page
 // and in the admin list's dialog). The picker is built when the select joins
@@ -9,9 +8,7 @@ import { tomSelectFor } from "../src/tom_select.js";
 type Staff = { name: string };
 type Escape = (text: string) => string;
 
-export default class extends Controller<
-  HTMLSelectElement & TomSelect["input"]
-> {
+export default class extends Controller<PickerSelect> {
   connect() {
     tomSelectFor(this.element, this.#pickerOptions());
   }

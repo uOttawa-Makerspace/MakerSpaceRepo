@@ -10,6 +10,7 @@ import { closeSaved } from "../src/calendar_dialog.js";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { rangeSource } from "../src/range_source.js";
 import { editableUnavailability } from "../src/unavailability_event.js";
+import type ImportedEventDetailsController from "./imported_event_details_controller";
 
 // The hosts listed in the failed-calendars header: a JSON list of strings and
 // nulls, or nothing for a missing, malformed or differently shaped header.
@@ -26,15 +27,12 @@ function failedHosts(header: string | null): (string | null)[] {
   }
 }
 
-// What is called on the two outlets.
+// What is called on the dialog's outlet.
 interface UnavailabilityForm {
   element: HTMLElement;
   openForAdd(options?: { returnFocusTo?: HTMLElement }): void;
   openForEdit(event: ReturnType<typeof editableUnavailability>): void;
   openForRange(range: { start: string; end: string }): void;
-}
-interface ImportedEventDetails {
-  show(event: EventApi, returnFocusTo?: HTMLElement | null): void;
 }
 
 // The staff member's own unavailabilities: opens the unavailability dialog
@@ -50,7 +48,7 @@ export default class extends CalendarFrameController {
   declare readonly failureTemplateValue: string;
   declare readonly unknownHostValue: string;
   declare readonly unavailabilityFormOutlet: UnavailabilityForm;
-  declare readonly importedEventDetailsOutlet: ImportedEventDetails;
+  declare readonly importedEventDetailsOutlet: ImportedEventDetailsController;
   declare feed: ReturnType<typeof rangeSource>;
 
   connect() {

@@ -11,9 +11,10 @@ import type {
 import { isHexColour } from "./calendar_background.js";
 import { element } from "./element.js";
 
-// Who is on an event, as the server sends it. A deleted account has no name.
+// Who is on an event, as the server sends it. A deleted account has neither
+// id nor name.
 interface Assigned {
-  id: number;
+  id: number | null;
   name: string | null;
 }
 
