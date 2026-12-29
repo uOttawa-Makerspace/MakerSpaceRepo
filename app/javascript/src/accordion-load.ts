@@ -17,55 +17,37 @@ const setPanelOpen = (panel: Element, open: boolean) => {
 const isRemembered = (panel: Element) =>
   !panel.hasAttribute("data-forget-state");
 
-document.addEventListener("turbo:load", () => {
-  let storageString = localStorage.getItem(location.pathname);
-  let storage: Record<string, unknown>;
-  if (storageString) {
-    try {
-      storage = JSON.parse(storageString);
-    } catch {
-      storage = {};
-    }
-    Object.entries(storage).forEach(([id, open]) => {
-      const panel = document.getElementById(id);
-      if (typeof open === "boolean" && panel && isRemembered(panel)) {
-        setPanelOpen(panel, open);
-      }
-    });
+// The panels of this page a visitor opened (true) or closed (false), by id.
+// Nothing stored, or something unreadable, counts as none.
+function storedPanels(): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(location.pathname) || "{}");
+  } catch {
+    return {};
   }
-  const collapseElements = [
-    ...document.getElementsByClassName("collapse"),
-  ].filter(isRemembered);
-  collapseElements.forEach((collapseElement) => {
-    collapseElement.addEventListener("show.bs.collapse", (event) => {
-      let storageString = localStorage.getItem(location.pathname);
-      let storage: Record<string, unknown>;
-      if (storageString) {
-        try {
-          storage = JSON.parse(storageString);
-        } catch {
-          storage = {};
-        }
-      } else {
-        storage = {};
-      }
-      storage[(event.target as Element).id] = true;
-      localStorage.setItem(location.pathname, JSON.stringify(storage));
-    });
-    collapseElement.addEventListener("hide.bs.collapse", (event) => {
-      let storageString = localStorage.getItem(location.pathname);
-      let storage: Record<string, unknown>;
-      if (storageString) {
-        try {
-          storage = JSON.parse(storageString);
-        } catch {
-          storage = {};
-        }
-      } else {
-        storage = {};
-      }
-      storage[(event.target as Element).id] = false;
-      localStorage.setItem(location.pathname, JSON.stringify(storage));
-    });
+}
+
+function rememberPanel(event: Event, open: boolean) {
+  const panels = { ...storedPanels(), [(event.target as Element).id]: open };
+  localStorage.setItem(location.pathname, JSON.stringify(panels));
+}
+
+document.addEventListener("turbo:load", () => {
+  Object.entries(storedPanels()).forEach(([id, open]) => {
+    const panel = document.getElementById(id);
+    if (typeof open === "boolean" && panel && isRemembered(panel)) {
+      setPanelOpen(panel, open);
+    }
   });
+
+  [...document.getElementsByClassName("collapse")]
+    .filter(isRemembered)
+    .forEach((panel) => {
+      panel.addEventListener("show.bs.collapse", (event) =>
+        rememberPanel(event, true),
+      );
+      panel.addEventListener("hide.bs.collapse", (event) =>
+        rememberPanel(event, false),
+      );
+    });
 });
