@@ -296,6 +296,15 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       expect(page).to have_no_css(".ts-dropdown .option")
     end
 
+    it "says so when the person search is refused", js: true, skip_bullet: true, js_errors: :allow do
+      open_admin_panel
+      allow_any_instance_of(SubSpaceBookingController).to receive(:user_picker_rows).and_raise(ActiveRecord::RecordNotFound)
+      find("#user_booking_select + .ts-wrapper .ts-control input").send_keys("Rita")
+
+      expect(page).to have_css(".toast", text: "The request failed")
+      expect(page).to have_no_css(".ts-dropdown .option")
+    end
+
     it "stops listing people once the text is cut back below the minimum", js: true, skip_bullet: true do
       open_admin_panel
       input = find("#user_booking_select + .ts-wrapper .ts-control input")
