@@ -165,6 +165,9 @@ class RecurringSeries
   # comes before it.
   def ended_before?(time) = starts_between(time, time.advance(years: MAX_YEARS), Set.new).first.nil?
 
+  # Whether the series has an occurrence at all, its exclusions taken out.
+  def any_occurrence? = starts_between(@starts_at, @starts_at.advance(years: MAX_YEARS)).first.present?
+
   # Raises UNREADABLE_RULE when the series cannot be expanded: #new reads the exclusions, and a walk set up here but
   # not taken reads the rest, as an expansion does.
   def check_readable

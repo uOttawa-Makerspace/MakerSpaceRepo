@@ -29,14 +29,14 @@ module Reschedulable
   # Takes one day, or it and all after it, out of the series (change: a RecurrenceRule edit, :without_occurrence or
   # :ending_before) at the occurrence starting at `start`, saving `attributes` with it. The rule is read under the
   # row's lock, so a cut made since this copy was loaded is not written over. False, and nothing saved, when the series
-  # has no such occurrence, or is no series any more.
+  # has no such occurrence, or is no series any more. A cut that leaves no day destroys the series: ask `destroyed?`.
   def cut_series!(change, start, **attributes)
     with_lock do
       occurrence = recurrence_rule.present? && occurrence_opened_at(start)
       next false unless occurrence
 
       rule = RecurrenceRule.new(recurrence_rule, start_time).public_send(change, occurrence.starts_at)
-      update!(recurrence_rule: rule, **attributes)
+      shorten_or_destroy!(rule, **attributes)
     end
   end
 
@@ -53,6 +53,20 @@ module Reschedulable
   end
 
   private
+
+  # Writes a series' rule with fewer days. One that leaves no day takes the whole series with it, as "All events" does.
+  def shorten_or_destroy!(rule, **attributes)
+    leaves_a_day?(rule) ? update!(recurrence_rule: rule, **attributes) : destroy!
+    true
+  end
+
+  # Whether `rule` still makes a day of this series. One that cannot be expanded is left to its validation.
+  def leaves_a_day?(rule)
+    starts_at = start_time.in_time_zone(RecurrenceRule::ZONE)
+    RecurringSeries.new(rule: rule, starts_at: starts_at, ends_at: end_time).any_occurrence?
+  rescue *RecurringSeries::UNREADABLE_RULE
+    true
+  end
 
   # The end of a series that now starts at `start`: at the posted end's clock time. A start the series' first date
   # skips (2:15 on 14 March) has moved on an hour, so the end then keeps the posted length.

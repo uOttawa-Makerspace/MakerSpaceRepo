@@ -259,7 +259,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
   def shorten_unavailability_series(notice, change)
     shorten_series(@staff_unavailability, change, failed: "failed_saves.unavailability_update") do
-      dialog_done(notice: notice)
+      dialog_done(notice: @staff_unavailability.destroyed? ? "All occurrences deleted." : notice)
     end
   end
 

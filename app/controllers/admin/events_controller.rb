@@ -249,7 +249,7 @@ class Admin::EventsController < AdminAreaController
     return unless saved
     return refuse_gone_occurrence unless split
 
-    @event.push_to_google_later
+    push_series_or_removal
     replacement.push_to_google_later
     dialog_done(notice: "This event occurrence updated successfully.")
   end
@@ -277,9 +277,16 @@ class Admin::EventsController < AdminAreaController
 
   def shorten_event_series(notice, change)
     shorten_series(@event, change, failed: "failed_saves.event_update", updated_by: current_user) do
-      @event.push_to_google_later
-      dialog_done(notice: notice)
+      push_series_or_removal
+      dialog_done(notice: @event.destroyed? ? "Event series deleted." : notice)
     end
+  rescue *UNDELETABLE
+    dialog_done(alert: t("errors.admin.events.not_deleted"))
+  end
+
+  # What Google is told of a series after a cut: its new days, or the removal of its copy when none were left.
+  def push_series_or_removal
+    @event.destroyed? ? Event.remove_from_google_later(@event.google_copy) : @event.push_to_google_later
   end
 
   def remove_event(notice, opened: nil)

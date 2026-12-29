@@ -29,7 +29,7 @@ class StaffUnavailability < ApplicationRecord
     with_lock do
       return false unless opened.nil? || occurs_at?(opened)
 
-      update!(recurrence_rule: rule_without(excluded))
+      shorten_or_destroy!(rule_without(excluded))
       self.class.create!(**attributes, user_id: user_id)
       true
     end

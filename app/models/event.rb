@@ -196,13 +196,14 @@ class Event < ApplicationRecord
   # one-off `replacement` (a new, unsaved event) takes its place, all or none, with the staff the dialog left on it
   # (`choice`, as in update_with_staff!); the series keeps its own. A refused series, replacement or staff member
   # raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes both events to Google after this returns
-  # true; false, and nothing kept, when the occurrence the dialog was opened on (`opened`) is gone.
+  # true; a series that had no other day is destroyed by then. False, and nothing kept, when the occurrence the dialog
+  # was opened on (`opened`) is gone.
   def split_occurrence!(excluded, replacement, choice, by:, opened: nil)
     with_lock do
       return false unless opened.nil? || occurs_at?(opened)
 
       staying = assigned_ids - choice.taken_off(space_id)
-      update!(recurrence_rule: rule_without(excluded), updated_by: by)
+      shorten_or_destroy!(rule_without(excluded), updated_by: by)
       replacement.save!
       replacement.carry_staff!(staying)
       replacement.assign_staff!(choice.added)

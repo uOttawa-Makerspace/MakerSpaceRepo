@@ -360,6 +360,23 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "deleting from the first day on" do
+    it "deletes the whole series and says so", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+
+      within("#eventModal") do
+        click_button "Delete"
+        click_button "This and following events"
+      end
+
+      expect_flash("Event series deleted.")
+      expect(Event.exists?(weekly.id)).to be(false)
+    end
+  end
+
   describe "deleting from a page that is out of date" do
     it "says the day is gone and leaves the series as it is", js: true, skip_bullet: true do
       weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])

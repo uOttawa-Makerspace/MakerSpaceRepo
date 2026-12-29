@@ -342,6 +342,86 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "a cut that leaves the series no day" do
+    let(:unavailability) do
+      create(:staff_unavailability, user: admin, start_time: series.start_time, end_time: series.end_time,
+                                    recurrence_rule: series.recurrence_rule)
+    end
+    let(:day) { { "first" => "2027-04-05T14:00:00Z", "last" => "2027-04-12T14:00:00Z" } }
+
+    # [record, its delete path, the answer of "All events" there]
+    def both
+      [[series, delete_with_scope_admin_event_path(series), "Event series deleted."],
+       [unavailability, delete_with_scope_staff_unavailability_path(unavailability), "All occurrences deleted."]]
+    end
+
+    it "deletes the whole series for this and following on the first day, with the answer of All events" do
+      both.each do |record, path, answer|
+        delete path, params: { scope: "following", start_date: day["first"] }, headers: turbo
+
+        expect_stream(answer)
+        expect(record.class.exists?(record.id)).to be(false)
+      end
+    end
+
+    it "deletes the whole series with its last day, deleted one by one" do
+      both.each do |record, path, answer|
+        record.update!(recurrence_rule: record.recurrence_rule.sub("COUNT=4", "COUNT=2"))
+        delete path, params: { scope: "single", start_date: day["first"] }, headers: turbo
+        expect(record.class.exists?(record.id)).to be(true)
+
+        delete path, params: { scope: "single", start_date: day["last"] }, headers: turbo
+
+        expect_stream(answer)
+        expect(record.class.exists?(record.id)).to be(false)
+      end
+    end
+
+    it "removes the Google copy of a published series it deletes" do
+      series.update_columns(google_event_id: "copy-1", google_calendar_id: "staff@example.com")
+
+      expect do
+        delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: day["first"] },
+                                                           headers: turbo
+      end.to change { GoogleCalendar::PendingChange.where(google_event_id: "copy-1").count }.by(1)
+    end
+
+    it "removes it from the calendar of its space when the series records none" do
+      series.update_columns(google_event_id: "copy-2")
+
+      delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: day["first"] },
+                                                         headers: turbo
+
+      expect(GoogleCalendar::PendingChange.where(google_event_id: "copy-2").sole.calendar_id)
+        .to eq(GoogleCalendar::EventPublisher.calendar_id_for(space))
+    end
+
+    it "keeps the one-off, with its people, and removes the series when the only day left is changed" do
+      create(:event_assignment, event: series, user: admin)
+      series.update!(recurrence_rule: series.recurrence_rule.sub("COUNT=4", "COUNT=1"))
+      posted = event_params.merge(update_scope: "this", start_date: day["first"],
+                                  shown_staff: ["", admin.id], staff_select: [admin.id])
+
+      patch admin_event_path(series), params: posted, headers: turbo
+
+      expect_stream("This event occurrence updated successfully.")
+      expect(Event.exists?(series.id)).to be(false)
+      expect(Event.sole).to have_attributes(recurrence_rule: nil, start_time: Time.utc(2027, 4, 1, 10))
+      expect(Event.sole.users).to eq([admin])
+    end
+
+    it "keeps the one-off unavailability and removes the series when the only day left is changed" do
+      unavailability.update!(recurrence_rule: unavailability.recurrence_rule.sub("COUNT=4", "COUNT=1"))
+      one_off = { title: "Once", utc_start_time: "2027-04-06T14:00:00Z", utc_end_time: "2027-04-06T15:00:00Z" }
+
+      patch staff_unavailability_path(unavailability), headers: turbo,
+            params: { staff_unavailability: one_off, update_scope: "this", start_date: day["first"] }
+
+      expect_stream("This occurrence updated successfully.")
+      expect(StaffUnavailability.sole).to have_attributes(title: "Once", recurrence_rule: nil, user_id: admin.id)
+    end
+  end
+
   describe "cutting a series that changed after the request read it" do
     it "works from the stored rule, so the later cut is not written over it, and records the editor" do
       stale = Event.find(series.id)
