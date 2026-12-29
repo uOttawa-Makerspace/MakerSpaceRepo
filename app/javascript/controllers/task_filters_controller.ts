@@ -5,23 +5,36 @@ import { Controller } from "@hotwired/stimulus";
 // only when it matches the search text (anywhere), the space and category
 // (exactly) and at least one of the chosen certifications (by part of its
 // name). Empty filters match.
-export default class extends Controller {
+interface Filters {
+  query: string;
+  space: string;
+  category: string;
+  certs: string[];
+}
+
+export default class extends Controller<HTMLElement> {
   static targets = ["search", "space", "category", "certs"];
+
+  declare readonly hasSearchTarget: boolean;
+  declare readonly searchTarget: HTMLInputElement;
+  declare readonly hasSpaceTarget: boolean;
+  declare readonly spaceTarget: HTMLSelectElement;
+  declare readonly hasCategoryTarget: boolean;
+  declare readonly categoryTarget: HTMLSelectElement;
+  declare readonly hasCertsTarget: boolean;
+  declare readonly certsTarget: HTMLSelectElement;
 
   filter() {
     const filters = this.#filters();
     this.element.querySelectorAll(".task-item-card-col").forEach((card) => {
-      /** @type {HTMLElement} */ (card).style.display = cardMatches(
-        card,
-        filters,
-      )
+      (card as HTMLElement).style.display = cardMatches(card, filters)
         ? ""
         : "none";
     });
   }
 
   #filters() {
-    const t = /** @type {any} */ (this);
+    const t = this;
     return {
       query: t.hasSearchTarget ? t.searchTarget.value.toLowerCase().trim() : "",
       space: t.hasSpaceTarget ? t.spaceTarget.value.toLowerCase() : "",
@@ -35,11 +48,11 @@ export default class extends Controller {
   }
 }
 
-function cardAttribute(card, name) {
+function cardAttribute(card: Element, name: string) {
   return (card.getAttribute(name) || "").toLowerCase();
 }
 
-function cardMatches(card, filters) {
+function cardMatches(card: Element, filters: Filters) {
   const certs = cardAttribute(card, "data-certifications");
   return [
     !filters.query ||

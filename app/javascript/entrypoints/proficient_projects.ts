@@ -2,7 +2,7 @@ import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
 // Colours each status button by its status.
-function colourStatusButton(element) {
+function colourStatusButton(element: Element) {
   if (element.innerHTML === "Revoked") {
     element.classList.add("btn-danger");
   } else if (element.innerHTML === "Awarded") {
@@ -14,23 +14,23 @@ function colourStatusButton(element) {
 
 // The project form is not sent without at least one image, uploaded before or
 // chosen now.
-const bindImageCheck = oncePerElement((form) => {
+const bindImageCheck = oncePerElement((form: HTMLElement) => {
   form.addEventListener("submit", (e) => {
-    let images = document.getElementById("images_");
+    let images = document.getElementById("images_") as HTMLInputElement;
     let image_feedback = document.createElement("div");
     image_feedback.classList.add("text-center");
     let uploaded_images = document.getElementsByClassName("image-item").length;
-    let total_images = uploaded_images + images.files.length;
+    let total_images = uploaded_images + images.files!.length;
     if (total_images < 1) {
       e.preventDefault();
       e.stopPropagation();
-      document.getElementById("files_").focus();
-      if (!images.parentElement.querySelector(".invalid-feedback")) {
+      document.getElementById("files_")!.focus();
+      if (!images.parentElement!.querySelector(".invalid-feedback")) {
         images.classList.add("is-invalid");
         image_feedback.classList.add("invalid-feedback");
         if (total_images < 1) {
           image_feedback.innerHTML = "Please upload at least one image";
-          images.parentElement.appendChild(image_feedback);
+          images.parentElement!.appendChild(image_feedback);
         }
       }
     }
@@ -43,7 +43,9 @@ onEveryPageLoad(() => {
   );
   bindImageCheck(
     document.getElementById("new_proficient_project") ||
-      document.getElementsByClassName("edit_proficient_project")[0],
+      (document.getElementsByClassName("edit_proficient_project")[0] as
+        | HTMLElement
+        | undefined),
   );
   bindInputRows(document.getElementById("new-file-input"));
   bindInputRows(document.getElementById("new-photo-input"));
@@ -52,18 +54,21 @@ onEveryPageLoad(() => {
 // The delete buttons of the training requirement rows, listened to on the
 // rows' parent, so the rows of a page Turbo restores from its cache can be
 // deleted too.
-const bindRequirementDelete = oncePerElement((rows) =>
+const bindRequirementDelete = oncePerElement((rows: HTMLElement) =>
   rows.addEventListener("click", (event) => {
-    const remove = event.target.closest(".tr-delete-button");
-    if (remove && rows.contains(remove)) remove.parentNode.remove();
+    const remove = (event.target as Element).closest(".tr-delete-button");
+    if (remove && rows.contains(remove))
+      (remove.parentNode as Element).remove();
   }),
 );
 
 // The new requirement button adds an empty copy of the requirement row.
-const bindNewRequirement = oncePerElement((newTr) => {
+const bindNewRequirement = oncePerElement((newTr: HTMLElement) => {
   newTr.addEventListener("click", () => {
-    const clone = document.getElementById("new-link-input").cloneNode(true);
-    document.getElementById("link-container").append(clone);
+    const clone = document
+      .getElementById("new-link-input")!
+      .cloneNode(true) as HTMLElement;
+    document.getElementById("link-container")!.append(clone);
     clone.removeAttribute("id");
     clone.querySelectorAll("input").forEach((input) => {
       input.value = "";

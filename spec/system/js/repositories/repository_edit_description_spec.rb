@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The required description on the repository edit form
-# (app/javascript/controllers/required_field_controller.js).
+# (app/javascript/controllers/required_field_controller.ts).
 RSpec.describe "Repository edit form description", type: :system, skip_bullet: true do
   let(:owner) { create(:user, :regular_user) }
   let!(:repo) { create(:repository, :private, owner: owner, users: [owner]) }

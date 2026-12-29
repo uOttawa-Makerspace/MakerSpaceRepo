@@ -7,8 +7,13 @@ const API =
 // Loads Cloudflare Turnstile after the page has loaded and renders the check
 // into its own element. If the script cannot be loaded, a message explains why
 // the form cannot be sent; the server still refuses a submission with no token.
-export default class extends Controller {
+export default class extends Controller<HTMLElement> {
   static values = { unavailableMessage: String };
+
+  declare readonly unavailableMessageValue: string;
+  declare cancel?: () => void;
+  declare notice?: HTMLElement;
+  declare widgetId?: string;
 
   connect() {
     this.cancel = afterPageLoad(() => this.load());
@@ -18,7 +23,7 @@ export default class extends Controller {
     this.cancel?.();
     this.notice?.remove();
     if (this.widgetId !== undefined) {
-      /** @type {any} */ (window).turnstile?.remove(this.widgetId);
+      window.turnstile?.remove(this.widgetId);
       this.widgetId = undefined;
     }
   }
@@ -33,8 +38,8 @@ export default class extends Controller {
 
   render() {
     if (!this.element.isConnected) return;
-    this.widgetId = /** @type {any} */ (window).turnstile.render(this.element, {
-      sitekey: /** @type {HTMLElement} */ (this.element).dataset.sitekey,
+    this.widgetId = window.turnstile!.render(this.element, {
+      sitekey: this.element.dataset.sitekey,
     });
   }
 
@@ -43,7 +48,7 @@ export default class extends Controller {
     this.notice = document.createElement("p");
     this.notice.setAttribute("role", "alert");
     this.notice.className = "text-danger small mb-0";
-    this.notice.textContent = /** @type {any} */ (this).unavailableMessageValue;
+    this.notice.textContent = this.unavailableMessageValue;
     this.element.append(this.notice);
   }
 }

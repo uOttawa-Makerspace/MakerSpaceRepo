@@ -6,8 +6,13 @@ import { Controller } from "@hotwired/stimulus";
 export default class extends Controller {
   static targets = ["picker"];
 
-  copy(event) {
-    const field = event.target.elements?.namedItem("username");
-    if (field) field.value = /** @type {any} */ (this).pickerTarget.value;
+  declare readonly pickerTarget: HTMLSelectElement;
+
+  copy(event: Event & { target: HTMLFormElement }) {
+    const field = event.target.elements?.namedItem("username") as
+      | HTMLInputElement
+      | null
+      | undefined;
+    if (field) field.value = this.pickerTarget.value;
   }
 }

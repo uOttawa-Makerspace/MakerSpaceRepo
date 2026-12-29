@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/lockers.js (+ locker_admin.js) on the
+# Page script app/javascript/entrypoints/lockers.ts (+ locker_admin.js) on the
 # staff locker inventory: the inline-editing switch, the size/type/note fields
 # that save on change, and the searchable table. Real login, real page JS.
 RSpec.describe "Locker inventory inline editing", type: :system, skip_bullet: true do

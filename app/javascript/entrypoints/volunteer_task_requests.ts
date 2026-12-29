@@ -1,9 +1,12 @@
-// app/javascript/entrypoints/volunteer_task_requests.js
+// app/javascript/entrypoints/volunteer_task_requests.ts
 import { reportFailure, requestText } from "../src/request_error";
 
-function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
+function debounce<Args extends unknown[]>(
+  func: (...args: Args) => void,
+  wait: number,
+) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  return function executedFunction(...args: Args) {
     const later = () => {
       clearTimeout(timeout);
       func(...args);
@@ -23,20 +26,26 @@ document.addEventListener("turbo:load", function () {
   );
   tabButtons.forEach((tabBtn) => {
     tabBtn.addEventListener("shown.bs.tab", (e) => {
-      const tabName = e.target.getAttribute("data-tab-name") || "pending";
-      const url = new URL(window.location);
+      const tabName =
+        (e.target as Element).getAttribute("data-tab-name") || "pending";
+      const url = new URL(window.location as unknown as string);
       url.searchParams.set("tab", tabName);
       window.history.replaceState({}, "", url);
     });
   });
 
   // Replaces the results list with the server's rendered HTML for the search.
-  function showResults(path, param, value, listClass) {
+  function showResults(
+    path: string,
+    param: string,
+    value: string,
+    listClass: string,
+  ) {
     requestText(`${path}?${param}=${encodeURIComponent(value)}`, {
       headers: { Accept: "text/html" },
     })
       .then((html) => {
-        const target = reqContainer.querySelector(listClass);
+        const target = reqContainer!.querySelector(listClass);
         if (target) target.innerHTML = html;
       })
       .catch(reportFailure);
@@ -46,7 +55,7 @@ document.addEventListener("turbo:load", function () {
   const pendingSearch = document.getElementById("search_pending");
   if (pendingSearch) {
     const searchPendingDebounced = debounce(
-      (val) =>
+      (val: string) =>
         showResults(
           "/volunteer_task_requests/search_pending",
           "search_pending",
@@ -57,7 +66,7 @@ document.addEventListener("turbo:load", function () {
     );
 
     pendingSearch.addEventListener("input", (e) =>
-      searchPendingDebounced(e.target.value),
+      searchPendingDebounced((e.target as HTMLInputElement).value),
     );
   }
 
@@ -65,7 +74,7 @@ document.addEventListener("turbo:load", function () {
   const processedSearch = document.getElementById("search_processed");
   if (processedSearch) {
     const searchProcessedDebounced = debounce(
-      (val) =>
+      (val: string) =>
         showResults(
           "/volunteer_task_requests/search_processed",
           "search_processed",
@@ -76,7 +85,7 @@ document.addEventListener("turbo:load", function () {
     );
 
     processedSearch.addEventListener("input", (e) =>
-      searchProcessedDebounced(e.target.value),
+      searchProcessedDebounced((e.target as HTMLInputElement).value),
     );
   }
 });

@@ -9,7 +9,7 @@ const CONTROLLERS = {
   "booking-modal": "booking_modal_controller.js",
   "booking-toast": "booking_toast_controller.js",
   "recurring-approval": "recurring_approval_controller.js",
-  "select-all": "select_all_controller.js",
+  "select-all": "select_all_controller.ts",
 };
 
 export async function startBookingControllers() {

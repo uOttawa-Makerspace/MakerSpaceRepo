@@ -9,7 +9,7 @@ DataTable.ext.errMode = "throw";
 
 // The DataTable of a page script's own table, with its texts in the page's
 // language. A copy of the page, as Turbo keeps for going back to it, holds
-// neither the table as it was served nor all its rows (see tabledata.js), so
+// neither the table as it was served nor all its rows (see tabledata.ts), so
 // Turbo keeps no copy of the page: going back to it loads it again, like a
 // first visit. A table already built is left as it is, and a page without the
 // table builds nothing.

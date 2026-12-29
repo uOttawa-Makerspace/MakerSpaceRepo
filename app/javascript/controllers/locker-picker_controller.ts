@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import type TomSelect from "tom-select";
 import { newTomSelect } from "../src/tom_select.js";
 
 // Tell TomSelect to use Bootstrap's classes
@@ -7,14 +8,20 @@ const bootstrapClasses = {
   invalid_cls: "is-invalid",
 };
 
-const lockerLine = (data, escape) => {
+type PickerSelect = HTMLSelectElement & TomSelect["input"];
+type Escape = (text: string) => string;
+
+const lockerLine = (
+  data: { size?: string; text?: string; staffOnly?: string },
+  escape: Escape,
+) => {
   const size = escape(data.size || "");
   const text = escape(data.text || "");
   const staffOnly = data.staffOnly === "true" ? " - Staff only" : "";
   return `<div>Locker ${text} - Size ${size}${staffOnly}</div>`;
 };
 
-const userLine = (data, escape) => {
+const userLine = (data: { text: string; role?: string }, escape: Escape) => {
   const role = data.role
     ? `<span class="badge text-bg-primary ms-2">${escape(data.role)}</span>`
     : "";
@@ -27,7 +34,7 @@ const userLine = (data, escape) => {
 export default class extends Controller {
   static targets = ["locker", "user"];
 
-  lockerTargetConnected(select) {
+  lockerTargetConnected(select: PickerSelect) {
     if (select.tomselect) return;
     newTomSelect(select, {
       create: false,
@@ -37,7 +44,7 @@ export default class extends Controller {
     });
   }
 
-  userTargetConnected(select) {
+  userTargetConnected(select: PickerSelect) {
     if (select.tomselect) return;
     // Search by name or username
     newTomSelect(select, {
@@ -50,11 +57,11 @@ export default class extends Controller {
     });
   }
 
-  lockerTargetDisconnected(select) {
+  lockerTargetDisconnected(select: PickerSelect) {
     select.tomselect?.destroy();
   }
 
-  userTargetDisconnected(select) {
+  userTargetDisconnected(select: PickerSelect) {
     select.tomselect?.destroy();
   }
 }

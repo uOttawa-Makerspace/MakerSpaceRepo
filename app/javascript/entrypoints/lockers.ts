@@ -1,4 +1,5 @@
 import { Tooltip } from "bootstrap";
+import type TomSelect from "tom-select";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
 import DataTable from "datatables.net-bs5";
@@ -6,22 +7,25 @@ import "datatables.net-select-bs5";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 
+type PickerSelect = HTMLSelectElement & TomSelect["input"];
+type InlineField = HTMLInputElement | HTMLSelectElement;
+
 // Handle grabbing the product gid on link paste. Text without a product number
 // empties the field, so Save never stores a number from an earlier link.
-export function handleLinkInput() {
+export function handleLinkInput(this: HTMLInputElement) {
   const id = this.value.match(/\/products\/(\d+)/i)?.[1];
 
-  const valueInput = document.querySelector("#value");
+  const valueInput = document.querySelector<HTMLInputElement>("#value");
   if (valueInput) {
     valueInput.value = id ?? "";
   }
 }
 
 // Goes through a Set of numbers and returns the start and end of any continuous ranges in it
-export const findContiguous = (set) => {
+export const findContiguous = (set: Iterable<string | number>) => {
   const sorted = [...set].map(Number).sort((a, b) => a - b);
   if (sorted.length === 0) return [];
-  const groups = [];
+  const groups: [number, number][] = [];
   let start = sorted[0],
     prev = sorted[0];
 
@@ -37,19 +41,21 @@ export const findContiguous = (set) => {
 };
 
 export function validateRange() {
-  const modal = document.querySelector("#newRangeLockerModal");
+  const modal = document.querySelector<HTMLElement>("#newRangeLockerModal");
   if (!modal) return;
 
   const createSet = requestedRange(modal);
   if (!createSet) return;
 
   const existing = existingSpecifiers(modal);
-  showLockerRanges(modal.querySelector("#newRangeLockersAlreadyPresent"), [
-    ...existing.intersection(createSet),
-  ]);
-  showLockerRanges(modal.querySelector("#newRangeLockersPossible"), [
-    ...createSet.difference(existing),
-  ]);
+  showLockerRanges(
+    modal.querySelector<HTMLElement>("#newRangeLockersAlreadyPresent"),
+    [...existing.intersection(createSet)],
+  );
+  showLockerRanges(
+    modal.querySelector<HTMLElement>("#newRangeLockersPossible"),
+    [...createSet.difference(existing)],
+  );
 }
 
 // A whole number as the server's Integer(text, 10) reads one: spaces around it,
@@ -57,19 +63,21 @@ export function validateRange() {
 // may group. Anything else, such as "1abc" or "1.5", is NaN.
 const WHOLE_NUMBER = /^\s*([+-]?)(?:0d)?(\d+(?:_\d+)*)\s*$/i;
 
-function wholeNumber(text) {
+function wholeNumber(text: string) {
   const match = WHOLE_NUMBER.exec(text);
   return match ? Number(match[1] + match[2].replaceAll("_", "")) : NaN;
 }
 
 // The whole number in the modal's field, or NaN when the field is missing.
-function fieldNumber(modal, selector) {
-  return wholeNumber(modal.querySelector(selector)?.value ?? "");
+function fieldNumber(modal: Element, selector: string) {
+  return wholeNumber(
+    modal.querySelector<HTMLInputElement>(selector)?.value ?? "",
+  );
 }
 
 // The specifiers from the start field to the end field, or null while either
 // is missing or not a whole number, or the start is above the end.
-function requestedRange(modal) {
+function requestedRange(modal: Element) {
   const rangeStart = fieldNumber(modal, "#newLockerRangeStart");
   const rangeEnd = fieldNumber(modal, "#newLockerRangeEnd");
 
@@ -86,57 +94,67 @@ function requestedRange(modal) {
 // The specifiers of every existing locker, which the page renders on the
 // modal. They are compared as text, as the server does: a range makes the
 // lockers "1", "2", ..., so a locker named "01" or "A1" is not one of them.
-function existingSpecifiers(modal) {
+function existingSpecifiers(modal: HTMLElement): Set<string> {
   return new Set(JSON.parse(modal.dataset.lockerSpecifiers || "[]"));
 }
 
 // Lists the specifiers as collapsed ranges in the list, or empties and hides
 // the list when there are none.
-function showLockerRanges(list, specifiers) {
+function showLockerRanges(list: HTMLElement | null, specifiers: string[]) {
   if (!list) return;
 
   list
-    .querySelector("ul")
+    .querySelector("ul")!
     .replaceChildren(...findContiguous(specifiers).map(rangeItem));
   list.hidden = specifiers.length === 0;
 }
 
-function rangeItem([first, last]) {
+function rangeItem([first, last]: [number, number]) {
   const li = document.createElement("li");
-  li.textContent = first === last ? first : `Range from ${first} to ${last}`;
+  li.textContent =
+    first === last
+      ? (first as unknown as string)
+      : `Range from ${first} to ${last}`;
   return li;
 }
 
 // Show a list of what's going to happen server-side when creating a range of lockers
-const bindRangeInput = oncePerElement((input) =>
+const bindRangeInput = oncePerElement((input: HTMLInputElement) =>
   input.addEventListener("input", validateRange),
 );
 
 onEveryPageLoad(() => {
   const newRangeLockerModal = document.querySelector("#newRangeLockerModal");
   if (!newRangeLockerModal) return;
-  bindRangeInput(newRangeLockerModal.querySelector("#newLockerRangeStart"));
-  bindRangeInput(newRangeLockerModal.querySelector("#newLockerRangeEnd"));
+  bindRangeInput(
+    newRangeLockerModal.querySelector<HTMLInputElement>("#newLockerRangeStart"),
+  );
+  bindRangeInput(
+    newRangeLockerModal.querySelector<HTMLInputElement>("#newLockerRangeEnd"),
+  );
 });
 
-const bindLinkInput = oncePerElement((input) =>
+const bindLinkInput = oncePerElement((input: HTMLInputElement) =>
   input.addEventListener("input", handleLinkInput),
 );
 
 onEveryPageLoad(() => {
-  bindLinkInput(document.querySelector("#shopifyProductLink"));
+  bindLinkInput(
+    document.querySelector<HTMLInputElement>("#shopifyProductLink"),
+  );
 });
 
 // Inline table editing (Size, Type, and Notes)
-const inlineEditToggle = () => document.querySelector("#lockerEditToggle");
+const inlineEditToggle = () =>
+  document.querySelector<HTMLInputElement>("#lockerEditToggle");
 
 // 1. AJAX handler for locker size/variant dropdown
-function saveLockerSize() {
+function saveLockerSize(this: PickerSelect) {
   this.tomselect?.disable();
 
   const cell = this.closest("td");
-  const spinner = cell?.querySelector(".spinner-border");
-  const checkmark = cell?.querySelector(".fa-check, i");
+  const spinner = cell?.querySelector<HTMLElement>(".spinner-border");
+  const checkmark = cell?.querySelector<HTMLElement>(".fa-check, i");
   if (spinner) spinner.hidden = false;
 
   saveField(this, `/lockers/${this.dataset.lockerSizeFor}`)
@@ -149,7 +167,7 @@ function saveLockerSize() {
 }
 
 // 2. AJAX handler for Type (Audience) dropdown and Notes text field (handles both lockers and locker_rentals)
-function saveInlineEdit() {
+function saveInlineEdit(this: InlineField) {
   const lockerId = this.dataset.lockerId;
   const rentalId = this.dataset.rentalId;
 
@@ -166,7 +184,7 @@ function saveInlineEdit() {
 }
 
 // Sends the field's name and value to the url as a PATCH.
-function saveField(field, url) {
+function saveField(field: InlineField, url: string) {
   const body = new FormData();
   body.append(field.name, field.value);
   return requestJson(url, {
@@ -177,24 +195,27 @@ function saveField(field, url) {
 }
 
 // Tells the user why the save failed and marks the field invalid for a while.
-function showSaveFailure(field, error) {
+function showSaveFailure(field: Element, error: unknown) {
   reportFailure(error);
   flashClass(field, "is-invalid", 3000);
 }
 
-function flashClass(element, className, milliseconds) {
+function flashClass(element: Element, className: string, milliseconds: number) {
   element.classList.add(className);
   setTimeout(() => element.classList.remove(className), milliseconds);
 }
 
-function flashShown(element, milliseconds) {
+function flashShown(
+  element: HTMLElement | null | undefined,
+  milliseconds: number,
+) {
   if (!element) return;
   element.hidden = false;
   setTimeout(() => (element.hidden = true), milliseconds);
 }
 
 // Update the cell's data-search attribute so table searching works with the new text immediately
-function refreshSearchText(input) {
+function refreshSearchText(input: InlineField) {
   const td = input.closest("td");
   if (!td) return;
   td.setAttribute("data-search", input.value);
@@ -204,7 +225,7 @@ function refreshSearchText(input) {
   }
 }
 
-function refreshTooltip(input) {
+function refreshTooltip(input: InlineField) {
   const tooltipWrapper = input.closest('[data-bs-toggle="tooltip"]');
   if (!tooltipWrapper) return;
   // dispose puts the old text back as the title, so set the new text after it
@@ -214,35 +235,41 @@ function refreshTooltip(input) {
 }
 
 // 3. Toggle switch to enable/disable all inline fields at once
-function setInlineEditing(enabled) {
+function setInlineEditing(enabled: boolean) {
   // Toggle Size Dropdowns (TomSelect)
-  document.querySelectorAll("[data-locker-size-for]").forEach((el) => {
-    if (el.tomselect) {
-      enabled ? el.tomselect.enable() : el.tomselect.disable();
-    } else {
-      el.disabled = !enabled;
-    }
-  });
+  document
+    .querySelectorAll<PickerSelect>("[data-locker-size-for]")
+    .forEach((el) => {
+      if (el.tomselect) {
+        enabled ? el.tomselect.enable() : el.tomselect.disable();
+      } else {
+        el.disabled = !enabled;
+      }
+    });
 
   // Toggle Type dropdowns and Notes text inputs
   document
-    .querySelectorAll(".locker-inline-edit")
+    .querySelectorAll<InlineField>(".locker-inline-edit")
     .forEach((el) => (el.disabled = !enabled));
 }
 
-const bindSizeSelect = oncePerElement((select) =>
+const bindSizeSelect = oncePerElement((select: PickerSelect) =>
   select.addEventListener("change", saveLockerSize),
 );
-const bindInlineEdit = oncePerElement((input) =>
+const bindInlineEdit = oncePerElement((input: InlineField) =>
   input.addEventListener("change", saveInlineEdit),
 );
-const bindEditToggle = oncePerElement((toggle) =>
+const bindEditToggle = oncePerElement((toggle: HTMLInputElement) =>
   toggle.addEventListener("change", () => setInlineEditing(toggle.checked)),
 );
 
 onEveryPageLoad(() => {
-  document.querySelectorAll("[data-locker-size-for]").forEach(bindSizeSelect);
-  document.querySelectorAll(".locker-inline-edit").forEach(bindInlineEdit);
+  document
+    .querySelectorAll<PickerSelect>("[data-locker-size-for]")
+    .forEach(bindSizeSelect);
+  document
+    .querySelectorAll<InlineField>(".locker-inline-edit")
+    .forEach(bindInlineEdit);
 
   const lockerEditToggle = inlineEditToggle();
   if (lockerEditToggle) {
@@ -255,9 +282,9 @@ onEveryPageLoad(() => {
 // The inventory table, with a select column, built when the page is loaded
 // and on every later Turbo load (see pageTable).
 onEveryPageLoad(() => {
-  const table = /** @type {HTMLTableElement} */ (
-    document.querySelector("#locker_inventory_table")
-  );
+  const table = document.querySelector(
+    "#locker_inventory_table",
+  ) as HTMLTableElement;
   if (!table) return;
   pageTable(table, {
     language: {
@@ -280,12 +307,12 @@ onEveryPageLoad(() => {
 });
 
 // The bulk edit dialog lists the lockers selected in the inventory table
-function listSelectedLockers(table, list) {
+function listSelectedLockers(table: Element, list: Element) {
   list.replaceChildren();
   const dt = new DataTable(table);
   dt.rows({ selected: true })
     .nodes()
-    .each((el) => {
+    .each((el: HTMLTableRowElement) => {
       const li = document.createElement("li");
       li.textContent = el.cells[1].innerText;
       list.appendChild(li);
@@ -293,16 +320,16 @@ function listSelectedLockers(table, list) {
       const field = document.createElement("input");
       field.type = "hidden";
       field.name = "id[]";
-      field.value = el.dataset.lockerId;
+      field.value = el.dataset.lockerId!;
       list.appendChild(field);
     });
 }
 
-const bindBulkEditModal = oncePerElement((modal) =>
+const bindBulkEditModal = oncePerElement((modal: Element) =>
   modal.addEventListener("show.bs.modal", () =>
     listSelectedLockers(
-      document.querySelector("#locker_inventory_table"),
-      document.querySelector("#lockerBulkEditList"),
+      document.querySelector("#locker_inventory_table")!,
+      document.querySelector("#lockerBulkEditList")!,
     ),
   ),
 );
@@ -312,7 +339,9 @@ onEveryPageLoad(() => {
     "#locker_inventory_table",
   );
   const lockerBulkEditList = document.querySelector("#lockerBulkEditList");
-  const lockerBulkEditModal = document.querySelector("#lockerBulkEditModal");
+  const lockerBulkEditModal = document.querySelector<HTMLElement>(
+    "#lockerBulkEditModal",
+  );
 
   lockerBulkEditList?.replaceChildren();
 

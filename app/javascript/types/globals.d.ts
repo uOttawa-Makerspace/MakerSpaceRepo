@@ -18,6 +18,10 @@ declare global {
       pauseVideo(): void;
     }
   }
+  // chartkick/chart.js sets window.Chartkick, with Chart.js as its adapter
+  const Chartkick: {
+    adapters: { library: typeof import("chart.js").Chart }[];
+  };
   // set by an inline script on the new printer issue page
   const issueSummary: Record<string, Record<string, unknown>>;
 
@@ -40,6 +44,11 @@ declare global {
     API?: unknown;
     API_1484_11?: unknown;
     AChart?: unknown;
+    // set by Cloudflare Turnstile's script tag
+    turnstile?: {
+      render(element: Element, options: { sitekey?: string }): string;
+      remove(widgetId: string): void;
+    };
     examResponse(examId: number, answerId: number): Promise<void>;
     dragndrop(event: DragEvent): void;
     dragover(event: Event): void;

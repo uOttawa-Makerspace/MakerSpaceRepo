@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The key certifications tab of the profile page uploads a chosen PDF with the page script
-# (uploadKeyCert in app/javascript/entrypoints/users.js). Real login, real page JS.
+# (uploadKeyCert in app/javascript/entrypoints/users.ts). Real login, real page JS.
 RSpec.describe "Key certification upload", type: :system, skip_bullet: true do
   let(:member) { create(:user, :staff) }
   let!(:certification) { create(:key_certification, user: member) }

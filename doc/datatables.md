@@ -21,7 +21,7 @@ everything I've ever had to lookup.
 The plugin is used for progressive enhancement. That is, it is initialized with
 HTML tables already present. Currently for any table we have a custom attribute
 `data-datatable` to load the plugin into any table. The source for the global
-attribute is defined in `/app/javascript/entrypoints/tabledata.js`. Right now
+attribute is defined in `/app/javascript/entrypoints/tabledata.ts`. Right now
 this is literally just a loop on a selector.
 
 Table-specific configuration can be set with attributes on the `<table>`
@@ -50,7 +50,7 @@ the page. The texts come from `config/locales/widgets-en.yml` and
 DataTables moves a table into markup of its own and keeps in the page only the
 rows shown, so a copy of the page, as Turbo keeps for going back to it, cannot
 build the table again. A page with a table is therefore left out of Turbo's
-cache, and going back to it loads it again. `tabledata.js` does this for
+cache, and going back to it loads it again. `tabledata.ts` does this for
 `data-datatable` tables. A page script that builds its own table uses
 `pageTable(table, options)` from `/app/javascript/src/page_table.ts`, called
 through `onEveryPageLoad` (`/app/javascript/src/on_page.js`) so a Turbo visit

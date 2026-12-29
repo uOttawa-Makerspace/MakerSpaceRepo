@@ -3,7 +3,7 @@
  */
 
 // Opens or closes a restored panel and keeps aria-expanded on its trigger buttons in step.
-const setPanelOpen = (panel, open) => {
+const setPanelOpen = (panel: Element, open: boolean) => {
   panel.classList.toggle("show", open);
   document
     .querySelectorAll(
@@ -14,11 +14,12 @@ const setPanelOpen = (panel, open) => {
 
 // A panel marked data-forget-state starts as the page drew it on every load,
 // whatever an earlier visit stored for it.
-const isRemembered = (panel) => !panel.hasAttribute("data-forget-state");
+const isRemembered = (panel: Element) =>
+  !panel.hasAttribute("data-forget-state");
 
 document.addEventListener("turbo:load", () => {
   let storageString = localStorage.getItem(location.pathname);
-  let storage;
+  let storage: Record<string, unknown>;
   if (storageString) {
     try {
       storage = JSON.parse(storageString);
@@ -38,7 +39,7 @@ document.addEventListener("turbo:load", () => {
   collapseElements.forEach((collapseElement) => {
     collapseElement.addEventListener("show.bs.collapse", (event) => {
       let storageString = localStorage.getItem(location.pathname);
-      let storage;
+      let storage: Record<string, unknown>;
       if (storageString) {
         try {
           storage = JSON.parse(storageString);
@@ -48,12 +49,12 @@ document.addEventListener("turbo:load", () => {
       } else {
         storage = {};
       }
-      storage[event.target.id] = true;
+      storage[(event.target as Element).id] = true;
       localStorage.setItem(location.pathname, JSON.stringify(storage));
     });
     collapseElement.addEventListener("hide.bs.collapse", (event) => {
       let storageString = localStorage.getItem(location.pathname);
-      let storage;
+      let storage: Record<string, unknown>;
       if (storageString) {
         try {
           storage = JSON.parse(storageString);
@@ -63,7 +64,7 @@ document.addEventListener("turbo:load", () => {
       } else {
         storage = {};
       }
-      storage[event.target.id] = false;
+      storage[(event.target as Element).id] = false;
       localStorage.setItem(location.pathname, JSON.stringify(storage));
     });
   });

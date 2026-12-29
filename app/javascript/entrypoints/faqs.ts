@@ -1,11 +1,14 @@
 import Sortable from "sortablejs";
+import type { SortableEvent } from "sortablejs";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 
 document.addEventListener("turbo:load", () => {
   // On sort, POST to reorder
-  function commitOrder(evt) {
-    const reorderData = [...evt.to.children].map((i) => i.dataset.faqId);
+  function commitOrder(evt: SortableEvent) {
+    const reorderData = [...evt.to.children].map(
+      (i) => (i as HTMLElement).dataset.faqId,
+    );
     requestJson("/faq/reorder", {
       method: "PUT",
       headers: csrfHeaders({
@@ -20,17 +23,17 @@ document.addEventListener("turbo:load", () => {
   }
 
   const faqList = document.querySelector("#faqAccordion");
-  let sortable = null;
+  let sortable: Sortable | null = null;
 
   // Only enable with switch
   // Switch is shown only for admins
   // controller authenticates anyways
-  const toggle = document.querySelector("#reorderSwitch");
+  const toggle = document.querySelector<HTMLInputElement>("#reorderSwitch");
   if (toggle) {
     toggle.addEventListener("change", (e) => {
-      if (e.target.checked) {
-        faqList.classList.add("sortEnable");
-        sortable = new Sortable(faqList, {
+      if ((e.target as HTMLInputElement).checked) {
+        faqList!.classList.add("sortEnable");
+        sortable = new Sortable(faqList!, {
           animation: 150,
           swapThreshold: 0.4,
           ghostClass: "bg-info-subtle",
@@ -38,7 +41,7 @@ document.addEventListener("turbo:load", () => {
         });
       } else {
         if (sortable) sortable.destroy();
-        faqList.classList.remove("sortEnable");
+        faqList!.classList.remove("sortEnable");
       }
     });
   }

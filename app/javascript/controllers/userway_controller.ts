@@ -9,8 +9,12 @@ import { afterPageLoad, loadScript } from "../src/load_script.js";
 const WIDGET_NODES =
   ".userway_buttons_wrapper, [data-uw-rm-ignore], [data-uw-styling-context], [class*='userway'], [id*='userway']";
 
-export default class extends Controller {
+export default class extends Controller<HTMLElement> {
   static values = { src: String, account: String };
+
+  declare readonly srcValue: string;
+  declare readonly accountValue: string;
+  declare cancel?: () => void;
 
   connect() {
     this.cancel = afterPageLoad(() => this.load());
@@ -20,7 +24,7 @@ export default class extends Controller {
     this.cancel?.();
   }
 
-  keepWidget(event) {
+  keepWidget(event: CustomEvent<{ newBody: HTMLElement }>) {
     const incoming = event.detail.newBody;
     // A page restored from Turbo's cache holds inert copies of the vendor nodes; the live ones replace them.
     [...incoming.children]
@@ -32,9 +36,9 @@ export default class extends Controller {
   }
 
   load() {
-    const { srcValue, accountValue } = /** @type {any} */ (this);
+    const { srcValue, accountValue } = this;
     loadScript(srcValue, { "data-account": accountValue }).catch(() => {
-      /** @type {HTMLElement} */ (this.element).dataset.state = "unavailable";
+      this.element.dataset.state = "unavailable";
     });
   }
 }

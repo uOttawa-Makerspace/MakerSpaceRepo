@@ -12,7 +12,7 @@ if (depositDateInput) {
   );
 
   document
-    .getElementById("deposit-return-date-clear")
+    .getElementById("deposit-return-date-clear")!
     .addEventListener("click", () => {
       depositDatePicker.clear();
     });

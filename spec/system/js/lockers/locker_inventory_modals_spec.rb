@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/lockers.js: the range preview, the
+# Page script app/javascript/entrypoints/lockers.ts: the range preview, the
 # single-locker and bulk-edit modals, row selection and the product link box.
 RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
   include_context "with lockers on"

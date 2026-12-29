@@ -11,8 +11,12 @@ document
 generate_badge_acquired();
 
 async function generate_badge_acquired() {
-  const trainingIdInput = document.getElementById("training_id_field");
-  const levelInput = document.getElementById("training_level_field");
+  const trainingIdInput = document.getElementById(
+    "training_id_field",
+  ) as HTMLSelectElement | null;
+  const levelInput = document.getElementById(
+    "training_level_field",
+  ) as HTMLSelectElement | null;
   const badgeContainer = document.getElementById("badge-acquired-text");
 
   if (!trainingIdInput || !levelInput || !badgeContainer) return;

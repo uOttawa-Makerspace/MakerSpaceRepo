@@ -1,14 +1,31 @@
 import DataTable from "datatables.net-bs5";
 import { Modal } from "bootstrap";
+import type TomSelect from "tom-select";
 import { staffDashboardChannelConnection } from "../channels/staff_dashboard_channel";
 import { oncePerElement } from "../src/on_page.js";
 
-let notifyModal = null;
+// What StaffDashboardChannel.send_tap_in broadcasts.
+interface TappedUser {
+  username: string;
+  name: string;
+  id: number;
+  email: string | null;
+  certification: (string | null)[];
+  membership: boolean;
+  expiration_date: string | null;
+  is_student: boolean;
+  signed_sheet: boolean;
+}
+interface DashboardMessage {
+  add_user?: TappedUser;
+}
+
+let notifyModal: Modal | null = null;
 let modalClicked = false;
-let autoHideTimer = null;
+let autoHideTimer: ReturnType<typeof setTimeout> | null = null;
 
 // The popup's listeners, bound once per popup element however often it is shown.
-const bindModalListeners = oncePerElement((modalEl) => {
+const bindModalListeners = oncePerElement((modalEl: HTMLElement) => {
   const progressBar = document.getElementById("outer-progress-bar");
 
   modalEl.addEventListener("click", () => {
@@ -32,16 +49,21 @@ function setupModal() {
 
 // Only a popup that was shown has its timer running, so notifyModal is set.
 function hideModal() {
-  if (!modalClicked) notifyModal.hide();
+  if (!modalClicked) notifyModal!.hide();
 }
 
 function popupSwitchedOff() {
-  return document.querySelector("input#popup_enabled")?.checked === false;
+  return (
+    document.querySelector<HTMLInputElement>("input#popup_enabled")?.checked ===
+    false
+  );
 }
 
 function typingInUserSearch() {
-  const search = document.querySelector("#user_dashboard_select")?.tomselect;
-  return Boolean(search?.isOpen) && search.inputValue() !== "";
+  const search = document.querySelector<HTMLSelectElement & TomSelect["input"]>(
+    "#user_dashboard_select",
+  )?.tomselect;
+  return Boolean(search?.isOpen) && search!.inputValue() !== "";
 }
 
 function isNotificationDisabled() {
@@ -69,22 +91,22 @@ async function refreshCapacity() {
 }
 
 // The popup's fields are each optional: a missing one is skipped.
-function withElement(id, change) {
+function withElement(id: string, change: (el: HTMLElement) => void) {
   const el = document.getElementById(id);
   if (el) change(el);
 }
 
-function setText(id, text) {
+function setText(id: string, text: string) {
   withElement(id, (el) => (el.innerText = text));
 }
 
 // Shows one of two elements, by whether on is truthy.
-function showEither(idWhenOn, idWhenOff, on) {
+function showEither(idWhenOn: string, idWhenOff: string, on: boolean) {
   withElement(idWhenOn, (el) => (el.style.display = on ? "block" : "none"));
   withElement(idWhenOff, (el) => (el.style.display = on ? "none" : "block"));
 }
 
-function showCertifications(names) {
+function showCertifications(names: (string | null)[]) {
   const container = document.getElementById("sign-in-certifications");
   if (!container || !Array.isArray(names)) return;
 
@@ -100,9 +122,12 @@ function showCertifications(names) {
   container.replaceChildren(wrapper);
 }
 
-function fillPopup(user) {
+function fillPopup(user: TappedUser) {
   setText("sign-in-username", user.username || "");
-  withElement("sign-in-profile-link", (el) => (el.href = user.username || "#"));
+  withElement(
+    "sign-in-profile-link",
+    (el) => ((el as HTMLAnchorElement).href = user.username || "#"),
+  );
   setText("sign-in-email", user.email || "");
   showEither("has-membership", "no-membership", user.membership);
   setText("sign-in-membership", `Active until ${user.expiration_date || ""}`);
@@ -118,7 +143,7 @@ function redrawSignedInTable() {
   }
 }
 
-function userTapIn(user) {
+function userTapIn(user: TappedUser) {
   if (isNotificationDisabled()) return;
 
   const modalInstance = setupModal();
@@ -132,18 +157,21 @@ function userTapIn(user) {
 
   modalClicked = false;
   modalInstance.show();
-  clearTimeout(autoHideTimer);
+  clearTimeout(autoHideTimer as ReturnType<typeof setTimeout>);
   autoHideTimer = setTimeout(hideModal, 6000);
 }
 
 // Writes the chosen file's name into the element after the upload field.
-function showChosenFileName(event) {
-  const file = document.getElementById("excel-input")?.files?.[0];
-  const label = event.target.nextElementSibling;
+function showChosenFileName(event: Event) {
+  const file = (
+    document.getElementById("excel-input") as HTMLInputElement | null
+  )?.files?.[0];
+  const label = (event.target as HTMLElement)
+    .nextElementSibling as HTMLElement | null;
   if (file && label) label.innerText = file.name;
 }
 
-function onDashboardMessage(data) {
+function onDashboardMessage(data: DashboardMessage | null | undefined) {
   if (data?.add_user) userTapIn(data.add_user);
 }
 
@@ -153,5 +181,8 @@ document.addEventListener("turbo:load", () => {
   document
     .querySelector(".form-control-input-excel")
     ?.addEventListener("change", showChosenFileName);
-  staffDashboardChannelConnection(onDashboardMessage);
+  // the channel's messages are the server's broadcasts
+  staffDashboardChannelConnection(
+    onDashboardMessage as (data: unknown) => void,
+  );
 });

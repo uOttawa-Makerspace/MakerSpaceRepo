@@ -187,7 +187,7 @@ The scripts under `app/javascript` are moving from JavaScript to TypeScript one 
 - A `.ts` controller extends `Controller` and declares its targets and values; it does not import `src/accessor_controller.js`, whose accessors are `any`.
 - `src/on_page.js` is converted last, to `oncePerElement<T extends Element>(bind: (el: T) => void): (el: T | null | undefined) => void`. Until then give the callback's parameter its type, and type whatever is passed to the binder to match (`querySelector<HTMLInputElement>(…)`).
 - No `any`. A suppressed error is `// @ts-expect-error` followed by the reason (`spec/config/typescript_spec.rb`).
-- Names a script's tag or an inline view script puts on the page are declared in `app/javascript/types/globals.d.ts`, packages without types in `app/javascript/types/vendor.d.ts`.
+- Names a script's tag or an inline view script puts on the page are declared in `app/javascript/types/globals.d.ts`, packages without types in `app/javascript/types/vendor.d.ts`, events and elements that a package's own types leave out in `app/javascript/types/library_events.d.ts`.
 - Views and layouts load an entrypoint with `entry_script_tag 'name'`, which finds `name.ts` or `name.js`. An `import` needs no change when the imported file is renamed: Vite and `tsc` find `name.ts` for `./name.js` too.
 
 ### A stopped migration

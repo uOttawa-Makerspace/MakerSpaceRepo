@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/key_transactions.js: the deposit
+# Page script app/javascript/entrypoints/key_transactions.ts: the deposit
 # return date picker on the "Return Deposit" page. Real login, real page JS.
 RSpec.describe "Key transaction deposit return", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }
