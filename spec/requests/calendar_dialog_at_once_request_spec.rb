@@ -58,6 +58,27 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
   end
 
   [Event, StaffUnavailability].each do |model|
+    # Each save alone ends after it starts: the other one ends the entry at 10:30, this one only starts it at 10:45.
+    # A dialog of a single entry posts its own start and no repeat mark.
+    it "refuses to leave #{model.name} ending before it starts" do
+      record = if model == Event
+                 create(:event, space: space, created_by: admin, draft: true, **starts)
+               else
+                 create(:staff_unavailability, user: admin, **starts)
+               end
+      shortened = { end_time: Time.utc(2027, 4, 5, 14, 30) }
+      path, fields = dialog_of(record, { utc_start_time: "2027-04-05T14:45:00Z", utc_end_time: ten[:utc_end_time] })
+      fields.values.first[:recurrence_rule] = ""
+
+      while_another_writes(-> { model.where(id: record.id).update_all(shortened) }) do
+        patch path, params: { **fields, update_scope: "this", start_date: ten[:utc_start_time] }, headers: turbo
+      end
+
+      saved = model.uncached { model.find(record.id) }
+      expect(saved).to have_attributes(title: record.title, start_time: starts[:start_time], **shortened)
+      expect(response.body).to include(I18n.t("errors.calendar.times_changed"))
+    end
+
     describe "of a series of #{model.model_name.human(count: 2)}" do
       let!(:record) { series_of(model) }
 

@@ -9,6 +9,7 @@ en:
       rule_one_line: "has more than one RRULE line. Use one repeat rule."
       rule_never_repeats: "never repeats: no date matches this rule (for example 30 February). Change the days or months."
       rule_without_days: 'The repeat has no day between its start and its "Ends" date. Choose a later date or other days, or leave "Ends" blank.'
+      times_changed: "The times were changed by somebody else while you were editing, and with yours the entry would end before it starts. Refresh the page to see the current times."
       window_invalid: "The calendar dates asked for are not valid: give a start and an end, with the end after the start."
       window_too_long: "The calendar can show at most %{days} days at a time."
     generic:

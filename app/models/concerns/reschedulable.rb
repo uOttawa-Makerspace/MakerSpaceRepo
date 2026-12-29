@@ -41,6 +41,7 @@ module Reschedulable
         attributes = attributes.merge(stored_repeat(held, attributes.fetch(:start_time, start_time)))
       end
       update!(attributes)
+      refuse_stored_times_out_of_order!
       yield if block_given?
       true
     end
@@ -86,6 +87,15 @@ module Reschedulable
     return {} if start == start_time || held.recurrence_rule.blank?
 
     { recurrence_rule: RecurrenceRule.new(held.recurrence_rule, held.start_time).moved_to(start) }
+  end
+
+  # A save writes only the times it changed, so with another save's the stored entry could end before it starts.
+  def refuse_stored_times_out_of_order!
+    from, to = self.class.where(id: id).pick(:start_time, :end_time)
+    return if from < to
+
+    errors.add(:base, I18n.t("errors.calendar.times_changed"))
+    raise ActiveRecord::RecordInvalid, self
   end
 
   # Writes a series' rule with fewer days. One that leaves no day takes the whole series with it, as "All events" does.
