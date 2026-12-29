@@ -118,6 +118,54 @@ describe("form helpers", () => {
     expect(document.querySelector(".t").hidden).toBe(true);
   });
 
+  const radios = (...rules) =>
+    rules
+      .map(
+        ([id, rule, picked]) =>
+          `<input type="radio" name="g" id="${id}" ${rule} ${picked ? "checked" : ""}>`,
+      )
+      .join("");
+  const hidden = (selector) => document.querySelector(selector).hidden;
+  const pick = (id) => {
+    $(id).checked = true;
+    $(id).dispatchEvent(new Event("change"));
+  };
+
+  it("lets the picked radio decide over the unpicked ones of its group", () => {
+    document.body.innerHTML = `<form>${radios(
+      ["a", 'data-show=".t"'],
+      ["b", 'data-hide=".t"', true],
+      ["c", 'data-hide=".t"'],
+    )}</form><div class="t"></div>`;
+    load();
+    expect(hidden(".t")).toBe(true);
+    pick("a");
+    expect(hidden(".t")).toBe(false);
+    pick("c");
+    expect(hidden(".t")).toBe(true);
+  });
+
+  it("lets an unpicked radio hide the part that only it shows", () => {
+    document.body.innerHTML = `<form>${radios(
+      ["a", 'data-show=".t"', true],
+      ["b", 'data-show=".u"'],
+    )}</form><div class="t"></div><div class="u"></div>`;
+    load();
+    expect(hidden(".t")).toBe(false);
+    expect(hidden(".u")).toBe(true);
+    pick("b");
+    expect(hidden(".u")).toBe(false);
+  });
+
+  it("reads a group with nothing picked radio by radio", () => {
+    document.body.innerHTML = `${radios(
+      ["a", 'data-show=".t"'],
+      ["b", 'data-hide=".t"'],
+    )}<div class="t"></div>`;
+    load();
+    expect(hidden(".t")).toBe(false);
+  });
+
   it("data-disable-on-select disables its targets while checked", () => {
     document.body.innerHTML = `${field('data-disable-on-select="#x"')}<input id="x">`;
     load();
