@@ -220,6 +220,21 @@ RSpec.describe User, "#deny_booking_access", :booking_clock, type: :model do
     expect(user.reload.booking_approval).to be(false)
   end
 
+  def history
+    AdminChange.where(subject_id: user.id).order(:id).map { |row| [row.action, row.actor_id, row.details] }
+  end
+
+  it "records a decline and a revoke in the member's change history, each once" do
+    pending = access_request("pending")
+    held = access_request("approved")
+
+    2.times { user.deny_booking_access(pending, by: admin) }
+    user.deny_booking_access(held, by: admin, reason: "Left the team")
+
+    expect(history).to eq([["booking_access_declined", admin.id, { "request_id" => pending.id }],
+                           ["booking_access_revoked", admin.id, { "request_id" => held.id }]])
+  end
+
   it "answers the request as it is stored now, not as the caller last read it" do
     user.update!(booking_approval: false)
     stale = access_request("pending")

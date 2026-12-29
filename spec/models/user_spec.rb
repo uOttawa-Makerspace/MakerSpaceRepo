@@ -707,13 +707,16 @@ RSpec.describe User, type: :model do
     let(:first) { create(:user, :staff) }
     let(:second) { create(:user, :staff) }
 
-    it "sets the spaces of every staff member and skips users who are not staff" do
+    it "sets the spaces of the staff members given, leaves the others' alone and skips users who are not staff" do
       regular = create(:user, :regular_user)
+      not_given = create(:user, :staff)
+      StaffSpace.create!(user: not_given, space: other)
       described_class.assign_spaces_to!({ first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
                                           regular.id.to_s => [space.id], "0" => [space.id] })
       expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
       expect(second.staff_spaces.pluck(:space_id)).to contain_exactly(space.id, other.id)
       expect(regular.staff_spaces).to be_empty
+      expect(not_given.staff_spaces.pluck(:space_id)).to eq([other.id])
     end
 
     it "changes nobody and names the user when a later user's space does not exist" do
@@ -723,6 +726,25 @@ RSpec.describe User, type: :model do
         .to raise_error(User::SpacesNotAssignedError) { |error| expect(error.user).to eq(second) }
       expect(first.staff_spaces.pluck(:space_id)).to eq([other.id])
       expect(second.staff_spaces).to be_empty
+    end
+
+    # Each member's row is locked in turn, so the order is the one every change of several members uses. The first
+    # member reached is the one a refusal names.
+    it "takes admins first, then the others, each by id" do
+      lower = first
+      higher = second
+      admin = create(:user, :admin)
+      User.where(id: lower.id).update_all(updated_at: Time.current) # stored behind the others
+      read_rows_in_stored_order
+      missing = Space.maximum(:id).to_i + 1000
+      named_first = lambda do |*users|
+        described_class.assign_spaces_to!(users.to_h { |user| [user.id.to_s, [missing.to_s]] })
+      rescue User::SpacesNotAssignedError => e
+        e.user
+      end
+
+      expect(named_first.call(higher, lower, admin)).to eq(admin)
+      expect(named_first.call(higher, lower)).to eq(lower)
     end
   end
 
@@ -1676,17 +1698,40 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "deleting a user who holds a card" do
-    it "is refused while the card is linked, and works once it is unlinked through Rfid.unlink_from_user!" do
-      user = create(:user, :regular_user)
-      card = create(:rfid, user: user)
-      expect(user.destroy).to be(false)
-      expect(user.errors[:base]).to be_present
-      expect(card.reload.user_id).to eq(user.id)
+  describe "destroying a user", mutant_expression: "User#refuse_destroy" do
+    let(:user) { create(:user, :regular_user) }
+    let(:refusal) { "An account is never destroyed, so that its history is kept. Hide it with soft_delete! instead." }
 
-      Rfid.unlink_from_user!(user, actor: create(:user, :staff))
-      expect(user.reload.destroy).to be_truthy
-      expect(Rfid.find(card.id).user_id).to be_nil
+    it "is always refused, saying to hide the account with soft_delete!" do
+      expect(user.destroy).to be(false)
+      expect(user.errors.full_messages).to eq([refusal])
+      expect { user.destroy! }.to raise_error(ActiveRecord::RecordNotDestroyed)
+      expect(described_class.unscoped.exists?(user.id)).to be(true)
+    end
+
+    it "says so in French" do
+      message = I18n.with_locale(:fr) { user.destroy || user.errors.full_messages.join }
+
+      expect(message).to include("soft_delete!").and include("jamais")
+    end
+
+    it "takes nothing the account holds with it" do
+      history = [create(:job_order, user: user), create(:membership, user: user),
+                 create(:coupon_code, :claimed, user: user),
+                 create(:key_transaction, user: user), create(:repository, owner: user, users: [user]),
+                 Order.create!(user: user), CcMoney.create!(user: user, cc: 10)]
+
+      expect(user.destroy).to be(false)
+      history.each { |row| expect(row.class.exists?(row.id)).to be(true), row.class.name }
+      expect(history[4].users.reload).to eq([user])
+    end
+
+    it "is refused for an account holding a card, which stays linked" do
+      card = create(:rfid, user: user)
+
+      expect(user.destroy).to be(false)
+      expect(user.errors.full_messages).to eq([refusal])
+      expect(card.reload.user_id).to eq(user.id)
     end
   end
 

@@ -8,8 +8,8 @@ class CouponCode < ApplicationRecord
   scope :claimed, -> { where.not(user_id: nil) }
 
   # A coupon a user claimed was paid for in CCs and cannot be deleted (no refund exists). Unclaimed coupons
-  # can. Deleting the owning user still takes their coupons along.
-  before_destroy :refuse_deletion_once_claimed, unless: :destroyed_by_association
+  # can.
+  before_destroy :refuse_deletion_once_claimed
 
   def claimed?
     user_id.present?

@@ -27,8 +27,7 @@ RSpec.describe AddUniqueIndexToVolunteerTaskJoinsJoinedUserAndTask do
     task.destroy
     other_task.destroy
     Space.where(id: [task.space_id, other_task.space_id]).delete_all
-    user.destroy
-    other_user.destroy
+    User.unscoped.where(id: [user.id, other_user.id]).delete_all
     migrate(:up) unless found
   end
 

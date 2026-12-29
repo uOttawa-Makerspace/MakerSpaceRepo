@@ -137,6 +137,24 @@ RSpec.describe OrderItem, type: :model do
       expect(certification.demotion_staff).to eq(staff)
     end
 
+    # Two revokes that reach the same rows lock them in one order.
+    it "deactivates the certifications it locks in id order" do
+      second = create(:certification, user: buyer, level: certification.level)
+      create(:proficient_project_session, certification: second, proficient_project: item.proficient_project,
+                                          user: buyer)
+      Certification.where(id: certification.id).update_all(updated_at: Time.current) # stored behind the later one
+      read_rows_in_stored_order
+      written = []
+      allow_any_instance_of(Certification).to receive(:update!).and_wrap_original do |original, *args|
+        written << original.receiver.id
+        original.call(*args)
+      end
+
+      item.revoke(staff)
+
+      expect(written).to eq([certification.id, second.id])
+    end
+
     it "keeps the certification and its session when revoking" do
       item.revoke(staff)
       expect(Certification.unscoped.where(user_id: buyer.id).count).to eq(1)

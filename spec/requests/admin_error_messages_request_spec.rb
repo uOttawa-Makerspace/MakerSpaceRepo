@@ -397,23 +397,17 @@ RSpec.describe "Admin error messages", type: :request,
       [page.at_css("#error_explanation h2").text, page.css("#error_explanation li").map(&:text)]
     end
 
-    it "names the failed update and delete in English" do
+    it "names the failed update in English" do
       expect { patch admin_key_path(key), params: { key: { number: "" } } }.not_to(change { key.reload.attributes })
       expect(refused_key_form).to eq(["1 error prohibited this key from being saved:", ["A key number is required"]])
-      refuse_writes(Key, :destroy)
-      delete admin_key_path(key)
-      expect(flash[:alert]).to eq("The key was not deleted. Refused for the spec")
     end
 
-    it "names the failed create and delete in French" do
+    it "names the failed create in French" do
       typed = { number: 11, space_id: space.id, status: "inventory", key_type: "regular" }
       expect { post admin_keys_path, params: { key: typed, locale: "fr" } }.not_to change(Key, :count)
       heading, problems = refused_key_form
       expect(heading).to start_with("1 erreur ").and include("cette clé")
       expect(problems).to eq(["Une clé porte déjà ce numéro"])
-      refuse_writes(Key, :destroy)
-      delete admin_key_path(key)
-      expect(flash[:alert]).to eq("La clé n'a pas été supprimée. Refused for the spec")
     end
 
     it "names the key request that could not be approved or denied" do

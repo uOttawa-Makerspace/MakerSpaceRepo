@@ -3,7 +3,6 @@ class Admin::KeysController < AdminAreaController
                 only: %i[
                   show
                   edit
-                  destroy
                   update
                   assign
                   revoke
@@ -53,12 +52,6 @@ class Admin::KeysController < AdminAreaController
   rescue ActiveRecord::RecordInvalid
     load_space_select
     render :edit, status: :unprocessable_content
-  end
-
-  def destroy
-    write_flash(@key, "errors.admin.keys.not_deleted", I18n.t("admin_pages.keys.flash.deleted"),
-                destroy: true) { @key.destroy }
-    redirect_to admin_keys_path
   end
 
   def assign

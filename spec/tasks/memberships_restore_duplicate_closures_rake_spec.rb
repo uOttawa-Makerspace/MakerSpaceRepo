@@ -158,13 +158,13 @@ RSpec.describe "memberships:restore_duplicate_closures" do
     expect(rows).to eq(closed)
   end
 
-  it "keeps the record when the member is deleted with their memberships, and reports the row gone" do
+  it "keeps the record when the member's membership rows are deleted, and reports the row gone" do
     pending
     extra = pending
     close_extras!(1)
     record = Membership::DuplicateClosure.find_by!(membership_id: extra.id).attributes
 
-    member.destroy!
+    Membership.where(user_id: member.id).delete_all
 
     expect(Membership.where(user_id: member.id)).to be_empty
     expect(Membership::DuplicateClosure.find_by!(membership_id: extra.id).attributes).to eq(record)

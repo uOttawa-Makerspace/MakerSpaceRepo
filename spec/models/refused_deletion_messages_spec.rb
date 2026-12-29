@@ -69,11 +69,6 @@ RSpec.describe "Refused deletion messages" do
       -> { create(:sub_space_booking).sub_space },
       "This sub space has bookings and cannot be deleted.",
       "Ce sous-espace a des réservations et ne peut pas être supprimé."
-    ],
-    "user with a card" => [
-      -> { create(:rfid).user },
-      "This user has an RFID card and cannot be deleted.",
-      "Cet utilisateur a une carte RFID et ne peut pas être supprimé."
     ]
   }.each do |name, (build, english, french)|
     it "words the refusal for a #{name} in English and French" do

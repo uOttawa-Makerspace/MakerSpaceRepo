@@ -128,7 +128,9 @@ module ModelCallbackSideEffects
 
   # Models whose fresh record refuses to be destroyed, and why. Any other model's record must be destroyed.
   REFUSED_DESTROY = {
-    "ProficientProjectSession" => "a session holds the certification it awarded and is never deleted"
+    "ProficientProjectSession" => "a session holds the certification it awarded and is never deleted",
+    "User" => "an account is hidden (soft_delete!), never destroyed",
+    "Key" => "a key is kept for its history, never destroyed"
   }.freeze
 
   # Models whose record is only created, and why.

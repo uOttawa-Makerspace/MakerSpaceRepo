@@ -215,6 +215,15 @@ RSpec.describe Membership, type: :model do
       end
     end
 
+    it "records the grant in the member's change history, with who made it" do
+      admin = create(:user, :admin)
+
+      granted = Membership.grant_custom!(user, 10, by: admin)
+
+      expect(AdminChange.where(subject_id: user.id).map { |change| [change.action, change.actor_id, change.details] })
+        .to eq([["membership_granted", admin.id, { "membership_id" => granted.id, "days" => 10 }]])
+    end
+
     it "refuses the same grant made again within a minute, adding nothing" do
       freeze_time do
         Membership.grant_custom!(user, 10)

@@ -215,10 +215,6 @@ en:
               inclusion: "must be one of the types the calendar offers"
             recurrence_rule:
               weekly_needs_days: "must include days of the week when using weekly frequency"
-        staff_external_unavailability:
-          attributes:
-            ics_url:
-              not_http_link: "must be an http or https link"
         staff_needed_calendar:
           attributes:
             space_id:
@@ -343,10 +339,8 @@ en:
               too_short: "A project must have between 1 and 10 photos"
               invalid: "One of the photos is not valid"
         user:
+          never_destroyed: "An account is never destroyed, so that its history is kept. Hide it with soft_delete! instead."
           attributes:
-            base:
-              restrict_dependent_destroy:
-                has_one: "This user has an RFID card and cannot be deleted."
             name:
               special_html_characters: "must not contain special HTML characters"
             identity:
@@ -361,6 +355,7 @@ en:
           not_a_pdf: "The %{slot} file must be a PDF file. Delete it, then upload a PDF file instead."
       upload_type_unreadable: "unreadable"
       messages:
+        not_http_link: "must be an http or https link"
         upload_too_large: "%{filename} is too large (maximum is %{max_size})"
         upload_type_not_allowed: "%{filename} has a file type that is not allowed (%{detected_type})"
   # Password strength messages. The nobspw_rails7 password validator looks each up as password_validator.<reason>

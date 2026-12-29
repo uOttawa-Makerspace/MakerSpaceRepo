@@ -634,7 +634,6 @@
 4	app/models/user.rb	Naming/PredicatePrefix
 1	app/models/user.rb	Rails/Blank
 2	app/models/user.rb	Rails/HasAndBelongsToMany
-28	app/models/user.rb	Rails/HasManyOrHasOneDependent
 2	app/models/user.rb	Rails/InverseOf
 7	app/models/user.rb	Rails/SkipsModelValidations
 2	app/models/user/training_progress.rb	Layout/LineLength

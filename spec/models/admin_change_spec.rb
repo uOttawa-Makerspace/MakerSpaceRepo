@@ -106,7 +106,8 @@ RSpec.describe AdminChange, type: :model do
 
     before { [kept, dropped].each { |space| StaffSpace.create!(user: staff, space: space) } }
 
-    it "records the spaces added and removed, once, and nothing when the same spaces are set again" do
+    it "records the spaces added and removed, once, and nothing when the same spaces are set again",
+       mutant_expression: ["AdminChange", "User.assign_spaces_to!"] do
       2.times { User.assign_spaces_to!({ staff.id => [kept.id, added.id] }, by: admin) }
       expect(rows).to eq([row(staff, "spaces_changed", added: held(added), removed: held(dropped))])
     end

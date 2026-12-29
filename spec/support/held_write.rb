@@ -16,6 +16,12 @@ module HeldWrite
     expect_another_write(refer, waited_for: false, &)
   end
 
+  # Runs the block while another database session holds this row, one the block has no use for: it must not wait.
+  def while_another_holds(record, &)
+    hold = -> { record.class.where(id: record.id).lock.load }
+    expect_another_write(hold, waited_for: false, &)
+  end
+
   private
 
   def expect_another_write(write, waited_for:)

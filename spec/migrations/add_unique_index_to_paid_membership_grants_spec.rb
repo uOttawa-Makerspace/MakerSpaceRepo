@@ -20,7 +20,7 @@ RSpec.describe AddUniqueIndexToPaidMembershipGrants do
   after do
     Membership.where(user_id: user.id).delete_all
     MembershipTier.where(id: [tier.id, other_tier.id]).delete_all
-    user.destroy
+    User.unscoped.where(id: user.id).delete_all
     migrate(:up) unless found
   end
 

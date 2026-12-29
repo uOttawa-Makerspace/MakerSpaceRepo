@@ -23,10 +23,10 @@ RSpec.describe UoengProfile, type: :model do
     end
   end
 
-  it "is removed with its user" do
+  it "is removed by the database with its user's row" do
     user.record_uoeng_answer!(answer)
 
-    expect { user.destroy! }.to change(described_class, :count).by(-1)
+    expect { user.delete }.to change(described_class, :count).by(-1)
   end
 
   describe "a card tap and a staff check recording at once" do

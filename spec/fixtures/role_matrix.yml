@@ -78,7 +78,6 @@
 "admin/keys#assign_key": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#deny_key_request": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
-"admin/keys#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#edit": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#history": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }

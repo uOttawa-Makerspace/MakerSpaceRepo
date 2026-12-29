@@ -72,6 +72,18 @@ RSpec.describe DisplayUserHelper, type: :helper do
       expect(html.at_css("span.who").text).to eq("mary jane poe (deleted account)")
     end
 
+    it "gives the link class to a link only, beside the class given" do
+      expect(anchor(helper.staff_user_link(user, class: "who", link_class: "colour"))["class"]).to eq("who colour")
+      expect(anchor(helper.staff_user_link(user, link_class: "colour"))["class"]).to eq("colour")
+
+      html = Nokogiri::HTML.fragment(helper.staff_user_link(deleted(user), class: "who", link_class: "colour"))
+      expect(html.at_css("span")["class"]).to eq("who")
+    end
+
+    it "writes no class on a link given none" do
+      expect(anchor(helper.staff_user_link(user))["class"]).to be_nil
+    end
+
     it "labels a deleted account as asked" do
       expect(helper.staff_user_link(deleted(user), attribute: :username)).to eq("maryjane (deleted account)")
     end

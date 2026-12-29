@@ -144,7 +144,7 @@ namespace :admin do
     end
   end
 
-  resources :keys do
+  resources :keys, except: :destroy do
     get :assign
     patch :assign_key
     get :revoke

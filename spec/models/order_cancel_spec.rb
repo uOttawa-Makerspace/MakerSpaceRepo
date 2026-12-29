@@ -78,15 +78,15 @@ RSpec.describe Order, "#cancel!", mutant_expression: ["Order#cancel!", "Order#re
     it "refuses to destroy a user who cancelled an order, with a message, and keeps the user and the order" do
       order.cancel!(by: admin)
       expect(admin.destroy).to be(false)
-      expect(admin.errors[:base].join).to match(/cancelled/i)
+      expect(admin.errors[:base].join).to include("soft_delete!")
       expect(User.unscoped.exists?(admin.id)).to be(true)
       expect(order.reload.cancelled_by_id).to eq(admin.id)
     end
 
-    it "still destroys a user who only owns a cancelled order (their money rows go first)" do
+    it "keeps a user who only owns a cancelled order, and the order" do
       order.cancel!(by: admin)
-      expect { buyer.destroy }.to change(User, :count).by(-1)
-      expect(Order.exists?(order.id)).to be(false)
+      expect(buyer.destroy).to be(false)
+      expect(Order.exists?(order.id)).to be(true)
     end
   end
 end
