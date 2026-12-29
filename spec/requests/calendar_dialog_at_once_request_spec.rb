@@ -105,6 +105,18 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
     end
   end
 
+  it "refuses inside the dialog a save of an event deleted while it ran" do
+    record = create(:event, space: space, created_by: admin, draft: true, **starts)
+    fields = { title: "Renamed", event_type: "meeting", space_id: space.id, **ten }
+
+    while_another_writes(-> { Event.where(id: record.id).delete_all }) do
+      patch admin_event_path(record), params: { event: fields, keep_series_times: "1" }, headers: turbo
+    end
+
+    expect(response.body).to include(I18n.t("calendar_dialog.entry_gone"))
+    expect(Event.uncached { Event.where(id: record.id).exists? }).to be(false)
+  end
+
   it "sends the event to Google when it was published while the save ran" do
     record = create(:event, space: space, created_by: admin, draft: true, **starts)
 

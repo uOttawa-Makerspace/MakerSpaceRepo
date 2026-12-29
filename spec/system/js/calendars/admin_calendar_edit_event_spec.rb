@@ -177,6 +177,18 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(single.recurrence_rule).to be_nil
     end
 
+    it "keeps the dialog open and says so when the event was deleted meanwhile", js: true, skip_bullet: true do
+      open_admin_calendar
+      open_event("Team sync")
+      open_custom_values
+      fill_in "title", with: "Team retro"
+      single.destroy!
+      click_button "Update"
+
+      expect(page).to have_css("#eventModal.show #calendar_dialog_alert", text: "That entry is no longer there")
+      expect(find("#title", visible: :all).value).to eq("Team retro")
+    end
+
     it "moves the event when the times are changed", js: true, skip_bullet: true do
       open_admin_calendar
       open_event("Team sync")

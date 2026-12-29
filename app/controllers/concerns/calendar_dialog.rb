@@ -6,7 +6,28 @@
 module CalendarDialog
   extend ActiveSupport::Concern
 
+  # What a dialog names, and what it says when that is not there (any more). An entry that is somebody else's is
+  # refused under its model's name, so it is answered the same way.
+  GONE = {
+    "Event" => "calendar_dialog.entry_gone",
+    "StaffUnavailability" => "calendar_dialog.entry_gone",
+    "User" => "calendar_dialog.person_gone"
+  }.freeze
+
+  included do
+    rescue_from ActiveRecord::RecordNotFound, with: :refuse_gone_entry
+  end
+
   private
+
+  # A save or delete from a dialog of an entry, or for a person, that is not there (any more) is refused inside the
+  # dialog. Any other request, and anything else that is missing, gets the application's 404.
+  def refuse_gone_entry(error)
+    message = GONE[error.model]
+    return record_not_found(error) unless message && request.format.turbo_stream?
+
+    with_request_locale { dialog_done(alert: t(message)) }
+  end
 
   # A redirect carries the messages to the next page; a stream shows them in this response only.
   def dialog_done(notice: nil, alert: nil)

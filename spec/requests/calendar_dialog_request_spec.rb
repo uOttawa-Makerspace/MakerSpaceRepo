@@ -785,6 +785,92 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "an entry that was deleted while its dialog was open" do
+    let(:unavailability) { create(:staff_unavailability, user: admin) }
+    let(:unavailability_params) do
+      times = { utc_start_time: "2027-04-01T14:00:00Z", utc_end_time: "2027-04-01T15:00:00Z" }
+      { staff_unavailability: { title: "Away", **times } }
+    end
+
+    def requests_for(event, unavailability)
+      event_requests(event).merge(unavailability_requests(unavailability))
+    end
+
+    def event_requests(event)
+      { "event save" => -> { patch admin_event_path(event), params: event_params, headers: turbo },
+        "event delete" => lambda do
+          delete delete_with_scope_admin_event_path(event), params: { scope: "all" }, headers: turbo
+        end,
+        "publish" => -> { patch publish_admin_events_path(id: event), headers: turbo },
+        "unpublish" => -> { delete admin_event_publication_path(event), headers: turbo } }
+    end
+
+    def unavailability_requests(unavailability)
+      { "save" => lambda do
+          patch staff_unavailability_path(unavailability), params: unavailability_params, headers: turbo
+        end,
+        "delete" => -> { delete staff_unavailability_path(unavailability), headers: turbo },
+        "scoped delete" => lambda do
+          delete delete_with_scope_staff_unavailability_path(unavailability), params: { scope: "all" }, headers: turbo
+        end }.transform_keys { |name| "unavailability #{name}" }
+    end
+
+    %w[en fr].each do |locale|
+      it "refuses every save and delete inside the dialog, in #{locale}" do
+        admin.update!(locale: locale)
+        event = create(:event, space: space, created_by: admin, draft: true)
+        requests = requests_for(event, unavailability)
+        event.destroy!
+        unavailability.destroy!
+
+        requests.each_value do |request|
+          request.call
+          expect_refusal(I18n.t("calendar_dialog.entry_gone", locale: locale))
+        end
+      end
+    end
+
+    it "still answers a page request with the 404" do
+      event = create(:event, space: space, created_by: admin)
+      event.destroy!
+
+      patch admin_event_path(event), params: event_params
+      expect(response).to have_http_status(:not_found)
+    end
+
+    %w[en fr].each do |locale|
+      it "says inside the dialog that the person is gone, for an account deleted meanwhile, in #{locale}" do
+        admin.update!(locale: locale)
+        person = create(:user, :staff)
+        person.soft_delete!
+        posted = unavailability_params.deep_merge(staff_unavailability: { user_id: person.id })
+
+        expect { post staff_unavailabilities_path, params: posted, headers: turbo }
+          .not_to change(StaffUnavailability, :count)
+
+        expect_refusal(I18n.t("calendar_dialog.person_gone", locale: locale))
+      end
+    end
+
+    it "answers staff about somebody else's entry exactly as about a missing one, and changes nothing" do
+      others = unavailability
+      stored = StaffUnavailability.find(others.id).attributes
+      post login_authentication_path, params: { username_email: create(:user, :staff).username, password: "asa32A353#" }
+      missing = StaffUnavailability.maximum(:id).to_i + others.id
+
+      answers = [others.id, missing].map do |id|
+        unavailability_requests(id).values.map do |request|
+          request.call
+          expect_refusal(I18n.t("calendar_dialog.entry_gone"))
+          [response.status, response.body]
+        end
+      end
+
+      expect(answers.first).to eq(answers.last)
+      expect(StaffUnavailability.find(others.id).attributes).to eq(stored)
+    end
+  end
+
   describe "unavailability dialog" do
     let(:attrs) do
       { staff_unavailability: { title: "Class", utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" } }

@@ -179,7 +179,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     return if current_user.admin?
     return if unavailability.user_id == current_user.id
 
-    raise ActiveRecord::RecordNotFound
+    raise ActiveRecord::RecordNotFound.new(nil, "StaffUnavailability")
   end
 
   # The title (a blank one becomes `default`) and the description, which is kept as plain text.
