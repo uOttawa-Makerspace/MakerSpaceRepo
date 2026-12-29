@@ -1,7 +1,3 @@
-1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasIdTarget' does not exist on type 'default'.
-1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasTitleTarget' does not exist on type 'default'.
-1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'titleTargets' does not exist on type 'default'.
-1	app/javascript/controllers/launch-modal_controller.js	TS2551	Property 'idTargets' does not exist on type 'default'. Did you mean 'targets'?
 1	app/javascript/entrypoints/application.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 2	app/javascript/entrypoints/application.js	TS2339	Property 'files' does not exist on type 'Element'.
 2	app/javascript/entrypoints/badges.js	TS2345	Argument of type 'number' is not assignable to parameter of type 'string'.

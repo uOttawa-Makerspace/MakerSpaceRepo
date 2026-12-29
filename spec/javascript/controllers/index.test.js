@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { Application } from "@hotwired/stimulus";
 
 // The controllers every page loads, as the application script imports them:
 // the large libraries few pages use stay out until a page names a controller
@@ -29,6 +30,15 @@ vi.mock("@hotwired/turbo-rails", () => ({
   Turbo: { cache: { exemptPageFromCache() {} } },
 }));
 
+// registerControllers and registerOnDemand both end in load
+const registered = [];
+const { load } = Application.prototype;
+Application.prototype.load = function (head, ...rest) {
+  const definitions = [head, ...rest].flat();
+  registered.push(...definitions.map(({ identifier }) => identifier));
+  return load.call(this, head, ...rest);
+};
+
 document.body.innerHTML = `<div id="list"></div>`;
 await import("../../../app/javascript/controllers/index.js");
 
@@ -50,5 +60,35 @@ describe("controllers", () => {
 
     expect([...downloaded]).toEqual(["DataTables"]);
     expect(built).toEqual([document.querySelector("table")]);
+  });
+
+  it("registers every controller file, those downloaded on demand once a page names them", async () => {
+    const names = Object.keys(
+      import.meta.glob(
+        "../../../app/javascript/controllers/**/*_controller.{js,ts}",
+      ),
+    ).map((file) =>
+      file
+        .replace(/^.*\/controllers\//, "")
+        .replace(/_controller\.(js|ts)$/, "")
+        .replaceAll("_", "-")
+        .replaceAll("/", "--"),
+    );
+    // a calendar controller named on a bare element says what it lacks
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    document.body.append(
+      ...names
+        .filter((name) => !registered.includes(name))
+        .map((name) => {
+          const element = document.createElement("div");
+          element.dataset.controller = name;
+          return element;
+        }),
+    );
+    await settle();
+
+    expect([...registered].sort()).toEqual(names.sort());
+    errors.mockRestore();
   });
 });

@@ -4,6 +4,12 @@ import { remoteUserSearch } from "../src/remote_user_search.js";
 import { reportFailure, requestJson } from "../src/request_error.js";
 import { newTomSelect } from "../src/tom_select.js";
 
+// One user in the server's answer.
+interface Person {
+  id: number;
+  name: string;
+}
+
 // The admin user picker. The server does the matching (name or username, at least `minLength`
 // characters), and the list always obeys one rule: it holds only the server's answer for exactly the text
 // now in the box, and nothing when that text is shorter than the minimum.
@@ -11,16 +17,16 @@ import { newTomSelect } from "../src/tom_select.js";
 //  - whenever the text differs from the answered query (typing, or Tom Select itself emptying the box on
 //    selection, close or clear) the options are dropped before anything is shown.
 // `score` always 1 keeps Tom Select from filtering the server's matches again by name.
-function userPicker(select) {
+function userPicker(select: HTMLSelectElement) {
   const minLength = Number(select.dataset.minLength);
-  const hint = select.dataset.hint;
-  let answeredQuery = null;
+  const hint = select.dataset.hint as string;
+  let answeredQuery: string | null = null;
 
   const search = remoteUserSearch({
     minLength,
     current: (picker) => picker.inputValue(),
     request: (query) =>
-      requestJson(
+      requestJson<Person[]>(
         `/sub_space_booking/users?query=${encodeURIComponent(query)}`,
         undefined,
         { requireBody: true },
@@ -63,7 +69,9 @@ function userPicker(select) {
 }
 
 // The admin panel's "Permit Access" user search on its select.
-export default class extends Controller {
+export default class extends Controller<HTMLSelectElement> {
+  declare picker: ReturnType<typeof userPicker> | undefined;
+
   connect() {
     this.picker = userPicker(this.element);
   }

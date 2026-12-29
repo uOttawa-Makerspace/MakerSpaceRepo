@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import type { ActionEvent } from "@hotwired/stimulus";
 
 // The list of who is away, beside the button of one piece of the away bar
 // (away_list_markup.js). A pointer resting on the button opens it, until the
@@ -18,12 +19,16 @@ const PAUSE_MS = 150;
 // selectMinDistance); it does not press the button.
 const DRAG = 15;
 
-/** @type {new () => Controller<HTMLElement> & {
- *   buttonTarget: HTMLButtonElement, listTarget: HTMLElement }} */
-const TypedController = /** @type {any} */ (Controller);
-
-export default class extends TypedController {
+export default class extends Controller<HTMLElement> {
   static targets = ["button", "list"];
+  declare readonly buttonTarget: HTMLButtonElement;
+  declare readonly listTarget: HTMLElement;
+  declare timer: ReturnType<typeof setTimeout> | undefined;
+  declare isOpen: boolean;
+  declare isKept: boolean;
+  declare pressedAt: [x: number, y: number] | null | undefined;
+  declare wasDragged: boolean;
+  declare below: number;
 
   disconnect() {
     clearTimeout(this.timer);
@@ -35,7 +40,7 @@ export default class extends TypedController {
   }
 
   // A move with no button down begins afresh: the press before it is over.
-  point({ buttons, clientX, clientY }) {
+  point({ buttons, clientX, clientY }: PointerEvent) {
     if (buttons) {
       if (this.isDrag(clientX, clientY)) this.dragged();
       return;
@@ -45,26 +50,26 @@ export default class extends TypedController {
     this.soon(() => this.open(clientY));
   }
 
-  leave({ buttons }) {
+  leave({ buttons }: PointerEvent) {
     if (buttons && this.pressedAt) this.dragged();
     else this.soon(() => this.isKept || this.close());
   }
 
-  soon(act) {
+  soon(act: () => void) {
     clearTimeout(this.timer);
     this.timer = setTimeout(act, PAUSE_MS);
   }
 
   // Pressed before the list opened by itself: it waits for the release, since the
   // press may begin a drag.
-  pressStarted({ clientX, clientY }) {
+  pressStarted({ clientX, clientY }: PointerEvent) {
     clearTimeout(this.timer);
     this.pressedAt = [clientX, clientY];
     this.wasDragged = false;
   }
 
   // Not while it is down in the list, where nothing was pressed.
-  isDrag(clientX, clientY) {
+  isDrag(clientX: number, clientY: number) {
     if (!this.pressedAt) return false;
     const [x, y] = this.pressedAt;
     return Math.hypot(clientX - x, clientY - y) >= DRAG;
@@ -79,7 +84,7 @@ export default class extends TypedController {
 
   // A press from the keyboard (no pointer clicks) goes on into the list. A screen
   // reader may send a click without the pointer going down before it.
-  press({ detail, clientY }) {
+  press({ detail, clientY }: MouseEvent) {
     const byKey = detail === 0;
     if (!byKey && this.wasDragged) return;
     this.pressedAt = null;
@@ -89,10 +94,7 @@ export default class extends TypedController {
   }
 
   firstStop() {
-    return (
-      this.listTarget.querySelector("button") ??
-      /** @type {HTMLElement} */ (this.listTarget)
-    );
+    return this.listTarget.querySelector("button") ?? this.listTarget;
   }
 
   // Pressed open, or with the keyboard in it: a pointer that leaves does not
@@ -101,17 +103,18 @@ export default class extends TypedController {
     this.isKept = true;
   }
 
-  blurred({ relatedTarget }) {
-    if (relatedTarget && !this.element.contains(relatedTarget)) this.close();
+  blurred({ relatedTarget }: FocusEvent) {
+    if (relatedTarget && !this.element.contains(relatedTarget as Node))
+      this.close();
   }
 
-  pick({ params: { id } }) {
+  pick({ params: { id } }: ActionEvent) {
     this.close();
     this.dispatch("pick", { detail: { id: String(id) } });
   }
 
   // `pointedAt` is how far down the window the pointer is.
-  open(pointedAt) {
+  open(pointedAt: number) {
     if (this.isOpen) return;
     const { top } = this.buttonTarget.getBoundingClientRect();
     this.below = Math.max(0, pointedAt - ABOVE - top);
@@ -126,7 +129,7 @@ export default class extends TypedController {
   // The list is about to open or close, here or by the browser itself (Escape,
   // a press elsewhere, another list opened). Heard before it does, so that a
   // press that follows at once opens it again.
-  toggled({ newState }) {
+  toggled({ newState }: ToggleEvent) {
     this.isOpen = newState === "open";
     this.isKept = false;
     this.buttonTarget.setAttribute("aria-expanded", String(this.isOpen));
@@ -136,7 +139,7 @@ export default class extends TypedController {
   contain() {}
 
   // The page moved under the list. The list's own scroll moves nothing.
-  scrolled({ target }) {
+  scrolled({ target }: Event) {
     if (target !== this.listTarget) this.place();
   }
 
@@ -145,7 +148,7 @@ export default class extends TypedController {
   // is wide enough, the list takes the wider one and is that narrow.
   place() {
     if (!this.isOpen) return;
-    const list = /** @type {HTMLElement} */ (this.listTarget);
+    const list = this.listTarget;
     const button = this.buttonTarget.getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
     list.style.width = "";
@@ -162,4 +165,5 @@ export default class extends TypedController {
   }
 }
 
-const within = (position, most) => Math.max(EDGE, Math.min(position, most));
+const within = (position: number, most: number) =>
+  Math.max(EDGE, Math.min(position, most));

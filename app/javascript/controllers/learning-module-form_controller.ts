@@ -8,40 +8,35 @@ export default class extends Controller {
   static targets = ["scormToggle", "scormSection", "regularSection"];
 
   connect() {
-    bindInputRows(this.element.querySelector("#new-photo-input"));
+    bindInputRows(this.element.querySelector<HTMLElement>("#new-photo-input"));
     this.toggleScorm();
   }
 
-  removeImage(event) {
-    event.currentTarget.closest(".image-item").remove();
+  removeImage(event: Event) {
+    (event.currentTarget as Element).closest(".image-item")!.remove();
   }
 
-  removeVideo(event) {
-    event.currentTarget.closest(".video-item").remove();
+  removeVideo(event: Event) {
+    (event.currentTarget as Element).closest(".video-item")!.remove();
   }
 
-  // Targets are read through Stimulus' typed `targets` set rather than the
-  // generated `...Target` getters, which the type checker cannot see.
+  // Targets are read through Stimulus' `targets` set rather than the generated
+  // `...Target` getters.
   toggleScorm() {
-    const toggle = /** @type {HTMLInputElement | null} */ (
-      this.targets.find("scormToggle")
-    );
+    const toggle = this.targets.find("scormToggle") as
+      | HTMLInputElement
+      | undefined;
     if (!toggle) return;
     const isScorm = toggle.checked;
     this.setSection(this.sectionTarget("scormSection"), isScorm);
     this.setSection(this.sectionTarget("regularSection"), !isScorm);
   }
 
-  /** @param {string} name */
-  sectionTarget(name) {
-    return /** @type {HTMLFieldSetElement} */ (this.targets.find(name));
+  sectionTarget(name: string) {
+    return this.targets.find(name) as HTMLFieldSetElement;
   }
 
-  /**
-   * @param {HTMLFieldSetElement} section
-   * @param {boolean} active
-   */
-  setSection(section, active) {
+  setSection(section: HTMLFieldSetElement, active: boolean) {
     section.style.display = active ? "" : "none";
     section.disabled = !active;
   }

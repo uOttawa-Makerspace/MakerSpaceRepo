@@ -4,19 +4,23 @@ import { Modal } from "bootstrap";
 import { latestOnly } from "../src/latest_only.js";
 import { reportFailure, requestText } from "../src/request_error.js";
 
-export default class extends Controller {
+export default class extends Controller<HTMLElement> {
   static targets = ["id", "title"];
+  declare readonly hasIdTarget: boolean;
+  declare readonly idTargets: HTMLElement[];
+  declare readonly hasTitleTarget: boolean;
+  declare readonly titleTargets: HTMLElement[];
 
-  id = null;
-  url = null;
-  name = null;
-  modal = null;
-  title = null;
-  bootstrapModal = null;
+  id: string | null | undefined = null;
+  url: string | null | undefined = null;
+  name: string | null | undefined = null;
+  modal: HTMLElement | null = null;
+  title: string | null | undefined = null;
+  bootstrapModal: Modal | null = null;
   latest = latestOnly();
 
-  openModal(event) {
-    const data = event.currentTarget.dataset;
+  openModal(event: Event) {
+    const data = (event.currentTarget as HTMLElement).dataset;
     this.id = data.id;
     this.title = data.title;
     this.url = data.url;
@@ -24,11 +28,13 @@ export default class extends Controller {
     this.modal = document.getElementById(`${this.name}-modal`);
 
     if (this.hasIdTarget) {
-      this.idTargets.forEach((idTarget) => (idTarget.innerText = data.id));
+      this.idTargets.forEach(
+        (idTarget) => (idTarget.innerText = data.id as string),
+      );
     }
     if (this.hasTitleTarget) {
       this.titleTargets.forEach(
-        (titleTarget) => (titleTarget.innerText = data.title),
+        (titleTarget) => (titleTarget.innerText = data.title as string),
       );
     }
     this.open();
@@ -36,14 +42,14 @@ export default class extends Controller {
 
   // The dialog opens only with the page it asked for; a refusal is said instead.
   async open() {
-    const body = document.getElementById(`${this.name}-body`);
+    const body = document.getElementById(`${this.name}-body`)!;
     body.innerHTML = ""; // clear previous content
     let html;
     try {
       // Marked as a background request, so a refused fragment is answered 403, not redirected to a whole page.
       // Of two quick presses, only the last one's page goes into the dialog.
       html = await this.latest(
-        requestText(this.url, {
+        requestText(this.url as string, {
           headers: { "X-Requested-With": "XMLHttpRequest" },
         }),
       );
@@ -55,7 +61,7 @@ export default class extends Controller {
     body.appendChild(document.createRange().createContextualFragment(html));
 
     // Create and show native Bootstrap modal instance
-    this.bootstrapModal = Modal.getOrCreateInstance(this.modal);
+    this.bootstrapModal = Modal.getOrCreateInstance(this.modal!);
     this.bootstrapModal.show();
   }
 
@@ -70,7 +76,7 @@ export default class extends Controller {
     if (this.bootstrapModal) {
       this.bootstrapModal.hide();
     } else {
-      const instance = Modal.getInstance(this.modal);
+      const instance = Modal.getInstance(this.modal!);
       if (instance) instance.hide();
     }
   }
