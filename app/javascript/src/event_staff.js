@@ -2,8 +2,9 @@ import { isHexColour } from "./calendar_background";
 import { newTomSelect } from "./tom_select.js";
 
 // The "Assigned Staff" field of one opening of the event dialog, from "show" to
-// "hidden": the ranked list and the picker. Both end with the opening, so an
-// answer that comes later has nothing to draw.
+// "hidden": whom the dialog showed as assigned, the ranked list and the picker.
+// All of it ends with the opening, so an answer that comes later has nothing to
+// draw.
 
 const PICKER_OPTIONS = {
   plugins: ["remove_button", "restore_on_backspace"],
@@ -18,7 +19,7 @@ const PICKER_OPTIONS = {
 };
 
 function renderOption(data, escape) {
-  const color = isHexColour(data.color) ? data.color : "#000";
+  const color = isHexColour(data.color) ? data.color : "inherit";
   const unavailableDates = (data.unavailableDates || "")
     .split(",")
     .filter(Boolean);
@@ -47,7 +48,7 @@ const selectedValues = (select) =>
   Array.from(select.selectedOptions, (option) => option.value);
 
 function optionOf(person, chosen) {
-  const option = newOption(person.name, person.id);
+  const option = newOption(person.label ?? person.name, person.id);
   option.dataset.color = person.color;
   option.dataset.unavailableDates = String(person.unavailableStarts);
   option.selected = chosen.includes(option.value);
@@ -72,6 +73,8 @@ export class EventStaff {
   #select;
   #listed; // the space's staff as the page lists them
   #ranked; // the same, as the latest answer ranks them
+  #assigned; // the people the dialog showed as assigned when it opened
+  #shownFields;
   #asked = 0; // the number of the latest question
   #picker;
 
@@ -79,6 +82,11 @@ export class EventStaff {
     this.#select = select;
     this.#listed = JSON.parse(select.dataset.staff || "[]");
     this.#ranked = this.#listed;
+    // "Unassigned" (0) and a deleted account (no id) are no option
+    this.#assigned = Array.from(select.selectedOptions)
+      .filter((option) => Number(option.value) > 0)
+      .map((option) => ({ id: option.value, name: option.textContent }));
+    this.#shownFields = this.#sayWhomItShowed(select.closest("form"));
     this.#draw();
   }
 
@@ -100,13 +108,40 @@ export class EventStaff {
 
   // Every name an automatic title of this event may hold.
   get names() {
-    return this.#listed.map((person) => person.name);
+    return [...this.#listed, ...this.#assigned].map((person) => person.name);
   }
 
   end() {
     this.#asked += 1;
     this.#dropPicker();
+    this.#shownFields.forEach((field) => field.remove());
     delete this.#select.dataset.ranked;
+  }
+
+  // The form says whom it showed, so that saving removes only people who
+  // were seen and taken off. The empty value says so when it showed nobody.
+  #sayWhomItShowed(form) {
+    return ["", ...this.#assigned.map((person) => person.id)].map((id) => {
+      const field = document.createElement("input");
+      field.type = "hidden";
+      field.name = "shown_staff[]";
+      field.value = id;
+      form.append(field);
+      return field;
+    });
+  }
+
+  // The ranked list, then the assigned people it does not hold.
+  #people() {
+    const listed = new Set(this.#ranked.map((person) => String(person.id)));
+    const unlisted = this.#assigned
+      .filter((person) => !listed.has(person.id))
+      .map((person) => ({
+        ...person,
+        label: `${person.name} ${this.#select.dataset.unlistedStaff}`,
+        unavailableStarts: [],
+      }));
+    return [...this.#ranked, ...unlisted];
   }
 
   // Writes the options and draws the picker, with `chosen` chosen.
@@ -118,7 +153,7 @@ export class EventStaff {
 
   #writeOptions(chosen) {
     const select = this.#select;
-    const options = this.#ranked.map((person) => optionOf(person, chosen));
+    const options = this.#people().map((person) => optionOf(person, chosen));
     if (options.length === 0) {
       options.push(newOption("No staff yet", ""));
     }

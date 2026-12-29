@@ -234,6 +234,37 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "saving an event that another save changed after the request read it" do
+    def change_meanwhile(event, **attributes)
+      stale = Event.find(event.id)
+      event.update!(attributes)
+      allow(Event).to receive(:find).and_return(stale)
+    end
+
+    def save(event, **params)
+      patch admin_event_path(event), params: event_params.deep_merge(keep_series_times: "1", **params), headers: turbo
+      expect_stream("Event updated successfully.")
+      Event.uncached { Event.where(id: event.id).sole }
+    end
+
+    it "does not write times the dialog left alone over the new ones" do
+      event = create(:event, space: space, start_time: Time.utc(2027, 4, 1, 14), end_time: Time.utc(2027, 4, 1, 15))
+      moved = { start_time: Time.utc(2027, 4, 1, 16), end_time: Time.utc(2027, 4, 1, 17) }
+      change_meanwhile(event, **moved)
+
+      expect(save(event, event: { description: "New words" })).to have_attributes(description: "New words", **moved)
+    end
+
+    it "does not bring back a day taken out of the series" do
+      rule = "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4"
+      series.update!(recurrence_rule: rule)
+      change_meanwhile(series, recurrence_rule: "#{rule}\nEXDATE:20270412T140000Z")
+
+      expect(save(series, update_scope: "all", event: { recurrence_rule: rule }).recurrence_rule)
+        .to eq("#{rule}\nEXDATE:20270412T140000Z")
+    end
+  end
+
   describe "unavailability dialog" do
     let(:attrs) do
       { staff_unavailability: { title: "Class", utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" } }

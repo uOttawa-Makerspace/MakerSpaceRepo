@@ -162,7 +162,12 @@ multiple_writes:
   - {
       file: app/models/event.rb,
       method: "Event#assign_staff!",
-      reason: "only called inside the transactions of create_with_staff! and update_with_staff!",
+      reason: "only called inside the transactions of create_with_staff!, update_with_staff! and split_occurrence!",
+    }
+  - {
+      file: app/models/event.rb,
+      method: "Event#carry_staff!",
+      reason: "only called inside the lock of split_occurrence!",
     }
   - {
       file: app/models/exam_question.rb,

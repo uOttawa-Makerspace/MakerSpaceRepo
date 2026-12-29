@@ -154,6 +154,9 @@ en:
     time_periods: "Time Periods"
     calendar: "Calendar"
     calendar_staff_load_error: "The staff availability could not be loaded, so the staff are listed without it. Please reload the page."
+    # The event dialog of the admin calendar (admin/calendar/_form).
+    calendar_dialog:
+      unlisted_staff: "(not on the staff list)"
     # The admin calendar page around the calendar (admin/calendar/index, _sidebar and _colors).
     calendar_page:
       heading: "Admin Calendar"
@@ -365,6 +368,8 @@ fr:
     time_periods: "Périodes"
     calendar: "Calendrier"
     calendar_staff_load_error: "La disponibilité du personnel n'a pas pu être chargée; le personnel est donc listé sans elle. Veuillez recharger la page."
+    calendar_dialog:
+      unlisted_staff: "(n'est pas sur la liste du personnel)"
     calendar_page:
       heading: "Calendrier de l'administration"
       intro_html: "Consultez les indisponibilités et les calendriers importés, ajoutez et gérez des événements (quarts, formations, réunions, etc.), puis publiez-les pour que le personnel les voie dans %{work_calendar} et dans l'agenda Google synchronisé. La disponibilité du personnel affecté repose uniquement sur les indisponibilités saisies par le personnel, et non sur les événements créés par l'administration."

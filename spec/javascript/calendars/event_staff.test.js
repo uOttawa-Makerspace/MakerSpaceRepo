@@ -4,6 +4,7 @@ import { EventStaff } from "../../../app/javascript/src/event_staff.js";
 
 // The staff field of one opening of the event dialog, with the real TomSelect.
 
+const MARK = "(not on the staff list)";
 const listed = [
   { id: 1, name: "Ada", color: "#ff0000", unavailableStarts: [] },
   { id: 2, name: "Bob", color: "#00ff00", unavailableStarts: [] },
@@ -11,11 +12,78 @@ const listed = [
 const answer = (body) => ({ ok: true, json: async () => body });
 
 const select = () => document.getElementById("staff_select");
-const open = () => new EventStaff(select());
+const options = () =>
+  [...select().options].map((o) => [o.value, o.textContent, o.selected]);
+const shown = () =>
+  [...document.querySelectorAll("[name='shown_staff[]']")].map((f) => f.value);
+const pick = (id) => select().tomselect.addItem(String(id));
+
+// The select as the dialog fills it on opening: the assigned people, selected.
+function open(assigned = []) {
+  assigned.forEach(([value, name]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = name;
+    option.selected = true;
+    select().append(option);
+  });
+  return new EventStaff(select());
+}
 
 beforeEach(() => {
-  document.body.innerHTML = `<form><select name="staff_select[]" id="staff_select" multiple></select></form>`;
+  document.body.innerHTML = `<form><select name="staff_select[]" id="staff_select" multiple
+    data-unlisted-staff="${MARK}"></select></form>`;
   select().dataset.staff = JSON.stringify(listed);
+});
+
+describe("the people of an opened event", () => {
+  it("keeps one who is not on the list, chosen and marked, through an answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer([listed[1], listed[0]])),
+    );
+    const staff = open([
+      ["1", "Ada"],
+      ["9", "Frank"],
+    ]);
+
+    const answered = vi.fn();
+
+    await staff.rank(new URLSearchParams(), answered);
+
+    expect(answered.mock.calls).toEqual([[true]]);
+    expect(options()).toEqual([
+      ["2", "Bob", false],
+      ["1", "Ada", true],
+      ["9", `Frank ${MARK}`, true],
+    ]);
+    expect(select().tomselect.items).toEqual(["1", "9"]);
+    // nobody says when they are away
+    expect(select().options[2].dataset.unavailableDates).toBe("");
+    expect(staff.names).toContain("Frank");
+  });
+
+  it("makes no option of an unassigned event or a deleted account", () => {
+    open([
+      ["0", "Unassigned"],
+      ["null", ""],
+    ]);
+
+    expect(options().map(([value]) => value)).toEqual(["1", "2"]);
+    expect(shown()).toEqual([""]);
+  });
+
+  it("says in the form whom it showed, until the opening ends", () => {
+    const staff = open([["9", "Frank"]]);
+    pick(2);
+    expect(shown()).toEqual(["", "9"]);
+    select().dataset.ranked = "start=now";
+
+    staff.end();
+
+    expect(shown()).toEqual([]);
+    expect(select().dataset.ranked).toBeUndefined();
+  });
 });
 
 describe("an opening that has ended", () => {

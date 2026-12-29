@@ -198,4 +198,48 @@ RSpec.describe "Admin calendar: the people of an event", type: :system do
       expect_chosen("Ada Admin", "Wanda Worker")
     end
   end
+
+  describe "a person who is no longer on the space's staff list" do
+    let!(:former) { create(:user, :staff, name: "Frank Former", space_id: space.id) }
+    let(:mark) { "(not on the staff list)" }
+    let!(:event) { meeting("Meeting", hour: 10, people: [worker, former]) }
+
+    def open_the_meeting
+      open_admin_calendar
+      count_ranking_answers
+      open_event("Meeting for")
+      expect_ranking_answers(1)
+    end
+
+    it "stays chosen, marked, when only the description is changed", js: true, skip_bullet: true do
+      row = EventAssignment.find_by!(event: event, user: former)
+      open_the_meeting
+
+      expect_chosen("Wanda Worker", "Frank Former #{mark}")
+      update_description("Agenda attached")
+
+      expect(assigned_to(event)).to eq([worker.id, former.id])
+      expect(EventAssignment.find_by(id: row.id)).to be_present
+      # the automatic title was not stored as typed text
+      expect(event.reload.title).to eq("Meeting")
+    end
+
+    it "is taken off when the admin takes them off", js: true, skip_bullet: true do
+      open_the_meeting
+
+      take_off("Frank Former")
+      update_description("Without Frank")
+
+      expect(assigned_to(event)).to eq([worker.id])
+    end
+
+    it "is named as such in French", js: true, skip_bullet: true do
+      log_in_as(admin, to: admin_calendar_index_path(date: CalendarJsHelpers::WEEK_DAY, locale: :fr))
+      wait_for_admin_calendar_scripts
+
+      open_event("Meeting for")
+
+      expect_chosen("Wanda Worker", "Frank Former (n'est pas sur la liste du personnel)")
+    end
+  end
 end

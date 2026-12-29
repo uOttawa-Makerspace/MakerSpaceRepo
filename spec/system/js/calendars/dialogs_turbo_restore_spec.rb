@@ -40,6 +40,7 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
     expect(page).to have_no_css("#eventModal[data-shown]", visible: :all)
     expect(page).to have_no_css("#eventModal .ts-wrapper", visible: :all)
     expect(page).to have_css("#staff_select[multiple]", visible: :all)
+    expect(page).to have_no_css("[name='shown_staff[]']", visible: :all)
     expect(find_by_id("title", visible: :all).value).to eq("")
   end
 

@@ -67,9 +67,10 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
 
     before { create(:event_assignment, event: event, user: old_staff) }
 
-    it "replaces the staff and queues one push" do
+    it "changes the staff and queues one push" do
       new_staff = create(:user, :staff)
-      patch admin_event_path(event), params: { event: event_attrs(title: "New"), staff_select: [new_staff.id] }
+      patch admin_event_path(event),
+            params: { event: event_attrs(title: "New"), staff_select: [new_staff.id], shown_staff: ["", old_staff.id] }
       expect(flash[:notice]).to eq("Event updated successfully.")
       expect(event.reload.title).to eq("New")
       expect(event.event_assignments.pluck(:user_id)).to eq([new_staff.id])
@@ -77,7 +78,8 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
     end
 
     it "changes nothing and queues nothing when a new staff member cannot be assigned" do
-      patch admin_event_path(event), params: { event: event_attrs(title: "New"), staff_select: [unknown_user_id] }
+      patch admin_event_path(event), params: { event: event_attrs(title: "New"), staff_select: [unknown_user_id],
+                                               shown_staff: ["", old_staff.id] }
       expect(flash[:alert]).to eq("Failed to update event: User must exist")
       expect(event.reload.title).to eq("Old")
       expect(event.event_assignments.pluck(:user_id)).to eq([old_staff.id])
@@ -88,6 +90,7 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       series = create_series(title: "Series")
       create(:event_assignment, event: series, user: old_staff)
       patch admin_event_path(series), params: { update_scope: "all", staff_select: [unknown_user_id],
+                                                shown_staff: ["", old_staff.id],
                                                 event: event_attrs(title: "New", recurrence_rule: series_rule) }
       expect(flash[:alert]).to eq("Failed to update event: User must exist")
       expect(series.reload.title).to eq("Series")

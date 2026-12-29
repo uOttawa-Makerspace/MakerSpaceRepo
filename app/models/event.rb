@@ -8,6 +8,18 @@ class Event < ApplicationRecord
   UNASSIGNED_COLOR = "#bbb"
   MY_CALENDAR_UNASSIGNED_COLOR = "#3788d8"
 
+  # The staff a dialog sends with a save: the user ids chosen in it, and those it showed as assigned when it opened.
+  # A page opened before the dialog sent them gives nil for `shown` (kept for one release).
+  class StaffChoice < Data.define(:chosen, :shown)
+    # Who the save assigns: those chosen whom the dialog did not show as assigned. One it showed, and somebody else has
+    # taken off since, stays off.
+    def added = chosen - shown.to_a
+
+    # Who the save takes off: those shown and no longer chosen. An earlier page listed only the space's present staff,
+    # so nobody else can have been taken off on it.
+    def taken_off(space_id) = (shown || StaffSpace.calendar_staff(space_id).ids) - chosen
+  end
+
   # Whether a feed range is longer than the limit. An hour of slack lets a range counted in local days across a
   # clock change (an hour longer in seconds) through.
   def self.feed_range_too_long?(from, to)
@@ -159,37 +171,44 @@ class Event < ApplicationRecord
     update(draft: false, updated_by: by)
   end
 
-  # Updates the event and replaces its staff with `staff_ids`, all or none: a refused change or staff member raises
-  # ActiveRecord::RecordInvalid and the event and its staff stay as they were. The caller pushes the event to
-  # Google after this returns.
-  def update_with_staff!(attributes, staff_ids)
+  # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
+  # ActiveRecord::RecordInvalid and the event and its staff stay as they were. `choice` is the dialog's StaffChoice:
+  # only who was taken off loses their assignment, who stays keeps theirs and who is new gets one.
+  # The event's row is held, so two saves at once cannot assign somebody twice. It is not read into this copy: only what
+  # differs from the event as it was loaded is written, so what a dialog left alone does not undo the other save.
+  # The caller pushes the event to Google after this returns.
+  def update_with_staff!(attributes, choice)
     transaction do
+      self.class.lock.find(id)
+      taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
       update!(attributes)
-      event_assignments.destroy_all
-      assign_staff!(staff_ids)
+      event_assignments.where(user_id: taken_off).destroy_all
+      assign_staff!(choice.added)
     end
   end
 
   # Takes one occurrence out of this series: the rule gets `excluded`, the instant that occurrence starts, and a new
-  # one-off `replacement` (a new, unsaved event) with `staff_ids` takes its place, all or none. A refused
-  # series, replacement or staff member raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes
-  # both events to Google after this returns true; false, and nothing kept, when the occurrence the dialog was opened on
-  # (`opened`) is gone.
-  def split_occurrence!(excluded, replacement, staff_ids, by:, opened: nil)
+  # one-off `replacement` (a new, unsaved event) takes its place, all or none, with the staff the dialog left on it
+  # (`choice`, as in update_with_staff!); the series keeps its own. A refused series, replacement or staff member
+  # raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes both events to Google after this returns
+  # true; false, and nothing kept, when the occurrence the dialog was opened on (`opened`) is gone.
+  def split_occurrence!(excluded, replacement, choice, by:, opened: nil)
     with_lock do
       return false if occurrence_gone?(opened)
 
+      staying = assigned_ids - choice.taken_off(space_id)
       update!(recurrence_rule: rule_without(excluded), updated_by: by)
       replacement.save!
-      replacement.assign_staff!(staff_ids)
+      replacement.carry_staff!(staying)
+      replacement.assign_staff!(choice.added)
       true
     end
   end
 
-  # Assigns each user id to the event. A user id that is not a user raises ActiveRecord::RecordInvalid, so call this
-  # inside the transaction of the write that owns it.
-  def assign_staff!(staff_ids)
-    staff_ids.each { |staff_id| event_assignments.create!(user_id: staff_id) }
+  # Assigns each of these users who is not assigned yet. An id that is no user's raises ActiveRecord::RecordInvalid, so
+  # call this inside the transaction of the write that owns it.
+  def assign_staff!(user_ids)
+    (user_ids.uniq - assigned_ids).each { |user_id| event_assignments.create!(user_id: user_id) }
   end
 
   # Destroys the event and returns its GoogleCopy, read before the row is gone, for the caller to pass to
@@ -220,7 +239,18 @@ class Event < ApplicationRecord
     feed_background(staff_colors, fallback: MY_CALENDAR_UNASSIGNED_COLOR)
   end
 
+  protected
+
+  # Gives this new event people another event has, deleted accounts too, whom assign_staff! refuses. It does not look
+  # at who is assigned already.
+  def carry_staff!(user_ids)
+    User.including_deleted.find(user_ids).each { |user| event_assignments.create!(user: user) }
+  end
+
   private
+
+  # Who is assigned as the database has it, in the order they were assigned. The column allows a row without a person.
+  def assigned_ids = EventAssignment.where(event_id: id).order(:id).pluck(:user_id).compact
 
   # Equal stripes in each assignee's colour (fallback for a missing one); a draft is faded.
   def feed_background(staff_colors, fallback: UNASSIGNED_COLOR)

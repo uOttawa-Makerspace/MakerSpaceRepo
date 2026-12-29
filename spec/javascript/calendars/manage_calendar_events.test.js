@@ -311,7 +311,7 @@ describe("staff options", () => {
       "Unavailable",
     );
     expect(render({ text: "Bob", unavailableDates: "" }, escape)).toContain(
-      "color: #000",
+      "color: inherit",
     );
   });
 
@@ -334,8 +334,8 @@ describe("staff options", () => {
         /style="([^"]*)"/,
       )[1];
     expect(style("#e6194b")).toBe("color: #e6194b");
-    expect(style('red;background:url(x)"')).toBe("color: #000");
-    expect(style("red")).toBe("color: #000");
+    expect(style('red;background:url(x)"')).toBe("color: inherit");
+    expect(style("red")).toBe("color: inherit");
   });
 
   it("shows the first unavailable date as a Toronto date", async () => {

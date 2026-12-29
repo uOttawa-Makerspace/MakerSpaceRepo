@@ -228,16 +228,17 @@ RSpec.describe "Admin events gaps",
       expect(event.reload.title).to eq("Keep")
     end
 
-    it "replaces the assignments with the submitted staff_select list" do
+    it "changes the assignments to the submitted staff_select list" do
       old_staff = create(:user, :staff)
       new_staff = create(:user, :staff)
       event = create(:event, space: space)
       create(:event_assignment, event: event, user: old_staff)
 
-      patch admin_event_path(event), params: { event: event_attrs, staff_select: [new_staff.id] }
+      patch admin_event_path(event),
+            params: { event: event_attrs, staff_select: [new_staff.id], shown_staff: ["", old_staff.id] }
       expect(event.reload.event_assignments.pluck(:user_id)).to eq([new_staff.id])
 
-      patch admin_event_path(event), params: { event: event_attrs }
+      patch admin_event_path(event), params: { event: event_attrs, shown_staff: ["", new_staff.id] }
       expect(event.reload.event_assignments).to be_empty
     end
 
