@@ -1,3 +1,9 @@
+import type {
+  DateSelectArg,
+  EventApi,
+  EventClickArg,
+  EventInput,
+} from "@fullcalendar/core";
 import interactionPlugin from "@fullcalendar/interaction";
 
 import { closeSaved } from "../src/calendar_dialog.js";
@@ -7,37 +13,45 @@ import { editableUnavailability } from "../src/unavailability_event.js";
 
 // The hosts listed in the failed-calendars header: a JSON list of strings and
 // nulls, or nothing for a missing, malformed or differently shaped header.
-function failedHosts(header) {
+function failedHosts(header: string | null): (string | null)[] {
   try {
-    const hosts = JSON.parse(header);
+    // no header parses as null, which is not a list
+    const hosts = JSON.parse(header as string);
     const valid =
       Array.isArray(hosts) &&
-      hosts.every((host) => host === null || typeof host === "string");
+      hosts.every((host: unknown) => host === null || typeof host === "string");
     return valid ? hosts : [];
   } catch {
     return [];
   }
 }
 
-// Stimulus defines the value and outlet accessors at runtime; this tells the
-// type checker.
-const TypedController = /** @type {new () => CalendarFrameController & {
-  failureTemplateValue: string,
-  unknownHostValue: string,
-  feedUrlValue: string,
-  unavailabilityFormOutlet: { element: HTMLElement, openForAdd(options?: { returnFocusTo?: HTMLElement }): void, openForEdit(event: any): void, openForRange(range: { start: string, end: string }): void },
-  importedEventDetailsOutlet: { show(event: any, returnFocusTo?: HTMLElement | null): void },
-}} */ (/** @type {unknown} */ (CalendarFrameController));
+// What is called on the two outlets.
+interface UnavailabilityForm {
+  element: HTMLElement;
+  openForAdd(options?: { returnFocusTo?: HTMLElement }): void;
+  openForEdit(event: ReturnType<typeof editableUnavailability>): void;
+  openForRange(range: { start: string; end: string }): void;
+}
+interface ImportedEventDetails {
+  show(event: EventApi, returnFocusTo?: HTMLElement | null): void;
+}
 
 // The staff member's own unavailabilities: opens the unavailability dialog
 // (the unavailability-form outlet) from the calendar.
-export default class extends TypedController {
+export default class extends CalendarFrameController {
   static values = {
     feedUrl: String,
     failureTemplate: String,
     unknownHost: String,
   };
   static outlets = ["unavailability-form", "imported-event-details"];
+  declare readonly feedUrlValue: string;
+  declare readonly failureTemplateValue: string;
+  declare readonly unknownHostValue: string;
+  declare readonly unavailabilityFormOutlet: UnavailabilityForm;
+  declare readonly importedEventDetailsOutlet: ImportedEventDetails;
+  declare feed: ReturnType<typeof rangeSource>;
 
   connect() {
     this.feed = this.ownFeed();
@@ -50,11 +64,17 @@ export default class extends TypedController {
     return rangeSource(
       "calendar",
       this.feedUrlValue,
-      (events, response) => ({
+      (events: EventInput[], response: Response) => ({
         events,
         hosts: failedHosts(response.headers.get("X-Failed-Calendars")),
       }),
-      ({ events, hosts }) => {
+      ({
+        events,
+        hosts,
+      }: {
+        events: EventInput[];
+        hosts: (string | null)[];
+      }) => {
         this.showUnreadLinks(hosts);
         return events;
       },
@@ -62,17 +82,18 @@ export default class extends TypedController {
   }
 
   plugins() {
-    return [interactionPlugin];
+    // the JavaScript frame's `return []` reads as never[]
+    return [interactionPlugin] as never[];
   }
 
   // The dialog saved or deleted: close it and fetch the entries again.
   saved() {
     closeSaved(this.unavailabilityFormOutlet.element);
     this.feed.forget();
-    this.calendar.refetchEvents();
+    this.calendar!.refetchEvents();
   }
 
-  addUnavailability(event) {
+  addUnavailability(event: Event & { currentTarget: HTMLElement }) {
     this.unavailabilityFormOutlet.openForAdd({
       returnFocusTo: event.currentTarget,
     });
@@ -81,7 +102,7 @@ export default class extends TypedController {
   // Only the staff member's own unavailabilities can be edited; an event
   // imported from a calendar feed opens a read-only view of it instead. The
   // element is the one clicked, which gets the focus back when the view closes.
-  openEvent(event, element) {
+  openEvent(event: EventApi, element: HTMLElement) {
     if (event.extendedProps?.eventType === "unavailability") {
       this.unavailabilityFormOutlet.openForEdit(editableUnavailability(event));
     } else {
@@ -93,7 +114,7 @@ export default class extends TypedController {
   // not load (a JSON list; a link whose host could not be read is null). Each
   // is listed as text; nothing is listed when all loaded or the header cannot
   // be read, so the events are never held back by it.
-  showUnreadLinks(hosts) {
+  showUnreadLinks(hosts: (string | null)[]) {
     this.setFailures(
       "calendar",
       hosts.map((host) =>
@@ -120,8 +141,8 @@ export default class extends TypedController {
         ...this.feed,
         failure: this.failureHandlers("calendar").failure,
       },
-      eventClick: (info) => this.openEvent(info.event, info.el),
-      select: (info) =>
+      eventClick: (info: EventClickArg) => this.openEvent(info.event, info.el),
+      select: (info: DateSelectArg) =>
         this.unavailabilityFormOutlet.openForRange({
           start: info.startStr,
           end: info.endStr,

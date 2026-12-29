@@ -1,24 +1,28 @@
+import type { EventMountArg } from "@fullcalendar/core";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { relabel } from "../src/page_calendar.js";
 import { rangeSource } from "../src/range_source.js";
 
-// Stimulus defines the value accessors at runtime; this tells the type checker.
-const TypedController = /** @type {new () => CalendarFrameController & {
-  feedUrlValue: string,
-}} */ (/** @type {unknown} */ (CalendarFrameController));
+// The part of a shift's row read here (staff/my_calendar#format_event).
+interface ShiftRow {
+  extendedProps: { hasCurrentUser: boolean };
+}
 
 // The staff work calendar: the shifts, trainings and meetings in the feed of
 // the user's space.
-export default class extends TypedController {
+export default class extends CalendarFrameController {
   static values = { feedUrl: String };
+  declare readonly feedUrlValue: string;
+  declare onlyShowMyShifts: boolean;
+  declare feed: ReturnType<typeof rangeSource>;
 
   connect() {
     this.onlyShowMyShifts = false;
     this.feed = rangeSource(
       "shifts",
       this.feedUrlValue,
-      (rows) => rows,
-      (rows) => this.visibleShifts(rows),
+      (rows: ShiftRow[]) => rows,
+      (rows: ShiftRow[]) => this.visibleShifts(rows),
     );
     super.connect();
   }
@@ -42,7 +46,7 @@ export default class extends TypedController {
   }
 
   // The rows drawn: all of them, or only those the user is assigned to.
-  visibleShifts(rows) {
+  visibleShifts(rows: ShiftRow[]) {
     if (!this.onlyShowMyShifts) return rows;
     return rows.filter((row) => row.extendedProps.hasCurrentUser);
   }
@@ -51,7 +55,7 @@ export default class extends TypedController {
   // in every week shown after it.
   toggleOthersShifts() {
     const only = (this.onlyShowMyShifts = !this.onlyShowMyShifts);
-    this.calendar.refetchEvents();
+    this.calendar!.refetchEvents();
     const { showAllShifts, showMyShiftsOnly } = this.texts;
     relabel(
       this.calendar,
@@ -60,7 +64,7 @@ export default class extends TypedController {
     );
   }
 
-  decorate(info) {
+  decorate(info: EventMountArg) {
     super.decorate(info);
     this.addTooltip(info);
   }

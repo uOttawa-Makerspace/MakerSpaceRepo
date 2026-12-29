@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The opening-hours calendar of the home page and the /hours page
-# (controllers/hours_calendar_controller.js). The hours come from the
+# (controllers/hours_calendar_controller.ts). The hours come from the
 # open-hours calendar of a space (an ICS feed, stubbed here), as the
 # occurrences the server sends for the days shown; the filters are rendered
 # by the server, one per open-hours calendar.
