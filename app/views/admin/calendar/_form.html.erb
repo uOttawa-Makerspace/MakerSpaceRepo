@@ -12,7 +12,8 @@
                         <label class="form-label" for="staff_select">Assigned Staff</label>
                         <%= select_tag "staff_select[]", nil, id: "staff_select", class: "form-select", multiple: true,
                               data: { staff: @modal_staff, unlisted_staff: t("admin.calendar_dialog.unlisted_staff"),
-                                      select_person: t("admin.calendar_dialog.select_person") } %>
+                                      select_person: t("admin.calendar_dialog.select_person"),
+                                      unreadable_calendar: t("admin.calendar_dialog.unreadable_calendar") } %>
                     </div>
 
                     <div class="form-check mb-3">

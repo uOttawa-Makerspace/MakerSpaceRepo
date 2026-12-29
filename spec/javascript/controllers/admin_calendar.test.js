@@ -96,8 +96,15 @@ vi.mock("@fullcalendar/daygrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/interaction", () => ({ default: {} }));
 
 const tooltips = [];
+// the elements whose tooltip was asked to close
+const closed = [];
 vi.mock("bootstrap", () => ({
   Tooltip: class {
+    // the imported calendar's sign has none
+    static getInstance(el) {
+      if (el.id === "unreadable-cal3") return null;
+      return { hide: () => closed.push(el.id) };
+    }
     constructor(el, options) {
       tooltips.push({ el, options });
     }
@@ -153,6 +160,8 @@ function page({
     ${box("eventType", "checkbox-shift", "shift", "toggleEventType", { checked: shown("hidden_events", "shift") })}
     ${box("eventType", "checkbox-training", "training", "toggleEventType")}
     ${box("importedCalendar", "checkbox-cal1", "cal1", "toggleImportedCalendar")}
+    ${[5, 6].map((id) => `<span id="unreadable-${id}" data-admin-calendar-target="unreadableStaff" data-id="${id}" hidden></span>`).join("")}
+    <span id="unreadable-cal3" data-admin-calendar-target="unreadableCalendar" data-id="cal3" hidden></span>
     ${draftsForm("publish")}
     ${draftsForm("delete")}
     <input class="view_start_date" data-admin-calendar-target="viewStart"><input class="view_end_date" data-admin-calendar-target="viewEnd">
@@ -319,6 +328,7 @@ async function click(id) {
 beforeEach(() => {
   localStorage.clear();
   tooltips.length = 0;
+  closed.length = 0;
   eventClick.mockClear();
   eventCreate.mockClear();
   window.scrollTo = vi.fn();
@@ -1543,5 +1553,58 @@ describe("the new look", () => {
     );
     expect(calendar.options).not.toHaveProperty("views");
     expect(calendar.options).not.toHaveProperty("defaultRangeSeparator");
+  });
+});
+
+describe("linked calendars that could not be read", () => {
+  const signs = () =>
+    ["unreadable-5", "unreadable-6", "unreadable-cal3"].map(
+      (id) => !$(id).hidden,
+    );
+  // Ann's linked calendar and one imported calendar cannot be read, or can.
+  function answer(unreadable) {
+    const answers = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url) => {
+      const response = await answers(url);
+      const body = await response.json();
+      if (url.includes("unavailabilities_json")) {
+        body[1].unreadableCalendars = unreadable ? 1 : 0;
+      } else if (url.includes("imported_calendars_json") && unreadable) {
+        body.push({ id: "cal3", color: "#000", events: [], unreadable: true });
+      }
+      return { ...response, json: async () => body };
+    });
+  }
+
+  it("shows the signs when a feed says so and takes them away when a later answer is fine", async () => {
+    const answers = fetchMock.getMockImplementation();
+    answer(true);
+    const calendar = await boot();
+    expect(signs()).toEqual([true, false, true]);
+
+    fetchMock.mockImplementation(answers);
+    answer(false);
+    closed.length = 0;
+    calendar.askAll({
+      startStr: "2027-04-04T00:00:00",
+      endStr: "2027-04-11T00:00:00",
+    });
+    await settle();
+    expect(signs()).toEqual([false, false, false]);
+    // and closes a tooltip open on a sign it takes away
+    expect(closed).toContain("unreadable-5");
+  });
+
+  it("keeps the signs while a feed fails", async () => {
+    answer(true);
+    const calendar = await boot();
+    stubFetch({ ok: false });
+    calendar.askAll({
+      startStr: "2027-04-04T00:00:00",
+      endStr: "2027-04-11T00:00:00",
+    });
+    await settle();
+
+    expect(signs()).toEqual([true, false, true]);
   });
 });

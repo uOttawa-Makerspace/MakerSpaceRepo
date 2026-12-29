@@ -158,6 +158,32 @@ RSpec.describe "Linked calendars that cannot be read", type: :request do
       expect(IcsFetcher).to have_received(:get).exactly(5).times
       expect_no_link_in_the_answer
     end
+
+    it "has the warning signs in the page from the start, hidden, in the page's language" do
+      user = staff_member("linked", :good)
+      create(:staff_needed_calendar, space: space, calendar_url: link(:good))
+      serve(good: good)
+      admin.update!(space: space)
+
+      words = {
+        en: ["A linked calendar of theirs cannot be read.", "This linked calendar cannot be read.",
+             "(a linked calendar cannot be read)"],
+        fr: ["Un de ses calendriers liés ne peut pas être lu.", "Ce calendrier lié ne peut pas être lu.",
+             "(un calendrier lié ne peut pas être lu)"]
+      }
+      words.each do |locale, (person, calendar, behind_the_name)|
+        get admin_calendar_index_path(locale: locale)
+
+        page = Nokogiri::HTML(response.body)
+        sign = page.at("[data-admin-calendar-target='unreadableStaff'][data-id='#{user.id}']")
+        expect(sign.to_h).to include("role" => "img", "tabindex" => "0", "hidden" => "")
+        expect(sign.to_h).to include("aria-label" => person, "title" => person)
+        calendar_sign = page.at("[data-admin-calendar-target='unreadableCalendar']")
+        expect(calendar_sign.to_h).to include("aria-label" => calendar, "hidden" => "", "data-id" => Digest::MD5.hexdigest(link(:good)))
+        expect(page.at("#staff_select")["data-unreadable-calendar"]).to eq(behind_the_name)
+      end
+      expect(IcsFetcher).not_to have_received(:get)
+    end
   end
 
   describe "a stored unavailability whose repeat rule cannot be read" do

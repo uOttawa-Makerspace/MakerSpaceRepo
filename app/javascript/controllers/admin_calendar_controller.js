@@ -1,4 +1,5 @@
 import interactionPlugin from "@fullcalendar/interaction";
+import { Tooltip } from "bootstrap";
 import { canShowNewLook, newLook } from "../src/admin_calendar_new_look.js";
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
@@ -25,6 +26,8 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   viewStartTargets: HTMLInputElement[],
   viewEndTargets: HTMLInputElement[],
   hoursTargets: HTMLElement[],
+  unreadableStaffTargets: HTMLElement[],
+  unreadableCalendarTargets: HTMLElement[],
   eventsUrlValue: string,
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
@@ -50,6 +53,8 @@ export default class extends TypedController {
     "viewStart",
     "viewEnd",
     "hours",
+    "unreadableStaff",
+    "unreadableCalendar",
   ];
   static values = {
     eventsUrl: String,
@@ -113,11 +118,15 @@ export default class extends TypedController {
     return rangeSource(
       "unavailabilities",
       this.unavailabilitiesUrlValue,
-      (staff) =>
-        staff.flatMap((member) =>
+      (staff) => ({
+        rows: staff.flatMap((member) =>
           member.unavailabilities.map((row) => unavailabilityRow(member, row)),
         ),
-      (rows, range) => {
+        // those with a linked calendar that could not be read
+        unreadable: staff.filter((member) => member.unreadableCalendars),
+      }),
+      ({ rows, unreadable }, range) => {
+        showSigns(this.unreadableStaffTargets, unreadable);
         const hidden = unticked(this.staffTargets);
         const kept = rows.filter(
           (row) => !hidden.has(String(row.extendedProps.userId)),
@@ -131,11 +140,14 @@ export default class extends TypedController {
     return rangeSource(
       "imported",
       this.importedUrlValue,
-      (calendars) =>
-        calendars.flatMap((calendar) =>
+      (calendars) => ({
+        rows: calendars.flatMap((calendar) =>
           calendar.events.map((row) => ({ ...row, color: calendar.color })),
         ),
-      (rows) => {
+        unreadable: calendars.filter((calendar) => calendar.unreadable),
+      }),
+      ({ rows, unreadable }) => {
+        showSigns(this.unreadableCalendarTargets, unreadable);
         const hidden = unticked(this.importedCalendarTargets);
         return rows.filter((row) => !hidden.has(row.groupId));
       },
@@ -414,6 +426,17 @@ export default class extends TypedController {
       badge.textContent = this.texts.hours.replace("{hours}", hours);
     });
   }
+}
+
+// Shows the warning sign of each of `unreadable` ({ id }) and hides the others,
+// closing a tooltip still open on one: its pointer and focus cannot leave a
+// sign that is no longer there.
+function showSigns(signs, unreadable) {
+  const ids = new Set(unreadable.map(({ id }) => String(id)));
+  signs.forEach((sign) => {
+    sign.hidden = !ids.has(sign.dataset.id);
+    if (sign.hidden) Tooltip.getInstance(sign)?.hide();
+  });
 }
 
 const isUnavailability = (event) => Boolean(event.extendedProps.staffName);

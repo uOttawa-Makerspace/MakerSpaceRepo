@@ -69,6 +69,12 @@ async function rankedStaff(query) {
   }
 }
 
+// The person with `note` behind their name, in the list only.
+const noted = (person, note) => ({
+  ...person,
+  label: `${person.name} ${note}`,
+});
+
 export class EventStaff {
   #select;
   #listed; // the space's staff as the page lists them
@@ -150,17 +156,21 @@ export class EventStaff {
     });
   }
 
-  // The ranked list, then the assigned people it does not hold.
+  // The ranked list, then the assigned people it does not hold. Somebody whose
+  // linked calendar could not be read is said to be so behind their name, for
+  // what it holds does not count in the ranking.
   #people() {
+    const { unreadableCalendar, unlistedStaff } = this.#select.dataset;
+    const ranked = this.#ranked.map((person) =>
+      person.unreadableCalendars ? noted(person, unreadableCalendar) : person,
+    );
     const listed = new Set(this.#ranked.map((person) => String(person.id)));
     const unlisted = this.#assigned
       .filter((person) => !listed.has(person.id))
-      .map((person) => ({
-        ...person,
-        label: `${person.name} ${this.#select.dataset.unlistedStaff}`,
-        unavailableStarts: [],
-      }));
-    return [...this.#ranked, ...unlisted];
+      .map((person) =>
+        noted({ ...person, unavailableStarts: [] }, unlistedStaff),
+      );
+    return [...ranked, ...unlisted];
   }
 
   // Writes the options and draws the picker, with `chosen` chosen.

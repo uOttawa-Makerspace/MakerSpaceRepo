@@ -158,8 +158,11 @@ en:
     calendar_dialog:
       unlisted_staff: "(not on the staff list)"
       select_person: "Select a person"
+      unreadable_calendar: "(a linked calendar cannot be read)"
     # The admin calendar page around the calendar (admin/calendar/index, _sidebar and _colors).
     calendar_page:
+      unreadable_person: "A linked calendar of theirs cannot be read."
+      unreadable_calendar: "This linked calendar cannot be read."
       heading: "Admin Calendar"
       intro_html: "View unavailabilities and imported calendars, add and manage events (shifts, trainings, meetings, etc.), then publish for staff to see on %{work_calendar} and the synced Google Calendar. Assigned staff availability is based solely on staff set unavailabilities, not admin set events."
       work_calendar: "their work calendar"
@@ -372,7 +375,10 @@ fr:
     calendar_dialog:
       unlisted_staff: "(n'est pas sur la liste du personnel)"
       select_person: "Choisissez une personne"
+      unreadable_calendar: "(un calendrier lié ne peut pas être lu)"
     calendar_page:
+      unreadable_person: "Un de ses calendriers liés ne peut pas être lu."
+      unreadable_calendar: "Ce calendrier lié ne peut pas être lu."
       heading: "Calendrier de l'administration"
       intro_html: "Consultez les indisponibilités et les calendriers importés, ajoutez et gérez des événements (quarts, formations, réunions, etc.), puis publiez-les pour que le personnel les voie dans %{work_calendar} et dans l'agenda Google synchronisé. La disponibilité du personnel affecté repose uniquement sur les indisponibilités saisies par le personnel, et non sur les événements créés par l'administration."
       work_calendar: "son calendrier de travail"

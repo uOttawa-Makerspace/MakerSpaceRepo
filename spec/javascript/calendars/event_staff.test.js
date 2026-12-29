@@ -64,6 +64,26 @@ describe("the people of an opened event", () => {
     expect(staff.names).toContain("Frank");
   });
 
+  it("says behind a name that the linked calendar cannot be read", async () => {
+    select().dataset.unreadableCalendar = "(a linked calendar cannot be read)";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        answer([{ ...listed[0], unreadableCalendars: 1 }, listed[1]]),
+      ),
+    );
+    const staff = open([["1", "Ada"]]);
+
+    await staff.rank(new URLSearchParams(), () => {});
+
+    expect(options()).toEqual([
+      ["2", "Bob", false],
+      ["1", "Ada (a linked calendar cannot be read)", true],
+    ]);
+    // an automatic title holds the name alone
+    expect(staff.names).not.toContain("Ada (a linked calendar cannot be read)");
+  });
+
   it("makes no option of an unassigned event or a deleted account", () => {
     open([
       ["0", "Unassigned"],

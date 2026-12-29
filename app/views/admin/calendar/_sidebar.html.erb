@@ -8,12 +8,18 @@
         <label class="form-check-label" for="checkbox-all"><%= t("admin.calendar_page.all_staff") %></label>
     </div>
     <% @sidebar_staff.each do |member| %>
-        <div class="m-2 d-flex align-items-center gap-1">
+        <div class="m-2 d-flex flex-wrap align-items-center gap-1">
             <input type="checkbox" class="form-check-input calendar-filter staff_events" id="checkbox-events-<%= member[:id] %>" value="<%= member[:id] %>" data-color="<%= member[:color] %>" <%= "checked" unless @hidden[:hidden_staff_events].include?(member[:id].to_s) %> data-admin-calendar-target="staffEvents" data-action="admin-calendar#toggleStaffEvents">
             <label class="form-check-label" for="checkbox-events-<%= member[:id] %>"> / </label>
             <input type="checkbox" class="form-check-input calendar-filter staff" id="checkbox-<%= member[:id] %>" value="<%= member[:id] %>" data-color="<%= member[:color] %>" <%= "checked" unless @hidden[:hidden_staff].include?(member[:id].to_s) %> data-admin-calendar-target="staff" data-action="admin-calendar#toggleStaff">
-            <label class="form-check-label flex-grow-1" for="checkbox-<%= member[:id] %>"><%= member[:busy] ? member[:name] : t("admin.calendar_page.no_unavailabilities", name: member[:name]) %></label>
-            <span class="user-hours px-2 py-1 bg-secondary-subtle rounded text-nowrap" data-user-id="<%= member[:id] %>" data-admin-calendar-target="hours"></span>
+            <div class="d-flex flex-wrap align-items-center gap-1 sidebar-name">
+                <%# The label is stretched over the name's part of the row, so that a press beside the name ticks the box. %>
+                <div class="sidebar-name position-relative">
+                    <label class="form-check-label stretched-link" for="checkbox-<%= member[:id] %>"><%= member[:busy] ? member[:name] : t("admin.calendar_page.no_unavailabilities", name: member[:name]) %></label>
+                    <%= render "unreadable_sign", words: t("admin.calendar_page.unreadable_person"), target: "unreadableStaff", id: member[:id] %>
+                </div>
+                <span class="user-hours px-2 py-1 bg-secondary-subtle rounded text-nowrap" data-user-id="<%= member[:id] %>" data-admin-calendar-target="hours"></span>
+            </div>
         </div>
     <% end %>
 </div>
@@ -33,9 +39,12 @@
     <span id="imported_calendars_status" <%= "hidden" if @imported_calendars.any? %>><%= t("admin.calendar_page.no_calendars") %></span>
     <% @imported_calendars.each do |calendar| %>
         <% id = calendar.feed_id %>
-        <div class="m-2 d-flex align-items-center gap-1">
+        <div class="m-2 d-flex flex-wrap align-items-center gap-1">
             <input type="checkbox" class="form-check-input calendar-filter" id="checkbox-<%= id %>" value="<%= id %>" data-color="<%= calendar.display_color %>" <%= "checked" unless @hidden[:hidden_calendars].include?(id) %> data-admin-calendar-target="importedCalendar" data-action="admin-calendar#toggleImportedCalendar">
-            <label class="form-check-label" for="checkbox-<%= id %>"><%= calendar.display_name %></label>
+            <div class="sidebar-name">
+                <label class="form-check-label" for="checkbox-<%= id %>"><%= calendar.display_name %></label>
+                <%= render "unreadable_sign", words: t("admin.calendar_page.unreadable_calendar"), target: "unreadableCalendar", id: id %>
+            </div>
         </div>
     <% end %>
 </div>
