@@ -1,14 +1,13 @@
 import { RRule } from "rrule";
 import { Modal } from "bootstrap";
 
+import { storedRule } from "./recurrence";
 import {
-  dateValue,
   fieldValue,
   instantFromCalendar,
-  storedRule,
   wallEnd,
   wallFromCalendar,
-} from "./recurrence";
+} from "./wall_time";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -244,27 +243,6 @@ function storedTitle(event) {
   return event.title.replace(/✎/g, "").trim();
 }
 
-const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-
-// The repeat of the clicked entry as the dialog shows it ({ frequency,
-// weekdays, until }), or null for a single entry: what the feed sent
-// (unavailabilities), or what the rule the calendar repeats an event by says
-// (the rrule plugin's series definition).
-function seriesOf(event) {
-  if ("series" in event.extendedProps) return event.extendedProps.series;
-  const options = event.recurringDef?.typeData.rruleSet._rrule[0].origOptions;
-  return options ? seriesFromRule(options) : null;
-}
-
-function seriesFromRule(options) {
-  const { freq, byweekday, until } = new RRule(options).options;
-  return {
-    frequency: RRule.FREQUENCIES[freq],
-    weekdays: (byweekday || []).map((day) => WEEKDAYS[day]),
-    until: until && dateValue(until.getTime()),
-  };
-}
-
 // The repeat fields of a series, and the rule they make from the clicked
 // occurrence's start (wall time), as it is stored.
 function fillRepeatFields({ frequency, weekdays, until }, startWall) {
@@ -304,14 +282,15 @@ function openEventForEditing(eventImpl) {
   const start = fillTimes(eventImpl);
   byId("title").value = storedTitle(event);
   byId("description").value = props.description || "";
-  const series = seriesOf(event);
+  // the repeat as the feed sent it: none for a single entry
+  const { series } = props;
   if (series) fillRepeatFields(series, start);
   fillTraining(props);
   fillStaff(mode.staffOf(props));
 
   positionSaveButton(Boolean(series), true);
   showPublication(recordPath, props.draft, mode.publishable);
-  showDeletion(recordPath, Boolean(series), deletionStart(eventImpl));
+  showDeletion(recordPath, props, deletionStart(eventImpl));
 
   new Modal(byId("eventModal")).show();
 }
@@ -385,7 +364,7 @@ function showForm(id, shown, action) {
 }
 
 // The start of the clicked occurrence, to delete or replace it: its instant as the feed
-// sent it (unavailabilities) or as the calendar draws it (events).
+// sent it (a series' occurrence) or as the calendar draws it (a single event).
 function deletionStart(eventImpl) {
   return (
     eventImpl._def.extendedProps.occurrenceStart ??
@@ -393,12 +372,13 @@ function deletionStart(eventImpl) {
   );
 }
 
-// The delete choices: "this and following" and "all" only for a series.
-function showDeletion(recordPath, repeats, startDate) {
+// The delete choices: "this and following" only for a series, "all" for one and for
+// a series whose repeat cannot be read.
+function showDeletion(recordPath, { series, unreadableSeries }, startDate) {
   byId("publish_and_delete_forms").style.display = "flex";
-  ["delete_following_form", "delete_all_form"].forEach((id) => {
-    byId(id).style.display = repeats ? "block" : "none";
-  });
+  byId("delete_following_form").style.display = series ? "block" : "none";
+  byId("delete_all_form").style.display =
+    series || unreadableSeries ? "block" : "none";
   document
     .querySelectorAll(".delete_start_date, .occurrence_start")
     .forEach((input) => {

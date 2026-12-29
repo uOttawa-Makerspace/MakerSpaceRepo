@@ -3,9 +3,10 @@
 require "rails_helper"
 
 # Real second connections, deterministic interleaving (see user_space_changes_concurrency_spec). Two admins saving
-# the spaces of the same two staff members, listed in opposite orders, must not deadlock: each takes the staff
-# rows' locks in id order.
-RSpec.describe User, "spaces of several staff assigned under concurrency", type: :model do
+# the spaces of the same two staff members, listed in opposite orders, must not deadlock: each locks all the rows it
+# was given before it changes a space, whatever order the form lists them in. Which row comes first is in user_spec.
+RSpec.describe User, "spaces of several staff assigned under concurrency",
+               type: :model, mutant_expression: "User.assign_spaces_to!" do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -25,7 +26,7 @@ RSpec.describe User, "spaces of several staff assigned under concurrency", type:
     ).to_i
   end
 
-  # The first admin's save parks once it holds the lock of the first staff member it reaches, until resumed.
+  # The first admin's save parks once it holds the rows of every staff member given, until resumed.
   # Returns the queue it signals when parked and the queue that resumes it.
   def park_first_save
     paused = Queue.new
@@ -82,5 +83,19 @@ RSpec.describe User, "spaces of several staff assigned under concurrency", type:
       recorded_by = AdminChange.where(subject_id: staff.id).order(:id).pluck(:actor_id)
       expect(recorded_by).to eq([first_admin.id, second_admin.id])
     end
+  end
+
+  it "skips a staff member whose demotion was being stored at the same moment" do
+    demotion = -> { described_class.where(id: lower_staff.id).update_all(role: "regular_user") }
+
+    while_another_writes(demotion) { save_spaces([lower_staff, higher_staff], first_space, by: first_admin) }
+
+    expect(StaffSpace.where(space_id: first_space.id).pluck(:user_id)).to eq([higher_staff.id])
+  end
+
+  it "does not wait for a row that only refers to a staff member" do
+    while_another_refers_to(lower_staff) { save_spaces([lower_staff], first_space, by: first_admin) }
+
+    expect(StaffSpace.where(user_id: lower_staff.id).pluck(:space_id)).to eq([first_space.id])
   end
 end

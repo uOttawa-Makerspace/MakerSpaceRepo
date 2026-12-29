@@ -32,6 +32,7 @@ fr:
       staff_external_unavailability:
         ics_url: Lien ICS
       staff_needed_calendar:
+        calendar_url: Lien ICS
         space_id: Espace
       job_task:
         job_service: Service

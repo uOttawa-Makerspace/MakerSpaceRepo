@@ -110,6 +110,8 @@ en:
     pin: "Pin Page"
     unpin: "Unpin Page"
   users:
+    flags:
+      own_refused: "You cannot remove a flag from your own account; another staff member must do it."
     email_link_expired: "This link has expired or has already been used. If your email is already confirmed, just sign in. Otherwise, request a new link."
     uottawa_proof_notice:
       title: "Confirm your uOttawa email address"
@@ -254,10 +256,7 @@ en:
               deactivated: "is deactivated"
               deleted: "is deleted"
         key:
-          attributes:
-            base:
-              restrict_dependent_destroy:
-                has_many: "This key has transactions and cannot be deleted. Revoke it if someone holds it, then mark it as lost, broken or unrecoverable instead."
+          never_destroyed: "A key is kept for its history and cannot be deleted."
         locker:
           attributes:
             base:
@@ -726,7 +725,6 @@ en:
   staff_unavailabilities:
     could_not_load: "{host} could not be loaded"
     unknown_calendar: "a linked calendar"
-    feed_failed: "Your calendar could not be loaded. Try reloading the page."
     imported_event:
       title: "Imported event"
       from: "Imported from a linked calendar ({host})."

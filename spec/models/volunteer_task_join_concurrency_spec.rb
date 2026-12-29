@@ -16,7 +16,8 @@ RSpec.describe VolunteerTaskJoin, "uniqueness under concurrency", type: :model d
     VolunteerTaskJoin.where(user_id: volunteer.id).delete_all
     task.destroy
     Space.where(id: task.space_id).delete_all
-    User.unscoped.where(id: volunteer.id).destroy_all
+    Program.where(user_id: volunteer.id).delete_all
+    User.unscoped.where(id: volunteer.id).delete_all
   end
 
   def blocked_backends
@@ -71,6 +72,6 @@ RSpec.describe VolunteerTaskJoin, "uniqueness under concurrency", type: :model d
     expect(task.errors.full_messages).to eq(["User is already on this task"])
     expect(joined_rows.count).to eq(1)
   ensure
-    User.unscoped.where(id: editor&.id).destroy_all
+    User.unscoped.where(id: editor&.id).delete_all
   end
 end

@@ -23,7 +23,7 @@ RSpec.describe AddUniqueIndexToCcMoneyTaskAwards do
     CcMoney.where(user_id: user.id).delete_all
     task.destroy
     Space.where(id: task.space_id).delete_all
-    user.destroy
+    User.unscoped.where(id: user.id).delete_all
     migrate(:up) unless found
     CcMoney.reset_column_information
   end
@@ -80,7 +80,7 @@ RSpec.describe AddUniqueIndexToCcMoneyTaskAwards do
       other = create(:user)
       expect { insert(user_id: other.id, created_at: Time.current) }.not_to raise_error
       CcMoney.where(user_id: other.id).delete_all
-      other.destroy
+      User.unscoped.where(id: other.id).delete_all
     end
 
     it "is safe to run twice" do

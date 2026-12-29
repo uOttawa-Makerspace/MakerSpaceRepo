@@ -33,7 +33,8 @@ gem "octokit", "~> 10.0"
 gem "pg", "~> 1.6"
 gem "puma", "~> 7.2.2"
 gem "psych", "~> 5.0"
-gem "quick_random_records", "~> 0.3.2"
+# Required by config/initializers/quick_random_records.rb: its file loads Active Record.
+gem "quick_random_records", "~> 0.3.2", require: false
 gem "rack-cors"
 gem "redcarpet"
 gem "roo", "~> 3.0"
@@ -49,6 +50,8 @@ gem "sitemap_generator", "~> 6.3"
 gem "solid_cable"
 gem "solid_cache", "~> 1.0"
 gem "solid_queue", "~> 1.2"
+# Stops a migration that is unsafe while the app still serves (config/initializers/strong_migrations.rb)
+gem "strong_migrations", "3.0.0"
 gem "view_component", "4.19.0"
 gem "vite_rails"
 gem "youtube_id"

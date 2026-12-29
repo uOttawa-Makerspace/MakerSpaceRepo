@@ -216,10 +216,11 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       # "Update this" from the night the clocks go back: the dialog's fields read 01:30 to 02:30 whichever 01:30 was opened.
       {
-        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T06:30:00Z"],
+        # the series is entered as 1:30 to 2:30, two hours from the first 1:30 of that night
+        "the first 01:30" => [Time.utc(2027, 10, 31, 5, 30), "2027-11-07T05:30:00Z", "2027-11-07T07:30:00Z"],
         "the second 01:30 (a series that starts there)" => [Time.utc(2027, 11, 7, 6, 30), "2027-11-07T06:30:00Z", "2027-11-07T07:30:00Z"]
       }.each do |label, (starts_at, from, to)|
-        it "scope 'this' replaces and excludes #{label} with its real hour when the times are as the dialog filled them" do
+        it "scope 'this' replaces and excludes #{label} with its own times when the times are as the dialog filled them" do
           weekly = create(:staff_unavailability, user: staff, title: "Series", start_time: starts_at, end_time: starts_at + 1.hour,
                                                  recurrence_rule: "DTSTART:#{starts_at.strftime('%Y%m%dT%H%M%SZ')}\nRRULE:FREQ=WEEKLY;BYDAY=SU")
           patch staff_unavailability_path(weekly), params: payload(title: "Once", utc_start_time: "2027-11-07T05:30:00Z", utc_end_time: "2027-11-07T07:30:00Z")
@@ -700,7 +701,39 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
     end
 
     describe "update_external_unavailabilities",
-      mutant_expression: "Staff::UnavailabilitiesController#update_external_unavailabilities" do
+      mutant_expression: [
+        "Staff::UnavailabilitiesController#update_external_unavailabilities",
+        "Staff::UnavailabilitiesController#redirect_back_to_the_week_shown",
+      ] do
+      it "goes back to the week or month the links were saved from, and to no other site" do
+        def save_from(address)
+          patch update_external_unavailabilities_staff_unavailabilities_path,
+                params: { external_calendar: ["https://new.test/a.ics"] }, headers: { "Referer" => address }
+        end
+        shown = "http://www.example.com#{staff_unavailabilities_path}?date=2025-03-18&view=month"
+
+        save_from(shown)
+        expect(response).to redirect_to(shown)
+
+        save_from("https://elsewhere.test/x")
+        expect(response).to redirect_to(staff_unavailabilities_path)
+      end
+
+      it "goes back to the week or month a refused link was sent from, and to no other site" do
+        def refuse_from(address)
+          patch update_external_unavailabilities_staff_unavailabilities_path,
+                params: { external_calendar: ["nope"] }, headers: { "Referer" => address }
+        end
+        shown = "http://www.example.com#{staff_unavailabilities_path}?date=2025-03-18&view=month"
+
+        refuse_from(shown)
+        expect(response).to redirect_to(shown)
+        expect(flash[:alert]).to include("is not an http or https link")
+
+        refuse_from("https://elsewhere.test/x")
+        expect(response).to redirect_to(staff_unavailabilities_path)
+      end
+
       it "replaces the user's links and leaves other users' links alone" do
         StaffExternalUnavailability.create!(user: staff, ics_url: "https://old.test/a.ics")
         theirs = StaffExternalUnavailability.create!(user: other, ics_url: "https://other.test/a.ics")
@@ -736,6 +769,14 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         patch update_external_unavailabilities_staff_unavailabilities_path
         expect(StaffExternalUnavailability.where(user: staff)).to be_empty
         expect(flash[:notice]).to eq("External calendar links updated.")
+      end
+
+      it "names the refused link in the message, cut short when it is long" do
+        link = "ftp://x.test/#{"a" * 100}.ics"
+
+        patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: [link] }
+
+        expect(flash[:alert]).to eq("ftp://x.test/#{"a" * 64}... is not an http or https link. Nothing was changed.")
       end
 
       it "refuses a link that is not http or https and leaves the saved links as they were" do

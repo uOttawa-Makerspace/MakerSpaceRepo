@@ -34,13 +34,6 @@ const { eventClick, eventCreate } =
 const $ = (id) => document.getElementById(id);
 const fire = (el, type, init) => el.dispatchEvent(new Event(type, init));
 const submit = () => fire($("eventForm"), "submit", { cancelable: true });
-const stampToDate = (stamp) =>
-  new Date(
-    stamp.replace(
-      /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?/,
-      "$1-$2-$3T$4:$5:$6Z",
-    ),
-  );
 const hasOffset = (value) => /(Z|[+-]\d{2}:\d{2})$/.test(value);
 
 // Offset of each zone on 2027-03-17, in minutes as getTimezoneOffset reports it
@@ -80,26 +73,9 @@ function fcEvent(start, extra = {}) {
   };
 }
 
-function dailyUntil(stamp) {
-  return {
-    recurringDef: {
-      typeData: {
-        rruleSet: {
-          _rrule: [
-            {
-              origOptions: {
-                freq: 3,
-                dtstart: new Date(Date.UTC(2027, 2, 10, 10)),
-                until: stampToDate(stamp),
-              },
-            },
-          ],
-        },
-      },
-    },
-    title: "Open lab",
-    extendedProps: { eventType: "other" },
-  };
+function dailyUntil(date) {
+  const series = { frequency: "DAILY", weekdays: [], until: date };
+  return { title: "Open lab", extendedProps: { eventType: "other", series } };
 }
 
 describe.each(Object.entries(ZONES))(
@@ -177,7 +153,7 @@ describe.each(Object.entries(ZONES))(
         it(`shows the repeat end date the feed sends for a series ending on ${c.label}`, async () => {
           await load();
           eventClick(
-            fcEvent("2027-03-10T10:00:00", { _def: dailyUntil(c.served) }),
+            fcEvent("2027-03-10T10:00:00", { _def: dailyUntil(c.date) }),
           );
           expect($("recurrence_until").value).toBe(c.date);
         });

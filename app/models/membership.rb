@@ -48,7 +48,7 @@ class Membership < ApplicationRecord
   # moment of payment under the member's row lock, so payments made together stack instead of overlapping.
   # False when the membership was not pending (nothing changed).
   def mark_paid_if_pending
-    user.with_lock do
+    user.with_lock(User::GUARD_LOCK_MODE) do
       start_time = Membership.calculate_end_date(user)
       change_if_pending({}, status: 'paid', start_date: start_time, end_date: membership_tier.end_from(start_time))
     end
@@ -101,7 +101,7 @@ class Membership < ApplicationRecord
   # grant is recorded in the member's change history with `by`, the admin.
   def self.grant_custom!(user, days, by: nil)
     tier = MembershipTier.find_by!(title_en: 'Custom Membership')
-    user.with_lock do
+    user.with_lock(User::GUARD_LOCK_MODE) do
       raise DuplicateGrant if recent_custom_grant?(user, tier, days)
 
       create_stacked!(user, tier, days).tap do |membership|
@@ -113,7 +113,7 @@ class Membership < ApplicationRecord
   # A paid membership of the tier's duration, stacked after the user's latest active one, made under the user's row
   # lock. Used for a payment that arrives without a pending membership to pay.
   def self.grant!(user, tier)
-    user.with_lock { create_stacked!(user, tier, tier.duration) }
+    user.with_lock(User::GUARD_LOCK_MODE) { create_stacked!(user, tier, tier.duration) }
   end
 
   # The caller holds the user's row lock.

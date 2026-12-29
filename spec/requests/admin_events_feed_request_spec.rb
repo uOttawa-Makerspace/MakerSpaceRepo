@@ -27,6 +27,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     let(:cara) { create(:user, :staff, name: "Cara Train") }
     let(:training) { create(:training, name_en: "Laser Cutting", name_fr: "Decoupe laser") }
     let(:course) { create(:course_name, name: "MCG 1101") }
+    # A range that holds every event below.
+    let(:month) { { start: "2027-03-01", end: "2027-04-05" } }
 
     let!(:shift) do
       create(:event, space: space, created_by: admin, event_type: "shift", title: "Shift", description: "Front desk",
@@ -67,7 +69,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def shift_row
       { id: "event-#{shift.id}", title: "Shift for Alice Shift, Bruno Shift",
         start: "2027-03-13T22:00:00-05:00", end: "2027-03-14T04:00:00-04:00", allDay: false,
-        extendedProps: { name: "Shift", draft: false, description: "Front desk", eventType: "shift", trainingId: nil,
+        extendedProps: { name: "Shift", draft: false, description: "Front desk", eventType: "shift", hours: 5.0,
+                         trainingId: nil,
                          language: nil, course_name: nil,
                          assignedUsers: [{ id: alice.id, name: "Alice Shift" }, { id: bruno.id, name: "Bruno Shift" }],
                          background: "linear-gradient(to right, #ff0000 0.0%, #ff0000 50.0%, #00aa00 50.0%, #00aa00 100.0%);" } }
@@ -76,70 +79,81 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def lesson_row
       { id: "event-#{lesson.id}", title: "✎ Laser Cutting (MCG 1101 - English) for Cara Train",
         start: "2027-03-16T09:00:00-04:00", end: "2027-03-16T11:00:00-04:00", allDay: false,
-        extendedProps: { name: "Training", draft: true, description: "Bring goggles", eventType: "training",
+        extendedProps: { name: "Training", draft: true, description: "Bring goggles", eventType: "training", hours: 2.0,
                          trainingId: training.id, language: "English", course_name: CourseName.find(course.id).as_json,
                          assignedUsers: [{ id: cara.id, name: "Cara Train" }],
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%); opacity: 0.8;" } }
     end
 
-    def sync_row
-      { id: "event-#{sync.id}", title: "Weekly sync", start: "2027-03-08T09:00:00-05:00", end: "2027-03-08T10:30:00-05:00",
-        rrule: "DTSTART:20270308T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4", duration: 5_400_000.0,
+    # One row for each occurrence of a series, on March `day` at Toronto `offset`.
+    def sync_row(day, offset)
+      { id: "event-#{sync.id}", title: "Weekly sync", start: format("2027-03-%<day>02dT09:00:00%<offset>s", day: day, offset: offset),
+        end: format("2027-03-%<day>02dT10:30:00%<offset>s", day: day, offset: offset),
         allDay: false,
-        extendedProps: { name: "Meeting", draft: false, description: "Agenda", eventType: "meeting", trainingId: nil,
+        extendedProps: { name: "Meeting", draft: false, description: "Agenda", eventType: "meeting", hours: 1.5,
+                         trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
-                         background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);" } }
+                         background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);",
+                         series: { frequency: "WEEKLY", weekdays: ["MO"], until: nil },
+                         occurrenceStart: Time.utc(2027, 3, day, offset == "-05:00" ? 14 : 13).iso8601 } }
     end
 
-    def open_hours_row
-      { id: "event-#{open_hours.id}", title: "✎ Open hours", start: "2027-03-12T10:00:00-05:00",
-        end: "2027-03-12T12:00:00-05:00",
-        rrule: "DTSTART:20270312T100000\nRRULE:FREQ=DAILY;COUNT=3", duration: 7_200_000.0,
-        allDay: false,
-        extendedProps: { name: "Other", draft: true, description: nil, eventType: "other", trainingId: nil,
+    def sync_rows = [sync_row(8, "-05:00"), sync_row(15, "-04:00"), sync_row(22, "-04:00"), sync_row(29, "-04:00")]
+
+    def open_hours_row(day, offset)
+      { id: "event-#{open_hours.id}", title: "✎ Open hours", start: "2027-03-#{day}T10:00:00#{offset}",
+        end: "2027-03-#{day}T12:00:00#{offset}", allDay: false,
+        extendedProps: { name: "Other", draft: true, description: nil, eventType: "other", hours: 2.0, trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
-                         background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%); opacity: 0.8;" } }
+                         background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%); opacity: 0.8;",
+                         series: { frequency: "DAILY", weekdays: [], until: nil },
+                         occurrenceStart: Time.utc(2027, 3, day, offset == "-05:00" ? 15 : 14).iso8601 } }
     end
+
+    def open_hours_rows = [open_hours_row(12, "-05:00"), open_hours_row(13, "-05:00"), open_hours_row(14, "-04:00")]
 
     def holiday_row
       { id: "event-#{holiday.id}", title: "Holiday", start: "2027-03-17T00:00:00-04:00", end: "2027-03-18T00:00:00-04:00",
         allDay: true,
-        extendedProps: { name: "Other", draft: false, description: nil, eventType: "other", trainingId: nil,
+        extendedProps: { name: "Other", draft: false, description: nil, eventType: "other", hours: 24.0,
+                         trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);" } }
     end
 
-    # The body with its groups and rows put in id order (the feed's own order is the database's), written back
-    # out as JSON so key order and number format are compared too.
+    # The body with its groups and rows put in id and start order (the feed's own order is the database's), written
+    # back out as JSON so key order and number format are compared too.
     def sorted_body
       JSON.parse(response.body).sort_by { |group| group["id"] }
-          .map { |group| group.merge("events" => group["events"].sort_by { |row| row["id"] }) }.to_json
+          .map { |group| group.merge("events" => group["events"].sort_by { |row| row.values_at("id", "start") }) }
+          .to_json
     end
 
     def expected(groups)
-      groups.sort_by { |id, _| id }.map { |id, rows| { id: id, events: rows.sort_by { |row| row[:id] } } }.to_json
+      sorted = groups.sort_by { |id, _| id }
+      sorted.map { |id, rows| { id: id, events: rows.sort_by { |row| row.values_at(:id, :start) } } }.to_json
     end
 
     it "answers every event of the space, grouped by type, each row exactly as the calendar reads it" do
-      get json_admin_events_path(id: space.id)
+      get json_admin_events_path(id: space.id), params: month
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("application/json")
-      expect(sorted_body).to eq(expected("shift" => [shift_row], "training" => [lesson_row], "meeting" => [sync_row],
-                                         "other" => [open_hours_row, holiday_row]))
+      expect(sorted_body).to eq(expected("shift" => [shift_row], "training" => [lesson_row], "meeting" => sync_rows,
+                                         "other" => [*open_hours_rows, holiday_row]))
     end
 
-    it "keeps the one-offs that overlap the requested range and every series that starts before its end" do
+    it "keeps the one-offs and the occurrences of the series that overlap the requested range" do
       get json_admin_events_path(id: space.id), params: { start: "2027-03-15T00:00:00", end: "2027-03-16T00:00:00" }
 
       expect(response).to have_http_status(:ok)
-      expect(sorted_body).to eq(expected("meeting" => [sync_row], "other" => [open_hours_row]))
+      expect(sorted_body).to eq(expected("meeting" => [sync_row(15, "-04:00")]))
     end
 
     it "keeps a one-off that ends exactly at the start of the range, read as Toronto wall time" do
       get json_admin_events_path(id: space.id), params: { start: "2027-03-14T04:00:00", end: "2027-03-14T05:00:00" }
 
-      expect(sorted_body).to eq(expected("shift" => [shift_row], "meeting" => [sync_row], "other" => [open_hours_row]))
+      expect(sorted_body).to eq(expected("shift" => [shift_row]))
     end
 
     it "answers 400 with the reason for a range it cannot read, and for a blank space" do
@@ -153,7 +167,9 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     end
 
     it "reads the feed in eight queries, one of them the trainings of the training events, read together" do
-      statements = capture_queries(ignore: %w[SCHEMA], cached: true) { get json_admin_events_path(id: space.id) }
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) do
+        get json_admin_events_path(id: space.id), params: month
+      end
 
       expect(response).to have_http_status(:ok)
       expect(statements.grep_v(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i).size).to eq(8)
@@ -172,10 +188,10 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
 
     it "names the trainings of the training events in a number of queries that does not grow with them", :aggregate_failures do
       titled_lessons!(0)
-      get json_admin_events_path(id: space.id) # warm up (caches, constants)
-      few = count_queries { get json_admin_events_path(id: space.id) }
+      get json_admin_events_path(id: space.id), params: month # warm up (caches, constants)
+      few = count_queries { get json_admin_events_path(id: space.id), params: month }
       extra = titled_lessons!(1, 2, 3)
-      many = count_queries { get json_admin_events_path(id: space.id) }
+      many = count_queries { get json_admin_events_path(id: space.id), params: month }
 
       expect(many).to eq(few)
       titles = response.parsed_body.find { |group| group["id"] == "training" }["events"].to_h { |row| [row["id"], row["title"]] }
@@ -183,17 +199,19 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     end
   end
 
+  let(:april_first) { { start: "2027-04-01", end: "2027-04-02" } }
+
   it "answers a single unassigned event as this exact body" do
     event = create(:event, space: space, created_by: admin, event_type: "meeting", title: "Board", description: "Q2",
                            start_time: Time.utc(2027, 4, 1, 14), end_time: Time.utc(2027, 4, 1, 15))
     log_in!(admin)
 
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: april_first
 
     expect(response.body).to eq(
       '[{"id":"meeting","events":[{"id":"event-' + event.id.to_s + '","title":"Board","start":"2027-04-01T10:00:00-04:00",' \
       '"end":"2027-04-01T11:00:00-04:00","allDay":false,"extendedProps":{"name":"Meeting","draft":false,"description":"Q2",' \
-      '"eventType":"meeting","trainingId":null,"language":null,"course_name":null,' \
+      '"eventType":"meeting","hours":1.0,"trainingId":null,"language":null,"course_name":null,' \
       '"assignedUsers":[{"id":0,"name":"Unassigned"}],"background":"linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);"}}]}]'
     )
   end
@@ -207,7 +225,7 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     create(:event_assignment, event: event).update_column(:user_id, nil)
     log_in!(admin)
 
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: april_first
 
     props = response.parsed_body.first["events"].first["extendedProps"]
     expect(props["assignedUsers"]).to eq([{ "id" => coloured.id, "name" => "Dana Colour" }, { "id" => nil, "name" => nil }])
@@ -221,10 +239,10 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     create(:event_assignment, event: event, user: create(:user, :staff, name: "Eli Plain"))
     log_in!(admin)
 
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: april_first
 
     row = response.parsed_body.first["events"].first
-    expect(row["rrule"]).to be_present
+    expect(row.dig("extendedProps", "series")).to be_present
     expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
   end
 

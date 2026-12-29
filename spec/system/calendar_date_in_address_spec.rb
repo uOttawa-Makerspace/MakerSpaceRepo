@@ -24,6 +24,12 @@ RSpec.describe "The date in a calendar's address", type: :system do
     (today + (count * 7)).beginning_of_week(:sunday)
   end
 
+  # A draft of the week of 23 March 2025, without which the publish menu offers nothing to confirm.
+  def draft_in_the_week_of_23_march
+    start = Time.zone.local(2025, 3, 25, 10)
+    create(:event, :draft, space: space, start_time: start, end_time: start + 1.hour)
+  end
+
   def expect_week_of(day)
     expect(page).to have_css("#calendar .fc-timegrid-col[data-date='#{day.iso8601}']", visible: :all)
   end
@@ -104,22 +110,67 @@ RSpec.describe "The date in a calendar's address", type: :system do
     end
   end
 
-  it "reloads on the week of the month that was looked at in month view", js: true, skip_bullet: true do
+  def expect_month(title)
+    expect(page).to have_css("#calendar .fc-dayGridMonth-view")
+    expect(page).to have_css("#calendar .fc-toolbar-title", text: title)
+  end
+
+  def expect_address_view(view)
+    wait_until("expected the address to hold view=#{view.inspect}, not #{address_params['view'].inspect}") do
+      address_params["view"] == view
+    end
+  end
+
+  it "reloads in month view on the month that was looked at, and back in week view", js: true, skip_bullet: true do
     log_in_as(admin, to: admin_calendar_index_path(date: "2025-03-18"))
     admin_calendar_is_shown(Date.new(2025, 3, 18))
     press("dayGridMonth")
-    expect(page).to have_css("#calendar .fc-toolbar-title", text: "March 2025")
+    expect_month("March 2025")
+    expect_address_view("month")
     expect_address_date(Date.new(2025, 3, 18))
-    page.refresh
-    expect_week_of(Date.new(2025, 3, 18))
-
-    press("dayGridMonth")
     press("next")
-    expect(page).to have_css("#calendar .fc-toolbar-title", text: "April 2025")
+    expect_month("April 2025")
     expect_address_date(Date.new(2025, 4, 1))
     page.refresh
 
+    expect_month("April 2025")
+    expect_address_view("month")
+
+    press("timeGridWeek")
     expect_week_of(Date.new(2025, 4, 1))
+    expect_address_view(nil)
+  end
+
+  it "keeps month view on the current month, with no date", js: true, skip_bullet: true do
+    log_in_as(admin, to: staff_my_calendar_index_path(view: "month"))
+    expect_month(today.strftime("%B %Y"))
+
+    expect_address_view("month")
+    expect_address_date(nil)
+  end
+
+  it "comes back to the month after the unavailability links are saved", js: true, skip_bullet: true do
+    log_in_as(admin, to: staff_unavailabilities_path(date: "2025-03-18", view: "month"))
+    expect_month("March 2025")
+    press("next")
+    expect_address_date(Date.new(2025, 4, 1))
+
+    visit_with_turbo_and_wait("saved") { click_button "Save Calendars" }
+
+    expect(page).to have_text("External calendar links updated.")
+    expect_month("April 2025")
+    expect_address_view("month")
+    expect_address_date(Date.new(2025, 4, 1))
+  end
+
+  it "shows the month again when Back restores the page", js: true, skip_bullet: true do
+    log_in_as(admin, to: staff_my_calendar_index_path(date: "2025-03-18"))
+    press("dayGridMonth")
+    expect_address_view("month")
+
+    leave_and_restore(staff_dashboard_index_path)
+
+    expect_month("March 2025")
   end
 
   it "keeps the week when the calendar is refreshed from its button", js: true, skip_bullet: true do
@@ -135,6 +186,7 @@ RSpec.describe "The date in a calendar's address", type: :system do
   end
 
   it "comes back to the week after publishing its drafts", js: true, skip_bullet: true do
+    draft_in_the_week_of_23_march
     log_in_as(admin, to: admin_calendar_index_path(date: "2025-03-18"))
     admin_calendar_is_shown(Date.new(2025, 3, 18))
     press("next")
@@ -148,6 +200,7 @@ RSpec.describe "The date in a calendar's address", type: :system do
   end
 
   it "leaves the calendar on one Back after its drafts are published", js: true, skip_bullet: true do
+    draft_in_the_week_of_23_march
     # a page with no live connection: one would log an error as the browser puts it aside
     log_in_as(admin, to: admin_announcements_path)
     visit admin_calendar_index_path(date: "2025-03-18")

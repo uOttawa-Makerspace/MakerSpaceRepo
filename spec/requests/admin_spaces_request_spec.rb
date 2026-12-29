@@ -694,8 +694,13 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
     end
 
     describe "update_staff_needed_calendars",
-      mutant_expression: "Admin::SpacesController#update_staff_needed_calendars" do
+      mutant_expression: ["Admin::SpacesController#update_staff_needed_calendars",
+                          "Admin::SpacesController#submitted_calendars"] do
       let(:url) { "https://cal.test/a.ics" }
+
+      let(:refused_link) do
+        "Calendars were not saved (nothing changed): Calendar url must be an http or https link"
+      end
 
       def save_calendars(space_id: space.id, **extra)
         put update_staff_needed_calendars_admin_spaces_path, params: { space_id: space_id }.merge(extra)
@@ -722,7 +727,56 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
 
       it "answers a value that is not a text as any other link" do
         save_calendars(staff_needed_calendar: [{ link: "x" }])
+        expect(flash[:alert]).to eq(refused_link)
+      end
+
+      it "saves nothing and says why when a link cannot be fetched" do
+        old = StaffNeededCalendar.create!(space: space, calendar_url: "https://old.test/x.ics")
+
+        expect { save_calendars(staff_needed_calendar: [old.calendar_url, "htps://cal.test/a.ics"]) }
+          .not_to have_enqueued_job(ImportedCalendarRefreshJob)
+
+        expect(flash[:alert]).to eq(refused_link)
+        expect(flash[:notice]).to be_nil
+        expect(StaffNeededCalendar.where(space: space).pluck(:id)).to eq([old.id])
+      end
+
+      it "saves the rest of the list beside a link the space already held that would now be refused" do
+        old = StaffNeededCalendar.create!(space: space, calendar_url: "https://old.test/x.ics")
+        old.update_columns(calendar_url: "old.test/x.ics")
+
+        save_calendars(staff_needed_calendar: ["old.test/x.ics", url], staff_needed_calendar_name: %w[Old New])
+
         expect(flash[:notice]).to eq("Calendars updated successfully.")
+        expect(StaffNeededCalendar.where(space: space).pluck(:calendar_url)).to contain_exactly("old.test/x.ics", url)
+      end
+
+      it "takes a held link that comes back with a blank at its end, or twice, as held" do
+        StaffNeededCalendar.create!(space: space, calendar_url: url).update_columns(calendar_url: "old.test/x.ics")
+
+        save_calendars(staff_needed_calendar: ["old.test/x.ics ", "old.test/x.ics"])
+
+        expect(flash[:notice]).to eq("Calendars updated successfully.")
+        expect(StaffNeededCalendar.where(space: space).pluck(:calendar_url))
+          .to contain_exactly("old.test/x.ics ", "old.test/x.ics")
+      end
+
+      it "does not let the request say a link is already held" do
+        save_calendars(staff_needed_calendar: ["old.test/x.ics"], link_already_stored: true,
+                       staff_needed_calendar_link_already_stored: ["true"])
+
+        expect(flash[:alert]).to start_with("Calendars were not saved")
+        expect(StaffNeededCalendar.where(space: space)).to be_empty
+      end
+
+      it "does not take a refused link as held because another space holds it" do
+        StaffNeededCalendar.create!(space: create(:space), calendar_url: "https://old.test/x.ics")
+          .update_columns(calendar_url: "old.test/x.ics")
+
+        save_calendars(staff_needed_calendar: ["old.test/x.ics"])
+
+        expect(flash[:alert]).to start_with("Calendars were not saved")
+        expect(StaffNeededCalendar.where(space: space)).to be_empty
       end
 
       it "alerts when space_id is missing" do

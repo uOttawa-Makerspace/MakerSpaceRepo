@@ -47,6 +47,8 @@ Request: `{ "username": "jdoe" }` (case-insensitive). Signs the user in: one lab
 
 204, empty body. **Idempotent**: a user who already has an unexpired session in this space gets no new row and the existing session is left as it is (legacy added a duplicate row on every call). A session in another space or an expired one does not count.
 
+A person is in one space at a time: whether or not a new row is made, the user's unexpired sessions in every other space get `sign_out_time` = now. The request and the response are the same as before.
+
 | Status    | `error.code`                    | When                                                                                                |
 | --------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
 | 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                                                                                |

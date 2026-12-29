@@ -12,10 +12,10 @@ class Key < ApplicationRecord
   belongs_to :space, optional: true
   display_user_for :user, :supervisor
   # belongs_to :key_request, optional: true
-  has_many :key_transactions, dependent: :restrict_with_error
-  # The transactions are the only history of who held the key and what was paid, so a key that has any is not
-  # deleted. Runs before the association's own check (prepend).
-  before_destroy :refuse_deletion_while_transactions_exist, prepend: true
+  # A key is kept for its history and never destroyed (refuse_destroy), so no association here says what a destroy
+  # would take with it.
+  has_many :key_transactions # rubocop:disable Rails/HasManyOrHasOneDependent -- a key is never destroyed
+  before_destroy :refuse_destroy
 
   enum :status,
        %i[unknown inventory held lost broken unrecoverable],
@@ -132,13 +132,8 @@ class Key < ApplicationRecord
 
   private
 
-  # Locks the key first, so an assign in progress is waited for and its record is seen. exists? asks the database
-  # even when the records were loaded before the lock.
-  def refuse_deletion_while_transactions_exist
-    Key.lock.where(id: id).pick(:id)
-    return unless key_transactions.exists?
-
-    errors.add(:base, :"restrict_dependent_destroy.has_many")
+  def refuse_destroy
+    errors.add(:base, :never_destroyed)
     throw :abort
   end
 end

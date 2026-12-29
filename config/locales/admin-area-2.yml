@@ -290,7 +290,6 @@ en:
       flash:
         created: "Successfully created key."
         updated: "The key was successfully updated."
-        deleted: "Successfully deleted key."
         assigned: "Successfully assigned key"
         revoked: "Successfully revoked key"
         request_approved: "Successfully approved key request."
@@ -794,7 +793,6 @@ fr:
       flash:
         created: "Clé créée."
         updated: "La clé a été mise à jour."
-        deleted: "Clé supprimée."
         assigned: "Clé assignée"
         revoked: "Clé retirée"
         request_approved: "Demande de clé approuvée."

@@ -2,29 +2,19 @@
 
 # The span of time a calendar page asks a feed for: FullCalendar's `start` and `end` params. A time with an offset
 # is that instant, a time without one is Toronto wall time, and a date alone is Toronto midnight. A window is at
-# most Event::MAX_FEED_RANGE long. A request with neither param gets ALL, which keeps everything (a caller that
-# wants every record).
+# most Event::MAX_FEED_RANGE long.
 #
 # What a window keeps: a one-off that overlaps it (an end at its start included), and every series that starts
-# before its end, because the page still repeats a series itself.
+# before its end, whose occurrences the feed then works out (RecurringSeries#occurrences_in).
 class CalendarWindow
   # Its message is the answer shown to the caller.
   class Invalid < StandardError; end
 
-  # The window of a request with neither param: it keeps everything.
-  class Unbounded
-    def records(relation) = relation
-    def entries(list) = list
-  end
-
-  ALL = Unbounded.new
-
   attr_reader :from, :to
 
+  # The window of the request, or nil when it has neither param, for a feed that then chooses one itself.
   def self.from_params(params)
-    return ALL if params[:start].blank? && params[:end].blank?
-
-    bounded(params)
+    bounded(params) unless params[:start].blank? && params[:end].blank?
   end
 
   # The window of a feed that needs one: both params are required.
@@ -59,11 +49,6 @@ class CalendarWindow
   def records(relation)
     table = relation.arel_table
     relation.where(table[:start_time].lt(to)).where(table[:end_time].gteq(from).or(table[:recurrence_rule].not_eq("")))
-  end
-
-  # The imported calendar entries (ImportedCalendar::Entry) the window keeps.
-  def entries(list)
-    list.select { |entry| entry.series || overlaps?(entry.starts_at, entry.ends_at) }
   end
 
   # A moment (an end at its start) at the window's start is kept.

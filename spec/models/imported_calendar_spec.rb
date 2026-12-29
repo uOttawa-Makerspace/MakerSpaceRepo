@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # An ICS feed read onto the same engine as the stored events. The fetch is stubbed at the boundary (IcsFetcher.get);
-# the fixtures are the ones the browser rows are pinned against (spec/helpers/calendar_helper_ics_dst_spec.rb), and
-# here the instants are the ones the files mean: both 2027 clock changes (forward 2027-03-14, back 2027-11-07).
+# the fixtures are calendars that cross a clock change, and here the instants are the ones the files mean: both 2027
+# clock changes (forward 2027-03-14, back 2027-11-07).
 RSpec.describe ImportedCalendar do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -122,6 +122,63 @@ RSpec.describe ImportedCalendar do
       series = entry(entries, "spring-0230@ics.test").series
       occurrence = series.occurrences_starting_in(everything, limit: 2).occurrences.last
       expect(occurrence.ends_at - occurrence.starts_at).to eq(3600)
+    end
+  end
+
+  describe "all-day and floating times, whatever the zone of the process" do
+    def in_process_zone(zone)
+      original = ENV["TZ"]
+      ENV["TZ"] = zone
+      yield
+    ensure
+      ENV["TZ"] = original
+    end
+
+    def only(*lines) = entries_of(ics(vevent("one", *lines, "SUMMARY:One"))).sole
+
+    %w[UTC America/Toronto America/Vancouver].each do |zone|
+      context "when the process zone is #{zone}" do
+        around { |example| in_process_zone(zone) { example.run } }
+
+        it "keeps all-day dates on their Toronto days, the end being the next date, on the clock-change days too" do
+          [["20270301", "20270302", [3, 1], [3, 2]], ["20270301", "20270304", [3, 1], [3, 4]],
+           ["20270314", "20270315", [3, 14], [3, 15]],
+           ["20271107", "20271108", [11, 7], [11, 8]]].each do |first, after, from, to|
+            expect(only("DTSTART;VALUE=DATE:#{first}", "DTEND;VALUE=DATE:#{after}"))
+              .to have_attributes(all_day: true, starts_at: toronto.local(2027, *from),
+                                  ends_at: toronto.local(2027, *to))
+          end
+        end
+
+        it "keeps the dates of an all-day series, its exception and its end" do
+          series = only("DTSTART;VALUE=DATE:20271029", "DTEND;VALUE=DATE:20271030", "RRULE:FREQ=WEEKLY;UNTIL=20271119",
+                        "EXDATE;VALUE=DATE:20271105")
+          expect(starts(series)).to eq(%w[2027-10-29T00:00 2027-11-12T00:00 2027-11-19T00:00])
+        end
+
+        it "reads floating times as Toronto wall time, on the clock-change days too" do
+          [[3, 1], [3, 14], [11, 7]].each do |month, day|
+            date = format("2027%<month>02d%<day>02d", month: month, day: day)
+            expect(only("DTSTART:#{date}T090000", "DTEND:#{date}T170000"))
+              .to have_attributes(all_day: false, starts_at: toronto.local(2027, month, day, 9),
+                                  ends_at: toronto.local(2027, month, day, 17))
+          end
+        end
+
+        it "keeps a floating series, its exception and its end in Toronto wall time" do
+          entry = only("DTSTART:20271029T090000", "DTEND:20271029T100000", "RRULE:FREQ=WEEKLY;UNTIL=20271119T235959",
+                       "EXDATE:20271105T090000")
+          occurrences = entry.series.occurrences_starting_in(everything, limit: 6).occurrences
+          expect(starts(entry)).to eq(%w[2027-10-29T09:00 2027-11-12T09:00 2027-11-19T09:00])
+          expect(occurrences.map { |o| o.ends_at - o.starts_at }).to all(eq(3600))
+        end
+
+        it "leaves a timed event on its own instant" do
+          expect(only("DTSTART:20270315T150000Z", "DTEND:20270315T160000Z"))
+            .to have_attributes(all_day: false, starts_at: Time.utc(2027, 3, 15, 15),
+                                ends_at: Time.utc(2027, 3, 15, 16))
+        end
+      end
     end
   end
 
@@ -256,6 +313,29 @@ RSpec.describe ImportedCalendar do
       body = ics(vevent("week", "DTSTART;TZID=America/Toronto:20270104T090000", "DTEND;TZID=America/Toronto:20270104T100000",
                         "RRULE:FREQ=YEARLY;BYWEEKNO=3;BYDAY=MO;COUNT=2", "SUMMARY:Week 3"))
       expect(starts(entries_of(body).first, count: 3)).to eq(%w[2027-01-18T09:00 2028-01-17T09:00])
+    end
+  end
+
+  describe "a series whose events have no end" do
+    it "ends each one at its start" do
+      body = ics(vevent("noend", "DTSTART:20270215T150000Z", "SUMMARY:Open ended", "RRULE:FREQ=DAILY;COUNT=2"))
+      entry = entries_of(body).sole
+
+      expect(entry.ends_at).to eq(entry.starts_at)
+      occurrences = entry.series.occurrences_starting_in(everything, limit: 2).occurrences
+      expect(occurrences.map { |o| o.ends_at - o.starts_at }).to eq([0, 0])
+    end
+  end
+
+  describe "a list of weekdays" do
+    ["FREQ=WEEKLY;BYDAY=MO,TU,TH;COUNT=6", "FREQ=MONTHLY;BYDAY=1MO,-1FR;COUNT=6"].each do |rule|
+      it "is read without a report: #{rule}" do
+        entries = nil
+        event = vevent("days", "DTSTART:20270201T150000Z", "SUMMARY:Days", "RRULE:#{rule}")
+        reports = reported { entries = entries_of(ics(event)) }
+        expect(reports).to eq([])
+        expect(entries.sole.series).not_to be_nil
+      end
     end
   end
 

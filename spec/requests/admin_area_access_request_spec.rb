@@ -64,7 +64,9 @@ RSpec.describe "Admin area access", type: :request, mutant_expression: "AdminAre
   it "does not run a guest's write" do
     key = create(:key, :regular_key_type, :inventory_status, space: create(:space))
 
-    expect { delete admin_key_path(key) }.not_to change(Key, :count)
+    write = -> { patch admin_key_path(key), params: { key: { additional_info: "x" } } }
+
+    expect(&write).not_to(change { key.reload.attributes })
     expect(response).to redirect_to(login_path)
   end
 end

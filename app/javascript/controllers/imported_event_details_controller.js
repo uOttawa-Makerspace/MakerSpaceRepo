@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { Modal } from "bootstrap";
 
-import { wallFromCalendar } from "../src/recurrence.js";
+import { wallFromCalendar } from "../src/wall_time.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -84,7 +84,7 @@ export default class extends TypedController {
     return `${from} – ${sameDay ? this.clockText(end) : this.dateTimeText(end)}`;
   }
 
-  // The wall times count as UTC (see recurrence.js), so they are formatted in
+  // The wall times count as UTC (see wall_time.js), so they are formatted in
   // UTC.
   dateText(wall) {
     return this.format(wall, { dateStyle: "medium" });

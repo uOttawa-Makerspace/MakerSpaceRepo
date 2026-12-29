@@ -177,6 +177,14 @@ When a recorded case is fixed, stylelint itself still passes and leaves the file
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.
 
+### A stopped migration
+
+The gem `strong_migrations` (`config/initializers/strong_migrations.rb`) stops a migration that code still running or put back would not survive (a removed or renamed column, for one), with `StrongMigrations::UnsafeMigration` and a message that says what to do instead. It checks the migrations newer than `start_after` in that file, when they go up. It sets no lock or statement timeout.
+
+- It shows on a developer's machine (`db:migrate`) and on the pull request (the `schema` job below, which is not a required check), so look there before merging. On a deploy it is a migration that raises: the new `web` restarts in a loop and the site is down (see "Releasing to production"). Put the old image back, then fix the migration.
+- Removing or renaming a column takes more than one release, and `safety_assured` needs its reason: see "Code that does not know the new structure" in `doc/agents/data-safety.md`, which also lists what is not caught.
+- On a deploy that runs a migration, `web` may log `[strong_migrations] DANGER: No lock timeout set`. It is only a notice: no session-wide lock timeout is set; a migration that caps its own waits still shows it.
+
 ### Schema checks
 
 Two checks look at the database's structure. Neither looks at stored rows: what a migration does to data is still rehearsed on a copy of a backup.
@@ -671,7 +679,7 @@ The rake task `update_wiki_users:run`, which synced wiki groups through the wiki
 
 The release that creates `admin_changes` (migration `20261220200000`) needs no manual step; `web` runs it on boot. The migration only creates the table; nothing is backfilled, so the history starts at the deploy. The older `[ROLE_CHANGE]` log lines are still written beside it.
 
-What is recorded, one row per change, in the same transaction as the change (a refused or rolled-back change leaves no row, and a change that alters nothing, such as setting the same role or spaces again or a repeated deactivation, leaves none either): role changes (the admin roles page, the staff spaces form, `/api/v1/users/:id/role`), staff space assignments (the spaces added and removed, each with the name it had then), deactivation and reactivation, admin lock and unlock (only when the lock actually changes), account deletion and restore, booking access approvals, declines and revokes (request id), custom membership grants and revokes (membership id, days), and certification demotions and restores from the admin demotions page (certification id). Each row names the member, who made the change (empty for a change made from the console or by the system) and when. The details hold ids, changed values and space names only, never names of people or other personal data. Rows are never edited by the app.
+What is recorded, one row per change, in the same transaction as the change (a refused or rolled-back change leaves no row, and a change that alters nothing, such as setting the same role or spaces again or a repeated deactivation, leaves none either): role changes (the admin roles page, the staff spaces form, `/api/v1/users/:id/role`), staff space assignments (the spaces added and removed, each with the name it had then), deactivation and reactivation, admin lock and unlock (only when the lock actually changes), account deletion and restore, booking access approvals, declines and revokes (request id), custom membership grants and revokes (membership id, days), and certification demotions and restores from the admin demotions page (certification id). Each row names the member, who made the change (empty for a change made from the console or by the system) and when. The details hold ids, changed values and space names, never names of people or other personal data, except the flag texts described below. Rows are never edited by the app.
 
 Not recorded: renames and email changes (they would put personal data in the history), RFID card changes, program memberships, a trainer removing a trainee's certification from a training session (the certification itself keeps who and why), deleting a demoted certification, and memberships granted by a payment.
 
@@ -684,6 +692,8 @@ Verify afterwards (read only): `SELECT action, count(*) FROM admin_changes GROUP
 Rolling back refuses while the table holds any row, so no history is lost; export it first if a rollback is ever needed.
 
 Corrections of approved volunteer hours are recorded here too. Migration `20261223100000` only swaps the check constraint on the action so that it allows them; it needs no manual step. Rolling it back refuses while any correction is recorded.
+
+Flags added to and removed from an account are recorded here too, with who did it. Unlike the other rows these hold free text, the text of the flag as staff typed it (clearing all flags makes one row that lists them), and it stays in the history after the flag is removed; only admins can read it. A certification demotion keeps its own row and is not listed again as a flag. Nobody can remove a flag from their own account with the flag buttons. An admin who restores their own demoted certification still takes that sentence out of their flags, recorded as the restore. Migration `20261224100000` only swaps the check constraint on the action so that it allows the two new ones; it needs no manual step. Rolling it back refuses while a flag change is recorded.
 
 ### Audit of paid Shopify orders the app did not record
 

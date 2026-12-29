@@ -38,9 +38,9 @@ module FormCrawl
     end
 
     # The dashboard and the training form list who is in the space: without somebody, no row and no box.
+    # One visitor per space: signing in leaves every other space.
     def self.sign_somebody_in(ctx)
-      visitor = ctx.create(:user, :regular_user)
-      Space.order(:id).each { |space| LabSession.sign_in(visitor, space) }
+      Space.order(:id).each { |space| LabSession.sign_in(ctx.create(:user, :regular_user), space) }
     end
 
     # The signed-in person's own records (the owner role is the world's target user).

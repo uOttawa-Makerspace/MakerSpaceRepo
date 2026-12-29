@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Shift is retired but shifts_users rows must not be orphaned when a user or
-# shift is destroyed. A space with shifts is not destroyed.
+# Shift is retired but shifts_users rows must not be orphaned when a shift is
+# destroyed. A user is never destroyed, and a space with shifts is not either.
 RSpec.describe "legacy shifts_users cleanup" do
   def join_count(where)
     ActiveRecord::Base.connection.select_value("SELECT count(*) FROM shifts_users WHERE #{where}").to_i
@@ -19,11 +19,11 @@ RSpec.describe "legacy shifts_users cleanup" do
     expect { shift.destroy! }.to change { join_count("shift_id = #{shift.id}") }.from(1).to(0)
   end
 
-  it "removes join rows when a user is destroyed" do
+  it "keeps join rows with a user, who is never destroyed" do
     user = create(:user, :regular_user)
     shift = Shift.create!(start_datetime: 1.day.ago, end_datetime: 1.day.ago + 1.hour)
     link(shift, user)
-    expect { user.destroy! }.to change { join_count("user_id = #{user.id}") }.from(1).to(0)
+    expect { expect(user.destroy).to be(false) }.not_to change { join_count("user_id = #{user.id}") }.from(1)
   end
 
   it "keeps the shifts and their join rows when the space's deletion is refused" do

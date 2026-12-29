@@ -28,8 +28,20 @@ RSpec.describe "Unlinked card menu", type: :request do
     html.css("form[action^='/staff_dashboard/link_rfid']")
   end
 
-  def link_path(user, card)
-    staff_dashboard_link_rfid_path(user_id: user.id, card_number: card.card_number)
+  # Where a button sends, and the card it sends with it.
+  def sent_by(form)
+    [form["action"], form.at_css("input[name='card_number']")["value"]]
+  end
+
+  def link_to_user(user, card)
+    [staff_dashboard_link_rfid_path(user_id: user.id), card.card_number]
+  end
+
+  # What the browser sends when the button is pressed.
+  def press(form)
+    fields = form.css("input[name]").to_h { |input| [input["name"], input["value"]] }
+    method = fields.delete("_method")
+    public_send(method, form["action"], params: fields)
   end
 
   describe "on the profile page" do
@@ -45,7 +57,7 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(response).to have_http_status(:ok)
       expect(html.at_css("#rfidUnregisterMenu").text.strip).to eq("RFID card not set")
       expect(html.at_css(".dropdown-header").text).to eq("Recent non-registered cards")
-      expect(link_forms.map { |form| form["action"] }).to eq(cards.map { |card| link_path(cardless, card) })
+      expect(link_forms.map { |form| sent_by(form) }).to eq(cards.map { |card| link_to_user(cardless, card) })
       expect(link_forms.map { |form| form.at_css("input[name='_method']")["value"] }.uniq).to eq(["put"])
       expect(link_forms.map { |form| form.at_css("button").text }).to eq(
         ["Tapped at Makerspace 1 minute ago", "Tapped at Brunsfield 2 minutes ago",
@@ -71,9 +83,22 @@ RSpec.describe "Unlinked card menu", type: :request do
       get user_path(cardless.username)
 
       expect(html.at_css("#rfidUnregisterMenu").text.strip).to eq("RFID card set")
-      unlink_path = staff_dashboard_unlink_rfid_path(card_number: card.card_number)
-      expect(html.css("form[action='#{unlink_path}']").size).to eq(1)
+      forms = html.css("form[action^='#{staff_dashboard_unlink_rfid_path}']")
+      expect(forms.map { |form| sent_by(form) }).to eq([[staff_dashboard_unlink_rfid_path, card.card_number]])
       expect(link_forms).to be_empty
+    end
+
+    it "links the pressed card, and unregisters it again, with the number in no address" do
+      card = unlinked_card(reader, 1)
+      log_in!(create(:user, :staff, space: space))
+
+      get user_path(cardless.username)
+      press(link_forms.first)
+      expect(card.reload.user).to eq(cardless)
+
+      get user_path(cardless.username)
+      press(html.at_css("form[action='#{staff_dashboard_unlink_rfid_path}']"))
+      expect(cardless.reload.rfid).to be_nil
     end
 
     it "shows no card menu to a regular user" do
@@ -93,7 +118,7 @@ RSpec.describe "Unlinked card menu", type: :request do
     let(:carded) { create(:user, :regular_user, name: "Carded Person") }
 
     def result_link_actions
-      html.css("#table-js-search form[action^='/staff_dashboard/link_rfid']").map { |form| form["action"] }
+      html.css("#table-js-search form[action^='/staff_dashboard/link_rfid']").map { |form| sent_by(form) }
     end
 
     def row_for(user)
@@ -120,8 +145,8 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(response).to have_http_status(:ok)
       row = row_for(cardless)
       expect(row.at_css("#unlinked_card_menu_#{cardless.id}").text.strip).to eq("RFID card not set")
-      expect(row_link_forms(row).map { |form| form["action"] })
-        .to eq([link_path(cardless, here), link_path(cardless, elsewhere)])
+      expect(row_link_forms(row).map { |form| sent_by(form) })
+        .to eq([link_to_user(cardless, here), link_to_user(cardless, elsewhere)])
       expect(row_link_forms(row).map { |form| form.at_css("button").text }).to eq(
         ["Tapped at Makerspace 2 minutes ago", "Tapped at Brunsfield 1 minute ago"]
       )
@@ -187,7 +212,10 @@ RSpec.describe "Unlinked card menu", type: :request do
       get staff_dashboard_refresh_tables_path, headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(%(action="#{CGI.escapeHTML(link_path(cardless, here))}"))
+      sent = Nokogiri::HTML5.fragment(response.body).css("template").flat_map do |template|
+        template.css("form[action*='link_rfid']").to_a
+      end
+      expect(sent.map { |form| sent_by(form) }).to eq([link_to_user(cardless, here)])
       expect(response.body.scan("/staff_dashboard/link_rfid").size).to eq(1)
     end
 
@@ -200,7 +228,7 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(response).to have_http_status(:ok)
       results = html.css("#table-js-search tbody tr, #table-js-search > tr")
       expect(results.size).to eq(2)
-      expect(result_link_actions).to eq([link_path(cardless, here)])
+      expect(result_link_actions).to eq([link_to_user(cardless, here)])
       expect(html.at_css("#search_unlinked_card_menu_#{carded.id}")).to be_nil
       # the same person is in the table of the people inside, under the results
       expect(html.at_css("#signed-in-table #unlinked_card_menu_#{cardless.id}")).to be_present
@@ -225,7 +253,7 @@ RSpec.describe "Unlinked card menu", type: :request do
 
       get staff_dashboard_search_path(username: cardless.username)
 
-      expect(result_link_actions).to eq([link_path(cardless, here)])
+      expect(result_link_actions).to eq([link_to_user(cardless, here)])
     end
 
     it "sends a regular user away from the dashboard and its search without a menu" do

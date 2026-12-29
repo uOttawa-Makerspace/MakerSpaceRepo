@@ -44,7 +44,7 @@ RSpec.describe StoreRepeatRulesInTorontoTime do
     expect(records.map { |r| stored(r) }).to eq(cases.flat_map { |c| [c["toronto"], c["toronto"]] })
   end
 
-  it "keeps the meaning of every rewritten rule: the same start, feed text and Google lines" do
+  it "keeps the meaning of every rewritten rule: the same start, occurrences and Google lines" do
     records = cases.map { |c| event_with(c["utc"], Time.iso8601(c["start"])) }
     before_texts = records.map { |r| stored(r) }
     migrate(:up)
@@ -53,8 +53,9 @@ RSpec.describe StoreRepeatRulesInTorontoTime do
       # an edit writes the rule's own start again, so equal edits mean an equal start
       edit = ->(text) { RecurrenceRule.new(text, nil).without_occurrence(Time.utc(2030, 1, 1)) }
       expect(edit.call(new_text)).to eq(edit.call(old_text))
-      feed = ->(text) { RecurrenceRule.new(text, record.start_time).in_toronto_time }
-      expect(feed.call(new_text)).to eq(feed.call(old_text))
+      starts = record.start_time
+      occurrences = ->(text) { series_starts(text, starts, starts, starts + 1.year, 30) }
+      expect(occurrences.call(new_text)).to eq(occurrences.call(old_text))
       expect(new_text.lines.drop(1)).to eq(old_text.lines.drop(1))
     end
   end

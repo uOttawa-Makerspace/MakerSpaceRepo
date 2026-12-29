@@ -2,16 +2,16 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
+import { storedRule } from "../src/recurrence.js";
 import {
   fieldValue,
   instantToWall,
   startOfDay,
-  storedRule,
   wallEnd,
   wallFromCalendar,
   wallOfField,
   wallToInstant,
-} from "../src/recurrence.js";
+} from "../src/wall_time.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

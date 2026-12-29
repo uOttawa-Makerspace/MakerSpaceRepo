@@ -21,9 +21,11 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <%= form_tag(unflag_users_path, method: 'post') do %>
-          <%= hidden_field_tag :flagged_user, nil, value: @repo_user.id %>
-          <%= submit_tag 'Remove Flags', class: 'btn btn-danger' %>
+        <% if @repo_user.flags_removable_by?(current_user) %>
+          <%= form_tag(unflag_users_path, method: 'post') do %>
+            <%= hidden_field_tag :flagged_user, nil, value: @repo_user.id %>
+            <%= submit_tag 'Remove Flags', class: 'btn btn-danger' %>
+          <% end %>
         <% end %>
       </div>
     </div>

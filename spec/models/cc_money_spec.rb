@@ -304,9 +304,9 @@ RSpec.describe CcMoney, type: :model do
       expect(user.get_total_cc).to eq(10)
     end
 
-    it "destroying the user destroys their cc_moneys" do
+    it "keeps their cc_moneys when a destroy of the user is refused" do
       CcMoney.create!(user: user, cc: 10)
-      expect { user.destroy }.to change(CcMoney, :count).by(-1)
+      expect { user.destroy }.not_to change(CcMoney, :count)
     end
   end
 end
@@ -386,7 +386,7 @@ RSpec.describe CcMoney, "#correct_purchase_email", type: :model do
 
   it "keeps accounts with corrections from being hard-deleted, so no record is lost" do
     row.correct_purchase_email("right@example.com", by: admin)
-    expect { admin.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+    expect { User.transaction(requires_new: true) { admin.delete } }.to raise_error(ActiveRecord::InvalidForeignKey)
     expect(CcMoneyEmailCorrection.count).to eq(1)
     expect(User.unscoped.exists?(admin.id)).to be(true)
   end
@@ -432,7 +432,7 @@ RSpec.describe CcMoney, "#send_claim_email_to record", type: :model do
     expect { resend.update!(email: "x@example.com") }.to raise_error(ActiveRecord::ReadOnlyRecord)
     expect { resend.destroy }.to raise_error(ActiveRecord::ReadOnlyRecord)
     expect(row.destroy).to be(false)
-    expect { admin.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+    expect { User.transaction(requires_new: true) { admin.delete } }.to raise_error(ActiveRecord::InvalidForeignKey)
     expect(CcMoneyClaimEmailResend.count).to eq(1)
   end
 end

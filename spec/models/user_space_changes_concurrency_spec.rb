@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Real second connections, deterministic interleaving (see user_booking_access_concurrency_spec). Two admins
 # changing one staff member's spaces at once must each record only the spaces they changed.
-RSpec.describe User, "space changes recorded under concurrency", type: :model do
+RSpec.describe User, "space changes recorded under concurrency", type: :model,
+                                                              mutant_expression: "User#recording_space_changes" do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -14,6 +15,12 @@ RSpec.describe User, "space changes recorded under concurrency", type: :model do
   let!(:staff) { create(:user, :staff) }
   let!(:first_space) { create(:space) }
   let!(:second_space) { create(:space) }
+
+  # Another staff member of both spaces: the history of one member counts only their own rows.
+  before do
+    colleague = create(:user, :staff)
+    [first_space, second_space].each { |space| StaffSpace.create!(user: colleague, space: space) }
+  end
 
   after { delete_created_since_mark(StaffSpace, Space, User) }
 
@@ -74,7 +81,8 @@ RSpec.describe User, "space changes recorded under concurrency", type: :model do
     expect(results.grep(StandardError)).to be_empty
     expect(StaffSpace.where(user_id: staff.id).pluck(:space_id)).to contain_exactly(first_space.id, second_space.id)
     recorded = AdminChange.where(subject_id: staff.id).order(:id)
-                          .map { |change| [change.actor_id, change.details["added"].pluck("id")] }
-    expect(recorded).to contain_exactly([first_admin.id, [first_space.id]], [second_admin.id, [second_space.id]])
+                          .map { |c| [c.actor_id, *c.details.values_at("added", "removed").map { _1.pluck("id") }] }
+    expect(recorded).to contain_exactly([first_admin.id, [first_space.id], []],
+                                        [second_admin.id, [second_space.id], []])
   end
 end

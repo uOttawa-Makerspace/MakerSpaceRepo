@@ -75,6 +75,25 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
     expect(Certification.where(user_id: buyer.id)).to be_empty
   end
 
+  # The revoke reads the certification again under its lock, so a demotion under way keeps its reason, which a
+  # restore looks for.
+  it "keeps the reason of a demotion made at the same moment as the last revoke",
+     mutant_expression: ["OrderItem#revoke", "OrderItem#deactivate_badge"] do
+    certification = Certification.find_by!(user_id: buyer.id)
+    admin = create(:user, :admin)
+    items[1].revoke(staff)
+    demotion = lambda do
+      Certification.find(certification.id).update_standing!({ active: false, demotion_reason: "Unsafe" }, by: admin)
+    end
+
+    while_another_writes(demotion) { OrderItem.find(items[0].id).revoke(staff) }
+
+    stored = Certification.unscoped.find(certification.id)
+    expect(stored).to have_attributes(active: false, demotion_reason: "Unsafe", demotion_staff_id: admin.id)
+    stored.update_standing!({ active: true }, by: admin)
+    expect(buyer.reload).to have_attributes(flagged: false, flag_message: "")
+  end
+
   # The cancel holds the order row when the approval starts: the approval waits for it and then finds the order
   # cancelled.
   it "refuses an approval that arrives while the order is being cancelled",

@@ -91,7 +91,6 @@
 3	Admin::KeysController#create
 2	Admin::KeysController#deny_key_request
 1	Admin::KeysController#deposit_return_date_param
-7	Admin::KeysController#destroy
 15	Admin::KeysController#edit
 3	Admin::KeysController#failure_message
 5	Admin::KeysController#index
@@ -169,7 +168,7 @@
 2	Admin::SpacesController#update_keycode
 2	Admin::SpacesController#update_max_capacity
 2	Admin::SpacesController#update_name
-5	Admin::SpacesController#update_staff_needed_calendars
+2	Admin::SpacesController#update_staff_needed_calendars
 3	Admin::SpacesController#update_sub_space
 8	Admin::SpacesController#update_sub_space_limit
 5	Admin::TeamsController#add_member
@@ -399,10 +398,6 @@
 25	CalendarHelper#contrast_with_white
 13	CalendarHelper#generate_color_from_id
 8	CalendarHelper#hsl_to_rgb
-10	CalendarHelper#ics_feed
-3	CalendarHelper#ics_recurrence
-3	CalendarHelper#parse_ics_calendar
-1	CalendarHelper#toronto_iso
 6	CalendarTime#all_day?
 3	CalendarWindow#initialize
 1	CalendarWindow#records
@@ -682,7 +677,6 @@
 1	IcsFetcher.ip_literal?
 2	IcsFetcher.parse
 1	IcsFetcher.public_address
-1	IcsFetcher.request
 1	IcsFetcher.resolve
 3	IcsFetcher.unmap
 22	ImageVariants.at_size
@@ -1045,9 +1039,8 @@
 9	MakesController#make_params
 1	MakesController#photo_attributes
 1	MakesController#set_repository
-3	Membership#mark_paid_if_pending
+1	Membership#mark_paid_if_pending
 1	Membership#membership_title
-1	Membership.grant!
 4	Membership::Checkout#checkout_link
 4	Membership::Checkout#delete_stale_draft
 1	Membership::Checkout#reprice?
@@ -1060,7 +1053,7 @@
 2	Membership::DraftSweep#rerun_options
 2	Membership::DraftSweep#stored_drafts
 2	Membership::DuplicateCleanup#build_pair
-3	Membership::DuplicateClosure#restore
+2	Membership::DuplicateClosure#restore
 4	Membership::DuplicateRestore#closures
 3	Membership::DuplicateRestore#count
 1	Membership::Expiry#expire_if_stale
@@ -1367,7 +1360,6 @@
 3	RateLimitCounter.reset
 2	RecentlyViewed.parse
 2	RecurrenceRule#dialog_fields
-1	RecurrenceRule#in_wall_time
 1	RecurrenceRule#parts
 1	RecurrenceRule#start_line
 1	RecurrenceRule#with_time_from

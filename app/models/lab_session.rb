@@ -10,7 +10,7 @@ class LabSession < ApplicationRecord
   # Gets most recent active session for a user id
   # for all spaces. For a specific space scope it with .where(space_id:)
   # or null if user is not signed in anywhere
-  # NOTE users can be signed in to multiple spaces
+  # A sign in ends the user's visits in other spaces, but older rows can overlap, so
   # this returns a relation list. scope to a space or take 1
   scope :active_for_user,
         ->(user) { active.where(user: user) }
@@ -63,20 +63,69 @@ class LabSession < ApplicationRecord
   # How long a sign in lasts, whichever way it happened (dashboard, API, import, card tap).
   LENGTH = 6.hours
 
-  # Signs the user in to the space for LENGTH. Idempotent: a user who is already
-  # in the space keeps their session. The user's row is locked so two requests
-  # for one user run one after the other. Returns true when a session was
-  # created; raises when it cannot be saved.
+  # Signs the user in to the space for LENGTH. A person is in one space at a time: the sessions they have running
+  # in other spaces end, also when they were already in this one. Idempotent: a user who is already in the space
+  # keeps their session. Returns true when a session was created; raises when it cannot be saved.
   def self.sign_in(user, space, mac_address: nil)
+    created, left_space_ids = move_into(user, space, mac_address)
+    announce_departures(left_space_ids.index_with(user))
+    created
+  end
+
+  # sign_in for several users, telling each space they left once, however many left it. When one sign in raises,
+  # the spaces left by those before it are still told.
+  def self.sign_in_all(users, space)
+    departures = {}
+    users.each do |user|
+      _created, left_space_ids = move_into(user, space, nil)
+      left_space_ids.each { |space_id| departures[space_id] = user }
+    end
+  ensure
+    announce_departures(departures)
+  end
+
+  # One sign in, in a transaction that locks the user's row, so two requests for one user run one after the other.
+  # Returns whether a session was created, and the ids of the spaces left.
+  def self.move_into(user, space, mac_address)
     transaction do
       lock_user(user)
-      now = Time.zone.now
-      next false if active.where(user_id: user.id, space_id: space.id).exists?
-
-      create!(user_id: user.id, space_id: space.id, mac_address: mac_address, sign_in_time: now, sign_out_time: now + LENGTH)
-      true
+      left_space_ids = leave_other_spaces(user, space)
+      # The visits elsewhere have just ended, so one still running is in this space.
+      created = active.where(user: user).none?
+      if created
+        now = Time.current
+        create!(user_id: user.id, space_id: space.id, mac_address: mac_address, sign_in_time: now, sign_out_time: now + LENGTH)
+      end
+      [created, left_space_ids]
     end
   end
+  private_class_method :move_into
+
+  # Ends the user's active sessions outside this space. Returns the ids of the spaces they were in.
+  def self.leave_other_spaces(user, space)
+    elsewhere = where(user: user).where(arel_table[:space_id].is_distinct_from(space.id))
+    left_space_ids = elsewhere.active.pluck(:space_id)
+    end_active_sessions(elsewhere)
+    left_space_ids
+  end
+  private_class_method :leave_other_spaces
+
+  # Tells the dashboard of each space somebody left, as a card tap does, once the change is committed.
+  # +departures+ is { space id => a user who left it }.
+  def self.announce_departures(departures)
+    ActiveRecord.after_all_transactions_commit do
+      departures.each { |space_id, user| announce_departure(user, space_id) }
+    end
+  end
+  private_class_method :announce_departures
+
+  # A failed redraw is reported and never raised: the sign in is already saved.
+  def self.announce_departure(user, space_id)
+    StaffDashboardChannel.send_tap_out(user, space_id)
+  rescue StandardError => e
+    HandledError.report(e, source: "lab_session.announce_departures", space_id: space_id)
+  end
+  private_class_method :announce_departure
 
   # Ends every active session the user has in this space, and none in another
   # space. Idempotent. Returns the number of sessions ended.

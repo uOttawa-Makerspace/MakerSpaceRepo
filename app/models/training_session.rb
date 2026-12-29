@@ -241,7 +241,8 @@ class TrainingSession < ApplicationRecord
 
   def replace_roster(added, dropped, by)
     self.users = (users.to_a - dropped.to_a + added.to_a).uniq
-    dropped.filter_map do |user|
+    # Each deactivation locks its member's row until the whole change is stored, so they go in the house order.
+    dropped.in_lock_order.filter_map do |user|
       cert = certifications.find_by(user_id: user.id)
       user if cert && !cert.deactivate(by)
     end

@@ -65,9 +65,9 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
     )
   }.freeze
 
-  # What a stored rule looks like, line by line: what the forms and the series edits write, which the server and the
-  # browser's rrule.js both read (rrule.js refuses much that Ruby takes). No space, no empty part, capital letters,
-  # short numbers with no leading zero (a count of zero is left to the "never repeats" message).
+  # What a stored rule looks like, line by line: what the forms and the series edits write and the server reads. No
+  # space, no empty part, capital letters, short numbers with no leading zero (a count of zero is left to the
+  # "never repeats" message).
   DATE_OR_STAMP = "[1-9]\\d{7}(?:T\\d{6}Z?)?"
   CHECKED_PART = "INTERVAL=[1-9]\\d{0,3}|COUNT=[+-]?(?:0+|[1-9]\\d{0,5})|UNTIL=#{DATE_OR_STAMP}".freeze
   RRULE_PART = "(?:#{CHECKED_PART}|(?!INTERVAL=|COUNT=|UNTIL=)[A-Z]+=[A-Z0-9,+-]+)".freeze

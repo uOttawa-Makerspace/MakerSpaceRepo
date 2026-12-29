@@ -38,7 +38,7 @@ module User::UoengConcern
   end
 
   included do
-    has_one :uoeng_profile, dependent: :destroy
+    has_one :uoeng_profile # rubocop:disable Rails/HasManyOrHasOneDependent -- an account is never destroyed
 
     # Verify if user qualifies for a faculty membership. Returns the granted
     # membership, nil when the user is not engineering (any active faculty
@@ -93,15 +93,19 @@ module User::UoengConcern
 
     private
 
-    # An active grant ending at any time within the current term is kept as it is (grants saved before the term
-    # ended in Toronto end at 23:59:59 UTC on its last day). Otherwise find_or_create_by creates through
-    # create_or_find_by, so with the unique index on paid grants (user, tier, end date) two checks at once leave one
-    # membership: the one that loses finds the winner's row.
+    # The grant takes its turn on the member's row (without reloading the caller's user), so a payment made at the
+    # same moment starts after it. An active grant ending at any time within the current term is kept as it is
+    # (grants saved before the term ended in Toronto end at 23:59:59 UTC on its last day). Otherwise
+    # find_or_create_by creates through create_or_find_by, so with the unique index on paid grants (user, tier, end
+    # date) two writers that do not take turns still leave one membership: the one that loses finds the winner's row.
     def grant_faculty_membership(faculty_tier)
       term = Semester.current
       grants = memberships.active.where(membership_tier: faculty_tier)
-      grants.find_by(end_date: term.first_day.in_time_zone..term.end_of_term) ||
-        grants.find_or_create_by(status: :paid, end_date: term.end_of_term)
+      transaction do
+        locked_row.pick(:id)
+        grants.find_by(end_date: term.first_day.in_time_zone..term.end_of_term) ||
+          grants.find_or_create_by(status: :paid, end_date: term.end_of_term)
+      end
     end
 
     def revoke_faculty_memberships(faculty_tier, card_number:, space:)

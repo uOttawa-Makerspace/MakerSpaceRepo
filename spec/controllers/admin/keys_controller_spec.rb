@@ -202,23 +202,6 @@ RSpec.describe Admin::KeysController, type: :controller do
     end
   end
 
-  describe "destroy" do
-    context "admin" do
-      it "should destroy the key" do
-        user = create(:user, :admin)
-        session[:user_id] = user.id
-        session[:expires_at] = Time.zone.now + 10_000
-
-        space = create(:space)
-        key =
-          create(:key, :inventory_status, :regular_key_type, space_id: space.id)
-
-        delete :destroy, params: { id: key.id }
-        expect(flash[:notice]).to eq("Successfully deleted key.")
-      end
-    end
-  end
-
   describe "assign_key" do
     before(:each) do
       @admin = create(:user, :admin)

@@ -21,7 +21,7 @@ vi.mock("bootstrap", () => ({
 const { default: UnavailabilityForm } =
   await import("../../../app/javascript/controllers/unavailability_form_controller.js");
 const { instantToWall } =
-  await import("../../../app/javascript/src/recurrence.js");
+  await import("../../../app/javascript/src/wall_time.js");
 
 const $ = (id) => document.getElementById(id);
 const fire = (el, type, init) => el.dispatchEvent(new Event(type, init));

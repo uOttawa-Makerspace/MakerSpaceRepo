@@ -5,6 +5,7 @@
 # be cancelled by users if still under review
 class LockerRental < ApplicationRecord
   include Ownable
+  include DisplayUser
 
   include ApplicationHelper
   # Fetch checkout url via shopify
@@ -23,6 +24,7 @@ class LockerRental < ApplicationRecord
   # Never deleted with the rental: a payment is a financial record.
   has_many :locker_payments
   belongs_to :decided_by, class_name: 'User', optional: true
+  display_user_for :decided_by
   belongs_to :course_name, optional: true
 
   before_validation :set_cancellation_date, if: :cancelled?

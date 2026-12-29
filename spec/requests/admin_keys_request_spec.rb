@@ -39,7 +39,6 @@ RSpec.describe "Admin keys",
       requests: -> { get requests_admin_keys_path },
       create: -> { post admin_keys_path, params: { key: key_attrs } },
       update: -> { patch admin_key_path(key), params: { key: { additional_info: "x" } } },
-      destroy: -> { delete admin_key_path(key) },
       assign_key: -> { patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id }, deposit_amount: 20 } },
       revoke_key: -> { patch admin_key_revoke_key_path(key) },
       approve: -> { patch approve_key_request_admin_keys_path, params: { id: 1 } },
@@ -60,7 +59,6 @@ RSpec.describe "Admin keys",
     it "changes nothing when a staff member tries the write actions" do
       sign_in_as(:staff)
       expect { post admin_keys_path, params: { key: key_attrs } }.not_to change(Key, :count)
-      expect { delete admin_key_path(key) }.not_to change(Key, :count)
       expect { patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id }, deposit_amount: 20 } }.not_to change(KeyTransaction, :count)
       expect(key.reload.status).to eq("inventory")
     end
@@ -87,7 +85,7 @@ RSpec.describe "Admin keys",
 
     it "redirects every member action with an unknown id to the index with an alert" do
       [-> { get admin_key_path(0) }, -> { get edit_admin_key_path(0) }, -> { get admin_key_assign_path(0) },
-       -> { get admin_key_revoke_path(0) }, -> { get admin_key_history_path(0) }, -> { delete admin_key_path(0) }].each do |call|
+       -> { get admin_key_revoke_path(0) }, -> { get admin_key_history_path(0) }].each do |call|
         instance_exec(&call)
         expect(response).to redirect_to(admin_keys_path)
         expect(flash[:alert]).to eq("The key id was not found.")
@@ -227,32 +225,33 @@ RSpec.describe "Admin keys",
         expect(KeyTransaction.count).to eq(0)
       end
     end
+  end
 
-    it "refuses to delete a key with transactions, whether it is held or back in inventory" do
-      key.assign_to!(holder, { supervisor_id: supervisor.id }, 10)
+  describe "the key list", mutant_expression: "Admin::KeysController#index" do
+    before { sign_in_as(:admin) }
 
-      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
-      expect(response).to redirect_to(admin_keys_path)
-      expect(flash[:alert])
-        .to eq("The key was not deleted. This key has transactions and cannot be deleted. Revoke it if someone " \
-               "holds it, then mark it as lost, broken or unrecoverable instead.")
+    it "offers no Delete button, and no address deletes a key" do
+      get admin_keys_path
 
-      key.revoke!
-      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
+      expect(Nokogiri::HTML(response.body).css("table input[name='_method'][value='delete']")).to be_empty
+      expect { delete "/admin/keys/#{key.id}" }.not_to change(Key, :count)
+      expect(response).to have_http_status(:not_found)
     end
 
-    it "says in French that a key with transactions was not deleted" do
-      KeyTransaction.create!(user: holder, key: key, deposit_amount: 10)
+    it "shows the keys last changed first and offers the spaces by name" do
+      names = ["Zed room", "Attic"].map { |name| create(:space, name: name).name }
+      # Both in one table: keys of the same space and status.
+      newer = create(:key, :regular_key_type, :inventory_status, space: space, number: 13)
+      # Changing the one expected first also stores its row last, so the stored order is not the expected one.
+      newer.update!(updated_at: 1.day.from_now)
 
-      expect { delete admin_key_path(key, locale: "fr") }.not_to change(Key, :count)
-      expect(flash[:alert]).to eq("La clé n'a pas été supprimée. " \
-                                  "Cette clé a des transactions et ne peut pas être supprimée. Retirez-la si " \
-                                  "quelqu'un la détient, puis marquez-la plutôt comme perdue, brisée ou irrécupérable.")
-    end
+      get admin_keys_path
 
-    it "destroys a key that was never handed out" do
-      expect { delete admin_key_path(key) }.to change(Key, :count).by(-1)
-      expect(flash[:notice]).to eq("Successfully deleted key.")
+      page = Nokogiri::HTML(response.body)
+      links = page.css("table a[href]").map { |a| a["href"] }
+      expect(links.index(admin_key_path(newer))).to be < links.index(admin_key_path(key))
+      headings = page.css("h2[id^='held-']").map { |heading| heading["id"].delete_prefix("held-").tr("-", " ") }
+      expect(headings.index(names.last)).to be < headings.index(names.first)
     end
   end
 

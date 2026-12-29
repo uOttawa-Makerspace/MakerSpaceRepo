@@ -45,6 +45,7 @@
 "admin/events#create": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
 "admin/events#delete_drafts": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
 "admin/events#delete_with_scope": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"admin/events#drafts": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/events#json": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/events#publish": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
 "admin/events#update": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
@@ -78,7 +79,6 @@
 "admin/keys#assign_key": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#deny_key_request": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
-"admin/keys#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#edit": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#history": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/keys#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
@@ -554,12 +554,12 @@
 # users#new: sign-up is for guests: a signed-in user of any role is sent home (users_controller.rb:441)
 "users#new": { guest: allowed, regular_user: redirect, volunteer: redirect, staff: redirect, admin: redirect }
 "users#remove_avatar": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"users#remove_flag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"users#remove_flag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
 "users#resend_confirmation": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#search": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#send_confirmation": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "users#show": { guest: body_gated, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
-"users#unflag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"users#unflag": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
 "users#update": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "videos#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "videos#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }

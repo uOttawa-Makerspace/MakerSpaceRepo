@@ -25,7 +25,7 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
   # Pinned with an unknown space id (0) instead → 200 + empty payload.
   it "admin json for an unknown space id → 200 with an empty payload" do
     log_in!(admin)
-    get json_admin_events_path(id: 0)
+    get json_admin_events_path(id: 0), params: { start: "2027-04-01", end: "2027-04-02" }
     expect(response.status).to eq(200)
     expect(response.parsed_body).to eq([])
   end
@@ -36,7 +36,7 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
                            start_time: Time.utc(2027, 4, 1, 14, 0),
                            end_time: Time.utc(2027, 4, 1, 15, 0))
     log_in!(admin)
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: { start: "2027-04-01", end: "2027-04-02" }
     expect(response.status).to eq(200)
 
     body = response.parsed_body
@@ -57,15 +57,15 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
     )
   end
 
-  it "json drafts surface their draft state, rrule and the (Draft) title marker" do
+  it "json drafts surface their draft state, their repeat and the (Draft) title marker" do
     create(:event, :draft, :recurring, space: space, title: "Draft",
                                        created_by: admin)
     log_in!(admin)
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: { start: 1.day.ago.iso8601, end: 6.weeks.from_now.iso8601 }
     entry = response.parsed_body.first["events"].first
     expect(entry["title"]).to eq("✎ Draft")
     expect(entry["extendedProps"]["draft"]).to be(true)
-    expect(entry).to include("rrule")
+    expect(entry["extendedProps"]["series"]).to eq("frequency" => "WEEKLY", "weekdays" => ["MO"], "until" => nil)
     expect(entry["allDay"]).to be(false)
   end
 
@@ -90,19 +90,20 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
       log_in!(admin)
     end
 
-    it "sends the one-off events that overlap the range and the series that start before its end, rule included" do
+    it "sends the one-off events and the occurrences of the series that overlap the range" do
       get json_admin_events_path(id: space.id), params: { start: "2027-03-14T00:00:00", end: "2027-03-21T00:00:00" }
 
       expect(response.status).to eq(200)
       expect(titles).to contain_exactly("Inside", "Overnight", "Weekly")
       weekly = response.parsed_body.flat_map { |group| group["events"] }.find { |row| row["title"] == "Weekly" }
-      expect(weekly["rrule"]).to include("RRULE:FREQ=WEEKLY;BYDAY=MO")
+      expect(weekly.values_at("start", "end")).to eq(%w[2027-03-15T09:00:00-04:00 2027-03-15T10:00:00-04:00])
     end
 
-    it "sends every event without a range" do
+    it "refuses a request without a range, as the other feeds do" do
       get json_admin_events_path(id: space.id)
 
-      expect(titles).to contain_exactly("Inside", "Overnight", "Last week", "Next week", "Weekly", "Later weekly")
+      expect(response.status).to eq(400)
+      expect(response.parsed_body).to eq("error" => I18n.t("errors.calendar.window_invalid"))
     end
 
     it "answers 400 with the reason for a range it cannot read or one over 100 days" do
@@ -376,40 +377,80 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
     expect(Event.order(:id).last).to have_attributes(created_by_id: admin.id, updated_by_id: nil)
   end
 
-  it "delete_with_scope: non-recurring event simply destroyed" do
-    event = create(:event, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(event)
-    expect(flash[:notice]).to eq("Event deleted.")
-    expect(Event.find_by(id: event.id)).to be_nil
-  end
-
   it "copy: blank source range / target date flashes the fill-out-all-fields alert" do
     log_in!(admin)
     post copy_admin_events_path, params: { space_id: space.id }
     expect(flash[:alert]).to eq("Please fill out all fields before copying.")
   end
 
-  it "delete_with_scope single: a recurring event without a start_date is NOT deleted and flashes an alert" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "single" }
-    expect(flash[:alert]).to eq("Start date is required.")
-    expect(Event.exists?(recurring.id)).to be(true)
-  end
+  describe "delete_with_scope", mutant_expression: "Admin::EventsController#delete_with_scope" do
+    it "delete_with_scope: non-recurring event simply destroyed" do
+      event = create(:event, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(event)
+      expect(flash[:notice]).to eq("Event deleted.")
+      expect(Event.find_by(id: event.id)).to be_nil
+    end
 
-  it "delete_with_scope: unknown scope flashes error" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "bogus" }
-    expect(flash[:alert]).to eq("Invalid delete scope: bogus")
-  end
+    it "delete_with_scope single: a recurring event without a start_date is NOT deleted and flashes an alert" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "single" }
+      expect(flash[:alert]).to eq("Start date is required.")
+      expect(Event.exists?(recurring.id)).to be(true)
+    end
 
-  it "delete_with_scope: all scope nukes the series" do
-    recurring = create(:event, :recurring, space: space)
-    log_in!(admin)
-    delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
-    expect(flash[:notice]).to eq("Event series deleted.")
-    expect(Event.find_by(id: recurring.id)).to be_nil
+    %w[single following].each do |scope|
+      it "delete_with_scope #{scope}: a series whose repeat cannot be read is kept as it is, with an alert" do
+        recurring = create(:event, :recurring, space: space)
+        recurring.update_column(:recurrence_rule, "RRULE:FREQ=NOPE")
+        log_in!(admin)
+
+        opened = recurring.start_time.utc.iso8601
+        delete delete_with_scope_admin_event_path(recurring), params: { scope: scope, start_date: opened }
+
+        expect(response).to have_http_status(:redirect)
+        expect(flash[:alert]).to eq("Failed to update event: Recurrence rule #{RecurrenceRuleValidator::UNPARSEABLE}")
+        expect(recurring.reload.recurrence_rule).to eq("RRULE:FREQ=NOPE")
+      end
+    end
+
+    it "delete_with_scope all: a series whose repeat cannot be read is deleted whole" do
+      recurring = create(:event, :recurring, space: space)
+      recurring.update_column(:recurrence_rule, "RRULE:FREQ=NOPE")
+      log_in!(admin)
+
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
+
+      expect(flash[:notice]).to eq("Event series deleted.")
+      expect(Event).not_to exist(recurring.id)
+    end
+
+    it "delete_with_scope: unknown scope flashes error" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "bogus" }
+      expect(flash[:alert]).to eq("Invalid delete scope: bogus")
+    end
+
+    it "delete_with_scope: all scope nukes the series" do
+      recurring = create(:event, :recurring, space: space)
+      log_in!(admin)
+      delete delete_with_scope_admin_event_path(recurring), params: { scope: "all" }
+      expect(flash[:notice]).to eq("Event series deleted.")
+      expect(Event.find_by(id: recurring.id)).to be_nil
+    end
+
+    it "delete_with_scope single: a series the model refuses to save is kept, with its message" do
+      recurring = create(:event, :recurring, space: space)
+      recurring.update_column(:recurrence_rule, "RRULE:FREQ=HOURLY")
+      log_in!(admin)
+
+      delete delete_with_scope_admin_event_path(recurring),
+             params: { scope: "single", start_date: recurring.start_time.utc.iso8601 }
+
+      expect(flash[:alert]).to start_with("Failed to update event: Recurrence rule")
+      expect(recurring.reload.recurrence_rule).to eq("RRULE:FREQ=HOURLY")
+    end
   end
 end

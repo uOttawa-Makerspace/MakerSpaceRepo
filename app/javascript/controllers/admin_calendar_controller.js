@@ -1,49 +1,17 @@
-import { Controller } from "@hotwired/stimulus";
-import rrulePlugin from "@fullcalendar/rrule";
 import interactionPlugin from "@fullcalendar/interaction";
-import { rrulestr } from "rrule";
-import { Tooltip } from "bootstrap";
-
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
-import { applyEventBackground } from "../src/calendar_background.js";
-import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
-import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
+import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { replaceAddress } from "../src/calendar_address.js";
+import { draftQuestion } from "../src/draft_question.js";
+import { relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
-
-// Titles and descriptions come from imported calendars, so they are text, never markup.
-const escapeHtml = (text) =>
-  String(text).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        char
-      ],
-  );
-
-// A repeating row's rule as rrule.js writes it back, which is how the page has
-// always handed it to the calendar. The row of a rule it cannot read is drawn
-// once, at its own start: the calendar's plugin cannot read that rule either.
-export function readRule(row) {
-  if (!row.rrule) return row;
-  try {
-    return { ...row, rrule: rrulestr(row.rrule).toString() };
-  } catch (error) {
-    console.error("Error parsing rrule:", error, row.rrule);
-    const once = { ...row };
-    delete once.rrule;
-    delete once.duration;
-    return once;
-  }
-}
+import { requestJson } from "../src/request_error.js";
 
 // Stimulus defines the target and value accessors at runtime; this tells the
 // type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  calendarTarget: HTMLElement,
-  containerTarget: HTMLElement,
+const TypedController = /** @type {new () => CalendarFrameController & {
   dialogTarget: HTMLElement,
-  spinnerTarget: HTMLElement,
   publishDraftsTarget: HTMLElement,
   deleteDraftsTarget: HTMLElement,
   allStaffTarget: HTMLInputElement,
@@ -58,17 +26,15 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   eventsUrlValue: string,
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
-}} */ (/** @type {unknown} */ (Controller));
+  draftsUrlValue: string,
+}} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
 // calendars, each fetched for the range shown, filtered by the sidebar
 // checkboxes (which the address keeps), with each staff member's hours.
 export default class extends TypedController {
   static targets = [
-    "calendar",
-    "container",
     "dialog",
-    "spinner",
     "publishDrafts",
     "deleteDrafts",
     "allStaff",
@@ -85,33 +51,28 @@ export default class extends TypedController {
     eventsUrl: String,
     unavailabilitiesUrl: String,
     importedUrl: String,
+    draftsUrl: String,
   };
 
   connect() {
+    // the open drafts menu, and whether a feed of the calendar is loading
+    this.menu = null;
+    this.loading = false;
     this.paintFilters();
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
-    this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
-      rrulePlugin,
-      interactionPlugin,
-    );
-    this.containerTarget.style.display = "block";
-    this.spinnerTarget.style.display = "none";
-    this.calendar.render();
+    super.connect();
     // At once: the page asks for smooth scrolling, and a click aimed at the
     // sidebar while the page is still moving lands on whatever passes under it.
     window.scrollTo({
-      top: this.calendarTarget.offsetTop - 180,
+      top:
+        this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,
       behavior: "instant",
     });
   }
 
-  disconnect() {
-    this.calendar?.destroy();
-    this.calendar = null;
+  plugins() {
+    return [interactionPlugin];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -128,7 +89,7 @@ export default class extends TypedController {
     return rangeSource(
       "events",
       this.eventsUrlValue,
-      (groups) => groups.flatMap((group) => group.events).map(readRule),
+      (groups) => groups.flatMap((group) => group.events),
       (rows) => this.visibleEvents(rows),
     );
   }
@@ -179,11 +140,15 @@ export default class extends TypedController {
     );
   }
 
-  // The dialog saved or deleted: close it and ask the feeds again.
+  // The dialog saved or deleted: close it and ask the feeds again, and the
+  // server about the drafts of a menu opened meanwhile.
   saved() {
     closeSaved(this.dialogTarget);
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
+    if (!this.menu) return;
+    const { toggle: target, kind } = this.menu;
+    this.countDrafts({ target, params: { kind } });
   }
 
   toggleStaff({ target }) {
@@ -238,7 +203,8 @@ export default class extends TypedController {
 
   calendarOptions() {
     return {
-      initialView: "timeGridWeek",
+      ...super.calendarOptions(),
+      eventContent: (content) => nameOnly(content),
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
@@ -256,18 +222,22 @@ export default class extends TypedController {
           click: () => this.toggleWeekends(),
         },
       },
-      eventDidMount: (info) => this.decorate(info),
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
       eventsSet: (events) => this.showHours(events),
-      eventSources: [...this.edited, this.importedSource()],
+      eventSources: [...this.edited, this.importedSource()].map((source) => ({
+        ...source,
+        ...this.failureHandlers(source.id),
+      })),
     };
   }
 
   toggleWeekends() {
     const weekends = !this.calendar.getOption("weekends");
     this.calendar.setOption("weekends", weekends);
+    // The range changed with the option, and FullCalendar asks no feed for that.
+    this.calendar.refetchEvents();
     relabel(
       this.calendar,
       "toggleWeekends",
@@ -275,19 +245,114 @@ export default class extends TypedController {
     );
   }
 
-  // Fades the event in, gives it a tooltip and the staff colours.
-  decorate(info) {
-    requestAnimationFrame(() => info.el.classList.add("fade-in"));
-    const { description } = info.event.extendedProps;
-    new Tooltip(info.el, {
-      title:
-        escapeHtml(info.event.title) +
-        (description ? `<br><i>${escapeHtml(description)}</i>` : ""),
-      html: true,
+  // Says, in the menu of a drafts button as it opens, how many drafts it will
+  // act on and how many of those are not on screen. The server is asked each
+  // time: the page may not hold every draft, or be up to date. An answer, or a
+  // failure, for a menu since closed or opened again is dropped.
+  async countDrafts({ target, params: { kind } }) {
+    const form = target.closest("form");
+    const menu = (this.menu = {
+      toggle: target,
+      kind,
+      ids: null,
+      question: form.querySelector("[data-question]"),
+      confirm: form.querySelector("[type=submit]"),
     });
-    applyEventBackground(info.el, info.event.extendedProps.background);
+    this.writeQuestion();
+    try {
+      const ids = (await this.draftsOf(form))[kind];
+      if (menu !== this.menu) return;
+      menu.ids = ids;
+      this.writeQuestion();
+    } catch (error) {
+      console.error(error);
+      if (menu !== this.menu) return;
+      this.menu = null;
+      menu.question.textContent = this.texts.draftQuestion.failed;
+    }
+  }
+
+  forgetQuestion({ target }) {
+    if (this.menu?.toggle === target) this.menu = null;
+  }
+
+  // While a feed loads, FullCalendar leaves the earlier events drawn, so what
+  // is on screen is not known until it has finished.
+  setLoading(isLoading) {
+    super.setLoading(isLoading);
+    this.loading = isLoading;
+    // FullCalendar 6.1.20 calls this before it redraws, in the same call.
+    queueMicrotask(() => this.writeQuestion());
+  }
+
+  // The sentence of the open menu. The button that acts is offered only with a
+  // sentence that counts at least one draft.
+  writeQuestion() {
+    if (!this.menu) return;
+    const { kind, ids, question, confirm } = this.menu;
+    const words = this.texts.draftQuestion;
+    const known = ids !== null && !this.loading;
+    confirm.hidden = !known || ids.length === 0;
+    question.textContent = known
+      ? draftQuestion(
+          ids.length,
+          this.offScreen(ids),
+          { ...words[kind], hidden: words.hidden },
+          this.element.ownerDocument.documentElement.lang || undefined,
+        )
+      : words.counting;
+  }
+
+  // The drafts of the dates the form will send.
+  draftsOf(form) {
+    const range = new URLSearchParams(
+      ["view_start_date", "view_end_date"].map((name) => [
+        name,
+        form.querySelector(`[name=${name}]`).value,
+      ]),
+    );
+    return requestJson(
+      `${this.draftsUrlValue}?${range}`,
+      { headers: { Accept: "application/json" } },
+      { requireBody: true },
+    );
+  }
+
+  // How many of these events the calendar has drawn nothing for.
+  offScreen(ids) {
+    const drawn = new Set(
+      [...this.calendarTarget.querySelectorAll("[data-event-id]")].map(
+        (el) => /** @type {HTMLElement} */ (el).dataset.eventId,
+      ),
+    );
+    return ids.filter((id) => !drawn.has(id)).length;
+  }
+
+  // An unavailability is faded and its tooltip says when; any other event
+  // takes the frame's colours.
+  decorate(info) {
+    this.markDrawn(info);
+    if (isUnavailability(info.event)) {
+      fadeUnavailability(info);
+      this.addTooltip(info, withTime(info.timeText, info.event.title));
+    } else {
+      super.decorate(info);
+      this.addTooltip(info);
+    }
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
+    }
+  }
+
+  // Names a draft on its element, which offScreen looks for. Only rows of the
+  // events feed: an imported calendar picks its own ids.
+  markDrawn({ el, event, isMirror }) {
+    if (
+      !isMirror &&
+      event.source?.id === "events" &&
+      event.extendedProps.draft
+    ) {
+      el.dataset.eventId = event.id;
     }
   }
 
@@ -301,25 +366,61 @@ export default class extends TypedController {
   }
 
   // Each staff member's hours in the events shown that lie within the view, to
-  // a tenth of an hour in the page's language.
+  // a tenth of an hour in the page's language. An event's hours are its real
+  // length, as the feed sends it: its times on the calendar are clock faces,
+  // which skip or repeat an hour on the nights the clocks change.
   showHours(events) {
     const { activeStart, activeEnd } = this.calendar.view;
+    // FullCalendar drops an end that is no later than the start on the Toronto
+    // clock (an hour from the first 1:30 of the night the clocks go back): such
+    // an event is within the view when its start is.
     const shown = events.filter(
-      (event) => event.start >= activeStart && event.end <= activeEnd,
+      (event) =>
+        event.start >= activeStart && (event.end ?? event.start) <= activeEnd,
     );
     const locale = this.element.ownerDocument.documentElement.lang || undefined;
     this.hoursTargets.forEach((badge) => {
-      const time = shown
+      const total = shown
         .filter((event) =>
           event.extendedProps.assignedUsers?.some(
             (user) => String(user.id) === badge.dataset.userId,
           ),
         )
-        .reduce((sum, { start, end }) => sum + (end - start), 0);
-      const hours = (Math.round(time / 360000) / 10).toLocaleString(locale);
+        .reduce((sum, event) => sum + event.extendedProps.hours, 0);
+      // in whole seconds first, so that the floating sum of 1.45 rounds up
+      const tenths = Math.round(Math.round(total * 3600) / 360);
+      const hours = (tenths / 10).toLocaleString(locale);
       badge.textContent = this.texts.hours.replace("{hours}", hours);
     });
   }
+}
+
+const isUnavailability = (event) => Boolean(event.extendedProps.staffName);
+
+// FullCalendar's words for an event's hours are empty for a whole day.
+const withTime = (timeText, text) => [timeText, text].filter(Boolean).join(" ");
+
+// What an unavailability shows: the staff member's name, after the time in
+// month view, where the strip's place does not tell it. The time and whole
+// title stay for screen readers, and in the tooltip. Any other event is drawn
+// as usual.
+function nameOnly({ event, timeText, view }) {
+  if (!isUnavailability(event)) return true;
+  const { staffName } = event.extendedProps;
+  const shown = document.createElement("div");
+  shown.className = "fc-event-title";
+  shown.setAttribute("aria-hidden", "true");
+  shown.textContent =
+    view.type === "dayGridMonth" ? withTime(timeText, staffName) : staffName;
+  const whole = document.createElement("span");
+  whole.className = "visually-hidden";
+  whole.textContent = withTime(timeText, event.title);
+  return { domNodes: [shown, whole] };
+}
+
+// Fades an unavailability into the page, in either theme.
+function fadeUnavailability({ el, event }) {
+  el.style.backgroundColor = `color-mix(in srgb, ${event.backgroundColor} 30%, var(--bs-body-bg))`;
 }
 
 // An unavailability row (an occurrence the server expanded) in its staff
@@ -329,6 +430,10 @@ function unavailabilityRow(member, row) {
   return {
     ...row,
     color: member.color,
-    extendedProps: { ...row.extendedProps, userId: member.id },
+    extendedProps: {
+      ...row.extendedProps,
+      userId: member.id,
+      staffName: member.name,
+    },
   };
 }

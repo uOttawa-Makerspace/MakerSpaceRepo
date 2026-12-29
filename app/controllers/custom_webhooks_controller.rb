@@ -48,7 +48,17 @@ class CustomWebhooksController < ApplicationController
   # Raised only to be reported (Rails.error.report).
   class OrderWithoutId < StandardError; end
 
+  # The buyer's e-mail is a top-level field of an order.
+  BUYER_EMAIL = /\Aemail\z/
+
   private
+
+  # Rails writes the parameters to the log before any callback runs, so the filter for the buyer's e-mail is added here.
+  def process_action(*)
+    filters = request.get_header("action_dispatch.parameter_filter")
+    request.set_header("action_dispatch.parameter_filter", [*filters, BUYER_EMAIL])
+    super
+  end
 
   # 1. No webhook secret configured (production/staging without the credential): the app boots, but every request
   #    is refused with 503 and reported. 503 (not 401) because it is OUR misconfiguration, and Shopify retries non-2xx

@@ -18,6 +18,11 @@ module PageCrawl
     # The calendar feeds answer for the range the calendar shows, as FullCalendar sends it (Toronto wall time).
     "/staff/unavailabilities/json" => ->(_w) { { params: PageCrawl::RequestOptions.calendar_week } },
     "/admin/calendar/unavailabilities_json/:id" => ->(_w) { { params: PageCrawl::RequestOptions.calendar_week } },
+    # What the draft buttons ask about, for the dates of the shown week.
+    "/admin/events/drafts/:id" => lambda { |_w|
+      week = PageCrawl::RequestOptions.calendar_week
+      { params: { view_start_date: week[:start], view_end_date: week[:end] } }
+    },
     # The event dialog's staff ranking: the instants of the planned times and the repeat rule as stored.
     "/admin/calendar/staff_conflicts" => lambda { |w|
       start = Time.current.in_time_zone(RecurrenceRule::ZONE).beginning_of_week.change(hour: 10)

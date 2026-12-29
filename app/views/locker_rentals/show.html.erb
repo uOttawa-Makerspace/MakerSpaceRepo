@@ -143,10 +143,10 @@ end
                         <% end %>
                     </span>
                 </li>
-                <% if @locker_rental.decided_by %>
+                <% if (approver = @locker_rental.display_decided_by) %>
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><%= t('lockers.approved_by') %></span>
-                        <%= link_to @locker_rental.decided_by.name, user_url(@locker_rental.decided_by.username) %>
+                        <span><%= viewer_user_label(approver) { staff_user_link(approver) } %></span>
                     </li>
                 <% end %>
                 <% if @locker_rental.owned_until %>

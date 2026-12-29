@@ -886,6 +886,7 @@ RSpec.describe "Users profile (HTTP contract)",
 
   describe "flags (staff moderation)",
     mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag",
+                        "UsersController#remove_flags_of",
                         "Flaggable*"] do
     it "staff can flag, appending messages" do
       login!(staff)

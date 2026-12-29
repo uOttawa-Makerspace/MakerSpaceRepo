@@ -20,7 +20,7 @@ RSpec.describe AddUniqueCaptainIndexToTeamMemberships do
     team_ids = [team.id, clean_team.id]
     TeamMembership.where(team_id: team_ids).delete_all
     Team.where(id: team_ids).delete_all
-    users.each(&:destroy)
+    User.unscoped.where(id: users.map(&:id)).delete_all
     migrate(:up) unless found
   end
 

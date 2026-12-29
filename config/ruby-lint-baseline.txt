@@ -634,7 +634,6 @@
 4	app/models/user.rb	Naming/PredicatePrefix
 1	app/models/user.rb	Rails/Blank
 2	app/models/user.rb	Rails/HasAndBelongsToMany
-28	app/models/user.rb	Rails/HasManyOrHasOneDependent
 2	app/models/user.rb	Rails/InverseOf
 7	app/models/user.rb	Rails/SkipsModelValidations
 2	app/models/user/training_progress.rb	Layout/LineLength
@@ -1056,9 +1055,6 @@
 1	spec/factories/users.rb	Rails/FilePath
 1	spec/factories/users.rb	Style/FormatString
 1	spec/helpers/announcements_helper_spec.rb	Layout/LineLength
-14	spec/helpers/calendar_helper_ics_dst_spec.rb	Layout/LineLength
-1	spec/helpers/calendar_helper_ics_dst_spec.rb	Metrics/AbcSize
-1	spec/helpers/calendar_helper_ics_dst_spec.rb	Rails/IndexWith
 39	spec/helpers/calendar_helper_spec.rb	Layout/LineLength
 3	spec/helpers/calendar_helper_spec.rb	Lint/UnusedBlockArgument
 2	spec/helpers/calendar_helper_spec.rb	Style/StringConcatenation
@@ -1503,7 +1499,7 @@
 2	spec/requests/calendar_dialog_request_spec.rb	Metrics/AbcSize
 3	spec/requests/calendar_dst_request_spec.rb	Layout/LineLength
 1	spec/requests/calendar_dst_request_spec.rb	Metrics/ParameterLists
-14	spec/requests/calendar_rrule_feed_dst_request_spec.rb	Layout/LineLength
+14	spec/requests/calendar_series_feed_dst_request_spec.rb	Layout/LineLength
 24	spec/requests/calendar_zone_round_trip_request_spec.rb	Layout/LineLength
 1	spec/requests/calendar_zone_round_trip_request_spec.rb	Rails/TimeZone
 2	spec/requests/cc_wallet_race_spec.rb	Layout/LineLength
