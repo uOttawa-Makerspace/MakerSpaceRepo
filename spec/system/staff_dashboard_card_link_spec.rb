@@ -19,16 +19,13 @@ RSpec.describe "Linking a card from the staff dashboard", type: :system do
     allow_any_instance_of(Turbo::StreamsChannel).to receive(:subscribed) { |channel| channel.send(:reject) }
   end
 
-  # The highest point of the open menu, counting a pointer drawn above it, against the bottom of its button.
-  def open_menu_top_and_button_bottom(button_id)
+  def open_menu_edges_and_pointer(button_id)
     page.evaluate_script(<<~JS, button_id)
       (() => {
         const button = document.getElementById(arguments[0]);
         const menu = document.querySelector(`[aria-labelledby="${arguments[0]}"]`);
-        const pointer = getComputedStyle(menu, "::before");
-        const menuTop = menu.getBoundingClientRect().top;
-        const top = pointer.content === "none" || pointer.display === "none" ? menuTop : menuTop + parseFloat(pointer.top);
-        return [top, button.getBoundingClientRect().bottom];
+        return [menu.getBoundingClientRect().top, button.getBoundingClientRect().bottom,
+                getComputedStyle(menu, "::before").content];
       })()
     JS
   end
@@ -39,8 +36,9 @@ RSpec.describe "Linking a card from the staff dashboard", type: :system do
     find("##{button_id}").click
     expect(page).to have_css("[aria-labelledby='#{button_id}'].show[data-popper-placement='bottom-start']")
 
-    menu_top, button_bottom = open_menu_top_and_button_bottom(button_id)
+    menu_top, button_bottom, pointer = open_menu_edges_and_pointer(button_id)
     expect(menu_top).to be >= button_bottom
+    expect(pointer).to eq("none")
   end
 
   it "links the chosen card to the user and drops the menu from their row" do
