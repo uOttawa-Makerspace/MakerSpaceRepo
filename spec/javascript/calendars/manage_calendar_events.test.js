@@ -482,6 +482,43 @@ describe("form behaviour", () => {
   });
 });
 
+describe("the end of a repeat", () => {
+  const change = (id, value) => {
+    $(id).value = value;
+    fire($(id), "change", { bubbles: true });
+  };
+  const messageHidden = () => $("until_error").classList.contains("d-none");
+
+  async function newDailyRepeat() {
+    await open();
+    await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
+    change("recurrence_frequency", "DAILY");
+  }
+
+  it("may be set before the day opened of a series being edited", async () => {
+    await newDailyRepeat();
+    // what eventClick notes of a series it filled
+    $("keep_series_repeat").dataset.filled = "DAILY||";
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect(messageHidden()).toBe(true);
+  });
+
+  it("holds Save back for a new repeat before its start, with the message tied to the field", async () => {
+    await newDailyRepeat();
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(true);
+    expect(messageHidden()).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-describedby")).toBe(
+      "until_error",
+    );
+
+    change("recurrence_until", "2027-03-17");
+    expect($("save_button").disabled).toBe(false);
+    expect($("recurrence_until").hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
 describe("submit", () => {
   async function ready() {
     await open();

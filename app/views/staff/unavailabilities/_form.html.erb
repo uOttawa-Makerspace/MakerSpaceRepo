@@ -21,7 +21,7 @@
                         </div>
                         <div class="col">
                             <%= f.label :end_time, "End Time", for: "end_time_field", class: "form-label" %>
-                            <%= f.datetime_local_field :end_time, class: "form-control", id: "end_time_field", disabled: false, data: { unavailability_form_target: "endTime", action: "change->unavailability-form#validateTimeRange" } %>
+                            <%= f.datetime_local_field :end_time, class: "form-control", id: "end_time_field", disabled: false, data: { unavailability_form_target: "endTime", action: "change->unavailability-form#validateSchedule" } %>
                         </div>
                     </div>
 
@@ -30,7 +30,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Repeats</label>
+                        <label class="form-label" for="recurrence_frequency">Repeats</label>
                         <select id="recurrence_frequency" class="form-select" data-unavailability-form-target="frequency" data-action="change->unavailability-form#frequencyChanged">
                             <option value="">Does not repeat</option>
                             <option value="DAILY">Daily</option>
@@ -41,8 +41,10 @@
 
                     <div id="recurrence_options" style="display: none;" data-unavailability-form-target="options">
                         <div class="mb-3">
-                            <label class="form-label">Ends (Leave blank for never)</label>
-                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#warnWithoutWeekday">
+                            <label class="form-label" for="recurrence_until">Ends (Leave blank for never)</label>
+                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#repeatChanged">
+                            <%= render(AlertComponent.new(kind: :danger, role: "alert", id: "until_error", class: "d-none mt-2",
+                                                          data: { "unavailability-form-target": "untilError" })) { t("calendar_dialog.ends_before_start") } %>
                         </div>
 
                         <div id="weekly_options" class="mb-3" style="display: none;" data-unavailability-form-target="weeklyOptions">
@@ -50,7 +52,7 @@
                             <div class="d-flex gap-2">
                                 <% %w[SU MO TU WE TH FR SA].each do |day| %>
                                     <span>
-                                        <input class="form-check-input dayCheckbox" type="checkbox" value="<%= day %>" id="day_<%= day %>" data-unavailability-form-target="dayCheckbox" data-action="change->unavailability-form#warnWithoutWeekday">
+                                        <input class="form-check-input dayCheckbox" type="checkbox" value="<%= day %>" id="day_<%= day %>" data-unavailability-form-target="dayCheckbox" data-action="change->unavailability-form#repeatChanged">
                                         <label class="form-check-label" for="day_<%= day %>"><%= day %></label>
                                     </span>
                                 <% end %>

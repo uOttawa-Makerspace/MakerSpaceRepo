@@ -16,6 +16,7 @@ class StaffUnavailability < ApplicationRecord
   validate :start_time_must_be_before_end_time
   validates :recurrence_rule, recurrence_rule: true, if: :will_save_change_to_recurrence_rule?
   validate :weekly_frequency_must_contain_days
+  validate :repeat_must_have_a_day, if: :will_save_change_to_recurrence_rule?
 
   # Takes the occurrence starting at `excluded` out of this series and saves `attributes` as a one-off entry of the same
   # user in its place. Both happen or neither does; a refusal raises RecordInvalid for the record that was refused.

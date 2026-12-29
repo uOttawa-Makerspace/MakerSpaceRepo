@@ -49,6 +49,27 @@ RSpec.describe "Staff unavailabilities page", type: :system do
                                   recurrence_rule: "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T235959Z")
   end
 
+  describe "a repeat that ends before it starts" do
+    it "says so at the end date, holds Save back, and saves once the date is right", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+
+      find_field("Ends (Leave blank for never)").set(Date.new(2027, 3, 16))
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save", disabled: true)
+
+      find("#recurrence_until").set(Date.new(2027, 3, 17))
+      expect(page).to have_no_css("#until_error")
+      within("#unavailabilityModal") { click_button "Save" }
+      expect_flash("Unavailability created.")
+      expect(StaffUnavailability.sole.recurrence_rule).to include("UNTIL=20270318T035959Z")
+    end
+  end
+
   describe "the calendar" do
     it "shows only the signed-in staff member's unavailabilities", js: true, skip_bullet: true do
       create(:staff_unavailability, user: staff, title: "Lecture",

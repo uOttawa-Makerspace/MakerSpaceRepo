@@ -13,6 +13,7 @@ RSpec.describe "Calendar dialog answers",
     "Admin::CalendarController*",
     "Staff::UnavailabilitiesController*",
     "CalendarDialog*",
+    "ScheduleValidations*",
   ] do
   include SpacesSpecHelpers
 
@@ -615,6 +616,81 @@ RSpec.describe "Calendar dialog answers",
         expect_refusal(I18n.t("admin_events.start_date_required"))
         expect(stored(record).title).to eq("Kept")
       end
+    end
+  end
+
+  describe "a repeat that ends before it starts" do
+    let(:message) { 'The repeat has no day between its start and its "Ends" date.' }
+
+    # A repeat from Thursday 1 April 2027, 10:00 UTC.
+    def repeat(until_date, weekday: nil)
+      frequency = weekday ? "WEEKLY;BYDAY=#{weekday}" : "DAILY"
+      "DTSTART:20270401T100000Z\nRRULE:FREQ=#{frequency};UNTIL=#{until_date}T235959Z"
+    end
+
+    def unavailability_params(rule)
+      { staff_unavailability: { title: "Class", utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00",
+                                recurrence_rule: rule } }
+    end
+
+    { "that ends the day before it starts" => ["20270331", nil],
+      "whose only weekday comes after its end" => ["20270402", "MO"] }.each do |what, (until_date, weekday)|
+      it "refuses a new one #{what}, on both calendars" do
+        rule = repeat(until_date, weekday: weekday)
+
+        posted = event_params.deep_merge(event: { recurrence_rule: rule })
+        expect { post admin_events_path, params: posted, headers: turbo }.not_to change(Event, :count)
+        expect_refusal(message)
+        expect { post staff_unavailabilities_path, params: unavailability_params(rule), headers: turbo }
+          .not_to change(StaffUnavailability, :count)
+        expect_refusal(message)
+      end
+    end
+
+    it "saves one that ends on the day it starts" do
+      posted = event_params.deep_merge(event: { recurrence_rule: repeat("20270401") })
+
+      post admin_events_path, params: posted, headers: turbo
+
+      expect_stream("Event created successfully.")
+    end
+
+    it "refuses it when a single entry is made to repeat" do
+      event = create(:event, space: space, created_by: admin)
+      unavailability = create(:staff_unavailability, user: admin)
+
+      patch admin_event_path(event), params: event_params.deep_merge(event: { recurrence_rule: repeat("20270331") }),
+                                     headers: turbo
+      expect_refusal(message)
+      patch staff_unavailability_path(unavailability), params: unavailability_params(repeat("20270331")), headers: turbo
+      expect_refusal(message)
+
+      expect([event.reload.recurrence_rule, unavailability.reload.recurrence_rule]).to all(be_blank)
+    end
+
+    it "refuses an end set before the first day of a series by Update all events, and keeps the repeat" do
+      same_days = series.slice(:start_time, :end_time, :recurrence_rule).symbolize_keys
+      unavailability = create(:staff_unavailability, user: admin, **same_days)
+      posted = "DTSTART:20270405T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270402T235959Z"
+      times = { utc_start_time: "2027-04-12T14:00:00Z", utc_end_time: "2027-04-12T15:00:00Z", recurrence_rule: posted }
+
+      saves = { series => [admin_event_path(series), { event: event_params[:event].merge(times) }],
+                unavailability => [staff_unavailability_path(unavailability), { staff_unavailability: times }] }
+      saves.each do |record, (path, sent)|
+        stored = record.recurrence_rule
+        patch path, params: sent.merge(update_scope: "all"), headers: turbo
+
+        expect_refusal(message)
+        expect(record.reload.recurrence_rule).to eq(stored)
+      end
+    end
+
+    it "says so in French" do
+      posted = event_params.deep_merge(event: { recurrence_rule: repeat("20270331") })
+
+      post admin_events_path(locale: "fr"), params: posted, headers: turbo
+
+      expect_refusal("La répétition ne contient aucun jour entre son début et sa date de fin.")
     end
   end
 

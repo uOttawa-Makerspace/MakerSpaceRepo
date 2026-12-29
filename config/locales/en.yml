@@ -277,6 +277,7 @@ en:
         inclusion: "Selection is not valid."
   calendar_dialog:
     person_locked: "The person of an unavailability cannot be changed, so nothing was saved."
+    ends_before_start: '"Ends" is before the start. Choose a later date, or leave it blank.'
   admin_events:
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."

@@ -51,6 +51,7 @@ class Event < ApplicationRecord
   validate :start_time_must_be_before_end_time
   validates :recurrence_rule, recurrence_rule: true, if: :check_recurrence_rule?
   validate :weekly_frequency_must_contain_days
+  validate :repeat_must_have_a_day, if: :will_save_change_to_recurrence_rule?
 
   # The repeat rule is checked when it changes and when a draft is published (not when an event goes back to draft), so a
   # stored rule that is no longer valid cannot go live but does not block other edits.

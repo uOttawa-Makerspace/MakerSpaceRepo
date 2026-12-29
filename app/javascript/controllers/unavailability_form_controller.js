@@ -2,7 +2,12 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
-import { repeatShown, storedRule } from "../src/recurrence.js";
+import { markWrong } from "../src/calendar_dialog.js";
+import {
+  newRepeatEndsBeforeStart,
+  repeatShown,
+  storedRule,
+} from "../src/recurrence.js";
 import {
   fieldValue,
   instantToWall,
@@ -43,6 +48,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   frequencyTarget: HTMLSelectElement,
   optionsTarget: HTMLElement,
   untilTarget: HTMLInputElement,
+  untilErrorTarget: HTMLElement,
   weeklyOptionsTarget: HTMLElement,
   dayCheckboxTargets: HTMLInputElement[],
   dayFreqErrorTarget: HTMLElement,
@@ -82,6 +88,7 @@ export default class extends TypedController {
     "frequency",
     "options",
     "until",
+    "untilError",
     "weeklyOptions",
     "dayCheckbox",
     "dayFreqError",
@@ -223,12 +230,18 @@ export default class extends TypedController {
   // Form events
   // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
-  validateTimeRange() {
-    const valid =
+  validateSchedule() {
+    const timesValid =
       wallOfField(this.startTimeTarget.value) <
       wallOfField(this.endTimeTarget.value);
-    this.timeErrorTarget.classList.toggle("d-none", valid);
-    this.enableSave(valid);
+    this.timeErrorTarget.classList.toggle("d-none", timesValid);
+    const untilWrong = newRepeatEndsBeforeStart(
+      this.repeatFields,
+      wallOfField(this.startTimeTarget.value),
+      this.filledRepeat,
+    );
+    markWrong(this.untilTarget, this.untilErrorTarget, untilWrong);
+    this.enableSave(timesValid && !untilWrong);
   }
 
   // The repeat fields, as recurrence.js reads them.
@@ -247,7 +260,7 @@ export default class extends TypedController {
 
   startChanged() {
     if (this.allDayTarget.checked) this.snapToAllDay();
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   snapToAllDay() {
@@ -271,7 +284,7 @@ export default class extends TypedController {
       const start = wallToInstant(wallOfField(this.startTimeTarget.value));
       this.endTimeTarget.value = fieldValue(instantToWall(start + HOUR_MS));
     }
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   frequencyChanged() {
@@ -280,6 +293,7 @@ export default class extends TypedController {
     this.dayFreqErrorTarget.classList.add("d-none");
     // A weekly repeat starts on the weekday of the start
     this.tickOnly(this.weekly ? this.startWeekday : null);
+    this.validateSchedule();
   }
 
   get weekly() {
@@ -298,9 +312,11 @@ export default class extends TypedController {
     });
   }
 
-  warnWithoutWeekday() {
+  // After the repeat's end or days changed.
+  repeatChanged() {
     const none = this.dayCheckboxTargets.every((checkbox) => !checkbox.checked);
     this.dayFreqErrorTarget.classList.toggle("d-none", !none);
+    this.validateSchedule();
   }
 
   // A click inside the update menu must not close the dropdown.
@@ -323,6 +339,7 @@ export default class extends TypedController {
     this.allDayTarget.checked = false;
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");
+    markWrong(this.untilTarget, this.untilErrorTarget, false);
     this.enableSave(true);
     // close the recurrence options
     showIf(this.optionsTarget, false);
@@ -344,7 +361,7 @@ export default class extends TypedController {
       this.endTimeTarget.value = fieldValue(nextHour + HOUR_MS);
     }
 
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   // Before form submission, send the instants of the Toronto times

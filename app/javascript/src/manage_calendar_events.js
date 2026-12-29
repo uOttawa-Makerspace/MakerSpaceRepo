@@ -1,10 +1,15 @@
 import { Collapse } from "bootstrap";
 import { RRule } from "rrule";
 
+import { markWrong } from "./calendar_dialog.js";
 import { addEventClick, repeatFields, timesShown } from "./calendar_helper";
 import { EventStaff } from "./event_staff";
 import { onPageLoad } from "./on_page";
-import { repeatShown, storedRule } from "./recurrence";
+import {
+  newRepeatEndsBeforeStart,
+  repeatShown,
+  storedRule,
+} from "./recurrence";
 import {
   fieldValue,
   instantToWall,
@@ -56,14 +61,21 @@ onPageLoad("#eventModal", () => {
   const options = container.querySelector("#recurrence_options");
   const weeklyOptions = container.querySelector("#weekly_options");
   const ruleField = container.querySelector("#recurrence_rule_field");
+  // Sent with a series, to keep its stored repeat while the fields are as filled
+  const keepRepeat = /** @type {HTMLInputElement} */ (
+    document.getElementById("keep_series_repeat")
+  );
 
   // Time selection
   const allDayCheckbox = document.getElementById("all_day_checkbox");
-  const startTimeField = document.getElementById("start_time_field");
+  const startTimeField = /** @type {HTMLInputElement} */ (
+    document.getElementById("start_time_field")
+  );
   const endTimeField = document.getElementById("end_time_field");
 
   // Other stuffs
   const timeError = document.getElementById("time_error");
+  const untilError = document.getElementById("until_error");
   const dayFreqError = document.getElementById("day_freq_error");
   const saveButton = document.getElementById("save_button");
   const radios = document.querySelectorAll("#update_dropdown_items *");
@@ -78,14 +90,16 @@ onPageLoad("#eventModal", () => {
   const endsAfterStart = () =>
     wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
 
-  // Sent with a series, to keep its stored repeat while the fields are as filled
-  const keepRepeat = /** @type {HTMLInputElement} */ (
-    document.getElementById("keep_series_repeat")
-  );
-
-  function validateTimeRange() {
-    const valid = endsAfterStart();
-    timeError.classList.toggle("d-none", valid);
+  function validateSchedule() {
+    const timesValid = endsAfterStart();
+    timeError.classList.toggle("d-none", timesValid);
+    const untilWrong = newRepeatEndsBeforeStart(
+      fields,
+      wallOfField(startTimeField.value),
+      keepRepeat.dataset.filled,
+    );
+    markWrong(untilInput, untilError, untilWrong);
+    const valid = timesValid && !untilWrong;
     saveButton.disabled = !valid;
     saveButton.classList.toggle("disabled", !valid);
   }
@@ -152,9 +166,9 @@ onPageLoad("#eventModal", () => {
     staff.rank(query, (answered) => classList.toggle("d-none", answered));
   }
 
-  // The times changed: the rule starts with them, and other staff may be free.
-  function timesChanged() {
-    validateTimeRange();
+  // The times or the repeat changed: the rule follows, and other staff may be free.
+  function scheduleChanged() {
+    validateSchedule();
     buildRule();
     rankStaff();
   }
@@ -185,7 +199,7 @@ onPageLoad("#eventModal", () => {
       const start = wallToInstant(wallOfField(startTimeField.value));
       endTimeField.value = fieldValue(instantToWall(start + HOUR_MS));
     }
-    timesChanged();
+    scheduleChanged();
   });
 
   // Auto-set end time when start time changes
@@ -193,11 +207,11 @@ onPageLoad("#eventModal", () => {
     if (allDayCheckbox.checked) {
       snapToAllDay();
     }
-    timesChanged();
+    scheduleChanged();
   });
 
   // Validate when end time changes manually
-  endTimeField.addEventListener("change", timesChanged);
+  endTimeField.addEventListener("change", scheduleChanged);
 
   // Manage when frequency changes
   frequency.addEventListener("change", () => {
@@ -209,8 +223,7 @@ onPageLoad("#eventModal", () => {
     // Only the start's weekday ticked for weekly, no day otherwise
     clearWeekdays();
     if (freq === "WEEKLY") tickWeekday(wallOfField(startTimeField.value));
-    buildRule();
-    rankStaff();
+    scheduleChanged();
   });
 
   // Manage when the until date or checkboxes change
@@ -218,8 +231,7 @@ onPageLoad("#eventModal", () => {
     el.addEventListener("change", () => {
       const noDay = dayCheckboxes.every((checkbox) => !checkbox.checked);
       dayFreqError.classList.toggle("d-none", !noDay);
-      buildRule();
-      rankStaff();
+      scheduleChanged();
     });
   });
 
@@ -263,6 +275,7 @@ onPageLoad("#eventModal", () => {
     addEventClick();
     modal.querySelector("#calendar_dialog_alert").replaceChildren();
     timeError.classList.add("d-none");
+    markWrong(untilInput, untilError, false);
     saveButton.disabled = false;
     saveButton.classList.remove("disabled");
     // close accordion
@@ -286,7 +299,7 @@ onPageLoad("#eventModal", () => {
       endTimeField.value = fieldValue(nextHour + HOUR_MS);
     }
 
-    validateTimeRange();
+    validateSchedule();
     staff = new EventStaff(document.getElementById("staff_select"));
     rankStaff();
   });

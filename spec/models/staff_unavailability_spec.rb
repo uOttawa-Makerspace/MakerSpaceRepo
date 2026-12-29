@@ -15,7 +15,7 @@ RSpec.describe StaffUnavailability, type: :model do
   it { should validate_presence_of(:end_time) }
 
   it "requires start before end (equal is invalid too)",
-     mutant_expression: "StaffUnavailability#start_time_must_be_before_end_time" do
+     mutant_expression: "ScheduleValidations#start_time_must_be_before_end_time" do
     record = build_one(end_time: start_time)
     expect(record).not_to be_valid
     expect(record.errors[:start_time]).to eq(["must be before the end time"])
@@ -294,7 +294,8 @@ RSpec.describe StaffUnavailability, ".absences_during", type: :model do
   end
 end
 
-RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type: :model do
+RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type: :model,
+  mutant_expression: "ScheduleValidations#start_time_must_be_before_end_time" do
   it "says nothing about the order when either time is missing, which is reported as missing instead" do
     [[nil, Time.utc(2027, 3, 1, 15)], [Time.utc(2027, 3, 1, 15), nil], [nil, nil]].each do |start_time, end_time|
       record = build(:staff_unavailability, start_time: start_time, end_time: end_time)

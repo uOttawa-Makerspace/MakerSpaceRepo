@@ -569,8 +569,6 @@
 2	Event#feed_assignees
 3	Event#feed_recurrence
 3	Event#feed_row
-2	Event#start_time_must_be_before_end_time
-1	Event#weekly_frequency_must_contain_days
 5	Event.destroy_drafts!
 1	Event.preload_title_trainings
 2	Event.publish_drafts
@@ -1536,6 +1534,8 @@
 5	SamlIdpController#sign_in_error_message
 5	SamlIdpController#user_for_submit
 5	SamlIdpController#valid_saml_request?
+2	ScheduleValidations#start_time_must_be_before_end_time
+1	ScheduleValidations#weekly_frequency_must_contain_days
 1	SchemaDrift::ColumnOrder.columns
 35	ScormAssetBody#each
 1	ScormAssetBody#read
@@ -1776,8 +1776,6 @@
 14	StaffSpacesController#bulk_add_users
 1	StaffUnavailability#expand
 2	StaffUnavailability#feed_rows
-2	StaffUnavailability#start_time_must_be_before_end_time
-1	StaffUnavailability#weekly_frequency_must_contain_days
 5	StaffUnavailability.absences_in
 14	StaticPagesController#cached_feed
 3	StaticPagesController#cached_makerstore_links

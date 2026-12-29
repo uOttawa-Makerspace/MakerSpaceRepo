@@ -307,6 +307,7 @@ fr:
         inclusion: "Sélection non valide."
   calendar_dialog:
     person_locked: "La personne d'une indisponibilité ne peut pas être changée : rien n'a été enregistré."
+    ends_before_start: "La date de fin précède le début. Choisissez une date plus tardive ou laissez-la vide."
   admin_events:
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."

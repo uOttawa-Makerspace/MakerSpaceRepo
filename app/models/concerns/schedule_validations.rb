@@ -16,4 +16,20 @@ module ScheduleValidations
 
     errors.add(:recurrence_rule, :weekly_needs_days)
   end
+
+  # A repeat that is being set has to make at least one day: one that ends before it starts would be stored and drawn
+  # nowhere. What the recurrence validator says of a rule comes first.
+  def repeat_must_have_a_day
+    return if recurrence_rule.blank? || errors.include?(:recurrence_rule) || start_time.blank? || end_time.blank?
+
+    errors.add(:base, I18n.t("errors.calendar.rule_without_days")) unless leaves_a_day?(recurrence_rule)
+  end
+
+  # Whether `rule` still makes a day of this series. One that cannot be expanded is left to its validation.
+  def leaves_a_day?(rule)
+    starts_at = start_time.in_time_zone(RecurrenceRule::ZONE)
+    RecurringSeries.new(rule: rule, starts_at: starts_at, ends_at: end_time).any_occurrence?
+  rescue *RecurringSeries::UNREADABLE_RULE
+    true
+  end
 end

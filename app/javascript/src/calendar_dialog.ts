@@ -12,3 +12,15 @@ export function closeSaved(dialog: HTMLElement) {
       once: true,
     });
 }
+
+// Shows or hides the message under a field; while shown it describes the field.
+export function markWrong(
+  field: HTMLElement,
+  message: HTMLElement,
+  wrong: boolean,
+) {
+  message.classList.toggle("d-none", !wrong);
+  field.setAttribute("aria-invalid", String(wrong));
+  if (wrong) field.setAttribute("aria-describedby", message.id);
+  else field.removeAttribute("aria-describedby");
+}

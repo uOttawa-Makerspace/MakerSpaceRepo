@@ -51,6 +51,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="recurrence_until">Ends (Leave blank for never)</label>
                             <input type="date" id="recurrence_until" class="form-control">
+                            <%= render(AlertComponent.new(kind: :danger, role: "alert", id: "until_error", class: "d-none mt-2")) { t("calendar_dialog.ends_before_start") } %>
                         </div>
 
                         <div id="weekly_options" class="mb-3" style="display: none;">

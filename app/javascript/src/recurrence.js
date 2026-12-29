@@ -1,6 +1,7 @@
 import { RRule } from "rrule";
 
 import {
+  dateValue,
   endOfDateInstant,
   instantToWall,
   wallToInstant,
@@ -29,6 +30,21 @@ export const repeatShown = ({ frequency, days, until }) =>
     days.filter((day) => day.checked).map((day) => day.value),
     until.value,
   ].join("|");
+
+/*
+ * Whether a new repeat ends before its first day, the day of the start. A
+ * series being edited (`filled`) may end before the day opened: only the
+ * server knows its first day.
+ */
+export const newRepeatEndsBeforeStart = (
+  { frequency, until },
+  startWall,
+  filled,
+) =>
+  !filled &&
+  frequency.value !== "" &&
+  until.value !== "" &&
+  until.value < dateValue(startWall);
 
 /*
  * A repeat rule as it is stored: the start as Toronto wall-clock time

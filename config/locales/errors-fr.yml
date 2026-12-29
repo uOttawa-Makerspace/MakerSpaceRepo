@@ -8,6 +8,7 @@ fr:
       color_not_saved: "La couleur du personnel n'a pas pu être enregistrée."
       rule_one_line: "contient plus d'une ligne RRULE. Utilisez une seule règle de répétition."
       rule_never_repeats: "ne se répète jamais : aucune date ne correspond à cette règle (par exemple le 30 février). Modifiez les jours ou les mois."
+      rule_without_days: "La répétition ne contient aucun jour entre son début et sa date de fin. Choisissez une date plus tardive ou d'autres jours, ou laissez la date de fin vide."
       window_invalid: "Les dates demandées pour le calendrier ne sont pas valides : indiquez un début et une fin, la fin après le début."
       window_too_long: "Le calendrier peut afficher au plus %{days} jours à la fois."
     generic:

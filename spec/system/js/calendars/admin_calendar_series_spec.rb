@@ -380,6 +380,29 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "a repeat that ends before it starts" do
+    it "says so at the end date, holds Save back, and saves once the date is right", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+      select "Daily", from: "Repeats"
+
+      find_field("Ends (Leave blank for never)").set(Date.new(2027, 4, 12))
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save Draft", disabled: true)
+
+      find("#recurrence_until").set(Date.new(2027, 4, 13))
+      expect(page).to have_no_css("#until_error")
+      click_button "Save Draft"
+      expect_flash("Event created successfully.")
+      expect(Event.sole.recurrence_rule).to include("UNTIL=20270414T035959Z")
+    end
+  end
+
   describe "deleting from the first day on" do
     it "deletes the whole series and says so", js: true, skip_bullet: true do
       weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])

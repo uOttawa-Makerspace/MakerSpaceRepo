@@ -349,6 +349,38 @@ describe("keeping the series' own times", () => {
   });
 });
 
+describe("the end of a repeat", () => {
+  const change = (id, value) => {
+    $(id).value = value;
+    fire($(id), "change", { bubbles: true });
+  };
+  const messageHidden = () => $("until_error").classList.contains("d-none");
+
+  it("may be set before the day opened of a series being edited", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect(messageHidden()).toBe(true);
+  });
+
+  it("holds Save back for a new repeat before its start, with the message tied to the field", () => {
+    controller().openForEdit(entry());
+    change("recurrence_frequency", "DAILY");
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(true);
+    expect(messageHidden()).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-describedby")).toBe(
+      "until_error",
+    );
+    expect($("recurrence_until").getAttribute("aria-invalid")).toBe("true");
+
+    change("recurrence_until", "2099-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect($("recurrence_until").hasAttribute("aria-describedby")).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-invalid")).toBe("false");
+  });
+});
+
 describe("openForEdit", () => {
   it("opens the modal in edit mode against the unavailability URL", () => {
     controller().openForEdit(entry());

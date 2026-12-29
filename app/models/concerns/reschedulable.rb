@@ -94,14 +94,6 @@ module Reschedulable
     true
   end
 
-  # Whether `rule` still makes a day of this series. One that cannot be expanded is left to its validation.
-  def leaves_a_day?(rule)
-    starts_at = start_time.in_time_zone(RecurrenceRule::ZONE)
-    RecurringSeries.new(rule: rule, starts_at: starts_at, ends_at: end_time).any_occurrence?
-  rescue *RecurringSeries::UNREADABLE_RULE
-    true
-  end
-
   # The end of a series that now starts at `start`: at the posted end's clock time. A start the series' first date
   # skips (2:15 on 14 March) has moved on an hour, so the end then keeps the posted length.
   def series_end(start, posted_start, posted_end)

@@ -24,6 +24,7 @@ export const EVENT_MODAL_HTML = `
     </select>
     <div id="recurrence_options" style="display: none;">
       <input type="date" id="recurrence_until">
+        <div id="until_error" class="d-none"></div>
       <div id="weekly_options" style="display: none;">
         ${["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
           .map(
@@ -94,7 +95,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
     <input type="hidden" name="_method" value="patch" disabled ${T("methodField")}>
     <input type="checkbox" id="all_day_checkbox" ${T("allDay")} ${A("change->unavailability-form#allDayChanged")}>
     <input type="datetime-local" id="start_time_field" ${T("startTime")} ${A("change->unavailability-form#startChanged")}>
-    <input type="datetime-local" id="end_time_field" ${T("endTime")} ${A("change->unavailability-form#validateTimeRange")}>
+    <input type="datetime-local" id="end_time_field" ${T("endTime")} ${A("change->unavailability-form#validateSchedule")}>
     <div id="time_error" class="d-none" ${T("timeError")}></div>
     <select id="recurrence_frequency" ${T("frequency")} ${A("change->unavailability-form#frequencyChanged")}>
       <option value="">Does not repeat</option>
@@ -103,12 +104,13 @@ export const UNAVAILABILITY_MODAL_HTML = `
       <option value="MONTHLY">Monthly</option>
     </select>
     <div id="recurrence_options" style="display: none;" ${T("options")}>
-      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#warnWithoutWeekday")}>
+      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#repeatChanged")}>
+      <div id="until_error" class="d-none" ${T("untilError")}></div>
       <div id="weekly_options" style="display: none;" ${T("weeklyOptions")}>
         ${["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
           .map(
             (d) =>
-              `<input class="dayCheckbox" type="checkbox" value="${d}" id="day_${d}" ${T("dayCheckbox")} ${A("change->unavailability-form#warnWithoutWeekday")}>`,
+              `<input class="dayCheckbox" type="checkbox" value="${d}" id="day_${d}" ${T("dayCheckbox")} ${A("change->unavailability-form#repeatChanged")}>`,
           )
           .join("")}
         <div id="day_freq_error" class="d-none" ${T("dayFreqError")}></div>
