@@ -1,41 +1,34 @@
-if (document.getElementById("search_bar")) {
-  document
-    .getElementById("search_bar")
-    .addEventListener("keyup", function (event) {
-      event.preventDefault();
-      let query = document.getElementById("search_bar").value;
-      if (query == "") {
-        let url = "/badges";
-        fetch(url, {
-          method: "GET",
-          // the index.js.erb fragment is only served to same-origin XHR
-          headers: {
-            Accept: "*/*",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-        })
-          .then((response) => response.text())
-          .then((data) => {
-            document.getElementsByClassName("badge_list")[0].innerHTML = data;
-          });
-      }
-      if (query.length > 2 || query == ".") {
-        let url = "/badges?search=" + query;
-        fetch(url, {
-          method: "GET",
-          // the index.js.erb fragment is only served to same-origin XHR
-          headers: {
-            Accept: "*/*",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-        })
-          .then((response) => response.text())
-          .then((data) => {
-            document.getElementsByClassName("badge_list")[0].innerHTML = data;
-          });
-      }
-    });
+import { latestOnly } from "../src/latest_only.js";
+import { reportFailure, requestText } from "../src/request_error.js";
+
+// A search is sent for every key: a slow answer may not replace a newer one.
+const latest = latestOnly();
+
+// Draws the badges matching the text, all of them for an empty one. A refused
+// search leaves the list as it was.
+function showBadges(query) {
+  const path = query
+    ? `/badges?search=${encodeURIComponent(query)}`
+    : "/badges";
+  // the index.js.erb fragment is only served to same-origin XHR
+  latest(
+    requestText(path, {
+      headers: { Accept: "*/*", "X-Requested-With": "XMLHttpRequest" },
+    }),
+  )
+    .then((html) => {
+      document.getElementsByClassName("badge_list")[0].innerHTML = html;
+    })
+    .catch(reportFailure);
 }
+
+document
+  .getElementById("search_bar")
+  ?.addEventListener("keyup", function (event) {
+    event.preventDefault();
+    const query = /** @type {HTMLInputElement} */ (this).value;
+    if (query === "" || query.length > 2 || query === ".") showBadges(query);
+  });
 
 document
   .querySelector("#add-to-linkedin")

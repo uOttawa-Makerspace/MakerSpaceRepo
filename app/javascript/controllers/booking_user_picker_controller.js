@@ -1,12 +1,13 @@
 import { Controller } from "@hotwired/stimulus";
 
 import { remoteUserSearch } from "../src/remote_user_search.js";
+import { reportFailure, requestJson } from "../src/request_error.js";
 import { newTomSelect } from "../src/tom_select.js";
 
 // The admin user picker. The server does the matching (name or username, at least `minLength`
 // characters), and the list always obeys one rule: it holds only the server's answer for exactly the text
 // now in the box, and nothing when that text is shorter than the minimum.
-//  - an answer is accepted only if its query is still the text in the box, and the response is OK;
+//  - an answer is accepted only if its query is still the text in the box; a failed one is said in a toast;
 //  - whenever the text differs from the answered query (typing, or Tom Select itself emptying the box on
 //    selection, close or clear) the options are dropped before anything is shown.
 // `score` always 1 keeps Tom Select from filtering the server's matches again by name.
@@ -19,9 +20,12 @@ function userPicker(select) {
     minLength,
     current: (picker) => picker.inputValue(),
     request: (query) =>
-      fetch(`/sub_space_booking/users?query=${encodeURIComponent(query)}`).then(
-        (r) => (r.ok ? r.json() : null),
+      requestJson(
+        `/sub_space_booking/users?query=${encodeURIComponent(query)}`,
+        undefined,
+        { requireBody: true },
       ),
+    onError: reportFailure,
     offer(people, query) {
       answeredQuery = query;
       return people;

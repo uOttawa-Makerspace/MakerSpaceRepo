@@ -29,8 +29,10 @@ const formHtml = ({ scorm = false } = {}) => `
       <div class="image-item"><button type="button" id="rm-image" data-action="learning-module-form#removeImage"></button></div>
       <div class="video-item"><button type="button" id="rm-video" data-action="learning-module-form#removeVideo"></button></div>
       <div id="rows"><div class="input-group" id="row">
+        <input type="hidden" name="photos[]" value="">
         <input type="file" id="learning_module_photos">
-        <button type="button" id="new-photo-input" data-action="learning-module-form#addPhoto"><i class="fa fa-plus"></i></button>
+        <button type="button" id="new-photo-input"
+                data-remove-label="Remove"><i class="fa fa-plus"></i></button>
       </div></div>
     </fieldset>
     <fieldset id="scorm-section" data-learning-module-form-target="scormSection"></fieldset>
@@ -53,6 +55,8 @@ describe("photo rows", () => {
     expect(rows).toHaveLength(2);
     const added = rows[1].querySelector("button");
     expect(added.id).toBe("");
+    expect(rows[1].querySelector('input[type="file"]').className).toBe("");
+    expect(added.getAttribute("aria-label")).toBe("Remove");
     expect(added.className).toBe("btn btn-danger");
     expect(added.querySelector("i").className).toBe("fa-solid fa-trash-can");
     await settle();

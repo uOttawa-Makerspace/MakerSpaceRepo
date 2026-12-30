@@ -35,7 +35,7 @@ function header(response, name) {
   return response.headers?.get(name) ?? "";
 }
 
-// Sends the request and reads the whole answer: { ok, contentType, text, requestId }. When the request or the
+// Sends the request and reads the whole answer: { ok, redirected, contentType, text, requestId }. When the request or the
 // reading of its body fails (server unreachable, connection dropped), throws a RequestFailed carrying
 // `networkText` (the page's translated text unless given).
 /**
@@ -52,6 +52,7 @@ export async function requestResult(
     const response = await fetch(input, init);
     return {
       ok: response.ok,
+      redirected: response.redirected,
       contentType: header(response, "content-type"),
       requestId: header(response, "X-Request-Id"),
       text: await response.text(),
@@ -91,7 +92,8 @@ export async function requestJson(
   throw new RequestFailed(resultError(result, fallback));
 }
 
-// Sends the request and returns the answer's text. A failed answer throws a RequestFailed with the reason to show.
+// Sends the request and returns the answer's text. A failed answer throws a RequestFailed with the reason to show,
+// and so does a redirected one: a redirect followed to the sign-in page or another page is not the text asked for.
 /**
  * @param {RequestInfo | URL} input
  * @param {RequestInit} [init]
@@ -99,6 +101,7 @@ export async function requestJson(
  */
 export async function requestText(input, init, options = {}) {
   const result = await requestResult(input, init, options.networkText);
+  if (result.redirected) throw new RequestFailed(pageText("requestRedirected"));
   if (!result.ok)
     throw new RequestFailed(resultError(result, options.fallback));
   return result.text;

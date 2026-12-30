@@ -1,11 +1,17 @@
 class QuickAccessLinksController < SessionsController
   before_action :check_user
 
-  # Only admins, and only on their own links. Every refusal is one redirect.
+  # Only admins, and only on their own links.
   def check_user
+    # the header's pin of an ended session is told to sign in
+    return signed_in if request.format.json? && !signed_in?
     return if current_user.admin? && own_link_or_none?
 
-    redirect_to root_path, notice: "You can't do that"
+    refusal = "You can't do that"
+    respond_to do |format|
+      format.html { redirect_to root_path, notice: refusal }
+      format.json { render json: { error: refusal }, status: :forbidden }
+    end
   end
 
   def own_link_or_none?
@@ -23,9 +29,7 @@ class QuickAccessLinksController < SessionsController
       # no response to trigger default reload
       # redirect_back fallback_location: root_path
     else
-      redirect_back fallback_location: root_path,
-                    alert:
-                      validation_message(qal, "failed_saves.quick_access_link")
+      refuse_pin(validation_message(qal, "failed_saves.quick_access_link"))
     end
   end
 
@@ -51,5 +55,15 @@ class QuickAccessLinksController < SessionsController
     # The bar of a refused form names the page to come back to, because that form's own address answers no visit.
     form_page = safe_back_to
     form_page ? redirect_to(form_page) : redirect_back(fallback_location: root_path)
+  end
+
+  private
+
+  # The pin of the header asks for JSON and says the reason where it was pressed; a form is sent back with it.
+  def refuse_pin(reason)
+    respond_to do |format|
+      format.html { redirect_back fallback_location: root_path, alert: reason }
+      format.json { render json: { error: reason }, status: :unprocessable_content }
+    end
   end
 end

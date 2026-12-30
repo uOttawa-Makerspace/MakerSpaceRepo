@@ -12,10 +12,9 @@ import {
   wallFromString,
   wallOfField,
   wallToInstant,
+  DAY_MS,
+  HOUR_MS,
 } from "./wall_time";
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 function addEventButton() {
   return /** @type {HTMLButtonElement} */ (
@@ -215,14 +214,6 @@ onPageLoad("#eventModal", () => {
     radio.addEventListener("click", (e) => {
       e.stopPropagation(); // Stop the dropdown from closing
     });
-  });
-
-  // Handle training options
-  const eventTypeSelect = document.getElementById("event_type_select");
-  const trainingFields = document.getElementById("training-fields");
-  eventTypeSelect.addEventListener("change", () => {
-    trainingFields.style.display =
-      eventTypeSelect.value === "training" ? "" : "none";
   });
 
   // Confirm before modal exit

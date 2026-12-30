@@ -1,6 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
 import { Modal } from "bootstrap";
 
+import { latestOnly } from "../src/latest_only.js";
+import { reportFailure, requestText } from "../src/request_error.js";
+
 export default class extends Controller {
   static targets = ["id", "title"];
 
@@ -10,13 +13,10 @@ export default class extends Controller {
   modal = null;
   title = null;
   bootstrapModal = null;
+  latest = latestOnly();
 
   openModal(event) {
-    this.setCoHostContent(event.currentTarget.dataset);
-    this.open();
-  }
-
-  setCoHostContent(data) {
+    const data = event.currentTarget.dataset;
     this.id = data.id;
     this.title = data.title;
     this.url = data.url;
@@ -31,17 +31,28 @@ export default class extends Controller {
         (titleTarget) => (titleTarget.innerText = data.title),
       );
     }
+    this.open();
   }
 
+  // The dialog opens only with the page it asked for; a refusal is said instead.
   async open() {
     const body = document.getElementById(`${this.name}-body`);
     body.innerHTML = ""; // clear previous content
-    // Marked as a background request, so a refused fragment is answered 403, not redirected to a whole page.
-    const html = await fetch(this.url, {
-      headers: { "X-Requested-With": "XMLHttpRequest" },
-    }).then((r) => r.text());
-    const fragment = document.createRange().createContextualFragment(html);
-    body.appendChild(fragment);
+    let html;
+    try {
+      // Marked as a background request, so a refused fragment is answered 403, not redirected to a whole page.
+      // Of two quick presses, only the last one's page goes into the dialog.
+      html = await this.latest(
+        requestText(this.url, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        }),
+      );
+    } catch (error) {
+      reportFailure(error);
+      return;
+    }
+    body.innerHTML = "";
+    body.appendChild(document.createRange().createContextualFragment(html));
 
     // Create and show native Bootstrap modal instance
     this.bootstrapModal = Modal.getOrCreateInstance(this.modal);

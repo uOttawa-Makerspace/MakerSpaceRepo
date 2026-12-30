@@ -1,46 +1,47 @@
 /* Common helper attributes for form elements */
 
-document.addEventListener("turbo:load", function () {
-  // Hide and show fields based on checked value of button
+/**
+ * @param {string | undefined} selector
+ * @param {boolean} hidden
+ */
+function setHidden(selector, hidden) {
+  if (!selector) return;
+  document.querySelectorAll(selector).forEach((target) => {
+    /** @type {HTMLElement} */ (target).hidden = hidden;
+  });
+}
+
+// data-show shows what it names while its control is checked, data-hide hides
+// it.
+function bindVisibility() {
   /** @type {NodeListOf<HTMLInputElement>} */ (
-    document.querySelectorAll("[data-toggles]")
-  ).forEach((optionElement) => {
-    // When a button changes value
-    optionElement.addEventListener("change", function () {
-      // Get all elements to hide if checked
-      document
-        .querySelectorAll(optionElement.dataset.toggles)
-        .forEach((target) => {
-          target.toggleAttribute("hidden", !optionElement.checked);
-        });
+    document.querySelectorAll("[data-show], [data-hide]")
+  ).forEach((option) => {
+    option.addEventListener("change", () => {
+      setHidden(option.dataset.show, !option.checked);
+      setHidden(option.dataset.hide, option.checked);
     });
-
-    optionElement.dispatchEvent(new Event("change"));
   });
+}
 
-  document.querySelectorAll("[data-show]").forEach((optionElement) => {
-    optionElement.addEventListener("change", function () {
-      document
-        .querySelectorAll(optionElement.dataset.show)
-        .forEach((target) => {
-          target.hidden = !optionElement.checked;
-        });
-    });
+// Each control says what it says when the page loads, once all are listened
+// to: a browser that restores a form sends no change. The unpicked ones speak
+// first, so the picked one has the last word on an element that several name.
+function announceControls() {
+  const controls = /** @type {HTMLInputElement[]} */ ([
+    ...new Set(
+      ["show", "hide", "disable-on-select", "enable-on-select"].flatMap(
+        (rule) => [...document.querySelectorAll(`[data-${rule}]`)],
+      ),
+    ),
+  ]);
+  controls
+    .sort((a, b) => Number(a.checked) - Number(b.checked))
+    .forEach((control) => control.dispatchEvent(new Event("change")));
+}
 
-    optionElement.dispatchEvent(new Event("change"));
-  });
-
-  document.querySelectorAll("[data-hide]").forEach((optionElement) => {
-    optionElement.addEventListener("change", function () {
-      document
-        .querySelectorAll(optionElement.dataset.hide)
-        .forEach((target) => {
-          target.hidden = optionElement.checked;
-        });
-    });
-
-    optionElement.dispatchEvent(new Event("change"));
-  });
+document.addEventListener("turbo:load", function () {
+  bindVisibility();
 
   document
     .querySelectorAll("[data-disable-on-select]")
@@ -65,4 +66,6 @@ document.addEventListener("turbo:load", function () {
           });
       });
     });
+
+  announceControls();
 });
