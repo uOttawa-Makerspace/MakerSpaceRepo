@@ -384,9 +384,8 @@ RSpec.describe "The admin calendar on a phone", type: :system, skip_bullet: true
   end
 
   it "shows no warning on the filters button of a browser that keeps the old calendar", js: true do
-    browser = page.driver.browser
-    script = browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
-                                 source: "delete HTMLElement.prototype.showPopover")
+    script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
+                                             source: "delete HTMLElement.prototype.showPopover")
     as_a_phone
     open_calendar(date: "2027-03-16")
 
@@ -394,7 +393,10 @@ RSpec.describe "The admin calendar on a phone", type: :system, skip_bullet: true
     expect(page).to have_css(".calendar-phone-filters")
     expect(page).to have_no_css(".calendar-phone-filters-sign", visible: true)
   ensure
-    browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: script["identifier"]) if script
+    if script
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument",
+                                      identifier: script["identifier"])
+    end
   end
 
   it "keeps the list and the day when the device is turned and back, this week too", js: true do
