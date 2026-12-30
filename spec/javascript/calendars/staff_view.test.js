@@ -749,6 +749,37 @@ describe("free, in the staff view", () => {
     },
   );
 
+  // Weekends shown again, the whole week is drawn before it is asked for.
+  it.each(["events", "unavailabilities", "elsewhere"])(
+    "shows nothing of a week the %s were not asked all of, while they load",
+    async (feed) => {
+      const weekdays = held([], {
+        startStr: "2027-03-15T00:00:00-04:00",
+        endStr: "2027-03-20T00:00:00-04:00",
+      });
+      const page = pageOf({ rowsByFeed: feeds({ [feed]: weekdays }) });
+      await draw(page);
+
+      page.loading = true;
+      views.settled();
+
+      expect(root.hasAttribute("data-stale")).toBe(true);
+    },
+  );
+
+  it("shows nothing of a week drawn without a feed, while it is asked again", async () => {
+    const page = pageOf();
+    await draw(page);
+    page.failedFeeds.set("unavailabilities", ["could not be loaded"]);
+    views.settled();
+
+    page.failedFeeds.clear();
+    page.loading = true;
+    views.settled();
+
+    expect(root.hasAttribute("data-stale")).toBe(true);
+  });
+
   it("is said of Monday to Friday only while weekends are hidden", async () => {
     await draw(pageOf({ weekends: false }));
 
@@ -1071,5 +1102,176 @@ describe("a warning, in the staff view", () => {
     await draw(pageOf({ weekends: false }), [friday()], weekdays, [absence()]);
 
     expect(blocks(0, 4)[0].getAttribute("aria-label")).toContain("away then");
+  });
+});
+
+describe("an empty weekend, in the staff view", () => {
+  const LINE = "Saturday and Sunday are empty and not shown.";
+  const days = () =>
+    [...root.querySelectorAll("thead .staff-day")].map((th) => th.dataset.date);
+  const line = () =>
+    root.querySelector('[data-key-of="weekend"]:not([hidden])')?.textContent;
+  const empty = (more = {}) => pageOf({ rowsByFeed: feeds(), ...more });
+
+  it("is left out, and said to be", async () => {
+    await draw(empty());
+
+    expect(days()).toEqual([
+      "2027-03-15",
+      "2027-03-16",
+      "2027-03-17",
+      "2027-03-18",
+      "2027-03-19",
+    ]);
+    expect(line()).toBe(LINE);
+    expect(free()).toEqual(["free all week", "free all week"]);
+  });
+
+  it.each([
+    ["events", "2027-03-20T10:00", "2027-03-20T11:00"],
+    ["unavailabilities", "2027-03-14T10:00", "2027-03-14T11:00"],
+    ["elsewhere", "2027-03-19T22:00", "2027-03-20T01:00"],
+    ["unavailabilities", "2027-03-20T10:00", undefined],
+  ])(
+    "stays, both days, with a row of the %s on one (%s)",
+    async (feed, start, end) => {
+      const rowsByFeed = feeds({ [feed]: held([rowOf(start, end)]) });
+      await draw(empty({ rowsByFeed }));
+
+      expect(days()).toHaveLength(7);
+      expect(line()).toBeUndefined();
+    },
+  );
+
+  it("is left out though a row ends as Saturday starts, or is of another week", async () => {
+    const rows = [
+      rowOf("2027-03-19T22:00", "2027-03-20T00:00"),
+      rowOf("2027-03-27T10:00", "2027-03-27T11:00"),
+      { start: "2027-03-12", end: "2027-03-14", extendedProps: {} },
+    ];
+    await draw(empty({ rowsByFeed: feeds({ events: held(rows) }) }));
+
+    expect(days()).toHaveLength(5);
+  });
+
+  it.each(["events", "elsewhere"])(
+    "stays while a repeat among the %s cannot be read, of whatever week",
+    async (feed) => {
+      const row = rowOf("2027-01-02T10:00", "2027-01-02T11:00", {
+        unreadableSeries: true,
+      });
+      await draw(empty({ rowsByFeed: feeds({ [feed]: held([row]) }) }));
+
+      expect(days()).toHaveLength(7);
+      expect(line()).toBeUndefined();
+    },
+  );
+
+  it.each(["events", "unavailabilities", "elsewhere"])(
+    "stays while the %s are missing",
+    async (feed) => {
+      const page = empty();
+      page.failedFeeds.set(feed, ["could not be loaded"]);
+      await draw(page);
+
+      expect(days()).toHaveLength(7);
+    },
+  );
+
+  it("stays when a linked calendar cannot be read", async () => {
+    await draw(empty({ unreadableStaffTargets: [sign(2, false)] }));
+
+    expect(days()).toHaveLength(7);
+  });
+
+  it("keeps the days as they were while a feed loads", async () => {
+    const page = empty({ loading: true });
+    await draw(page);
+    expect(days()).toHaveLength(7);
+
+    page.loading = false;
+    await draw(page);
+    expect(days()).toHaveLength(5);
+
+    page.loading = true;
+    page.rowsByFeed = feeds({
+      events: held([rowOf("2027-03-20T10:00", "2027-03-20T11:00")]),
+    });
+    await draw(page);
+    expect(days()).toHaveLength(5);
+    // nothing is said of a weekend still on its way
+    expect(line()).toBeUndefined();
+
+    page.loading = false;
+    await draw(page);
+    expect(days()).toHaveLength(7);
+  });
+
+  it("is left out without a word when weekends are hidden", async () => {
+    await draw(empty({ weekends: false }));
+
+    expect(days()).toHaveLength(5);
+    expect(line()).toBeUndefined();
+  });
+
+  it("is the day shown in the view of one day", async () => {
+    const saturday = {
+      start: wall("2027-03-20T00:00"),
+      end: wall("2027-03-21T00:00"),
+    };
+    await draw(empty(), [], saturday);
+
+    expect(days()).toEqual(["2027-03-20"]);
+    expect(line()).toBeUndefined();
+  });
+
+  it("is not said after a feed has failed", async () => {
+    const page = empty();
+    await draw(page);
+    expect(line()).toBe(LINE);
+
+    page.failedFeeds.set("events", ["could not be loaded"]);
+    views.settled();
+
+    expect(line()).toBeUndefined();
+  });
+
+  // Weekends hidden, the calendar asks its feeds for Monday to Friday; showing
+  // them draws the whole week before they are asked again.
+  it.each(["events", "unavailabilities", "elsewhere"])(
+    "is not judged by %s asked without it",
+    async (feed) => {
+      const range = {
+        startStr: "2027-03-15T00:00:00-04:00",
+        endStr: "2027-03-20T00:00:00-04:00",
+      };
+      await draw(empty({ rowsByFeed: feeds({ [feed]: held([], range) }) }));
+
+      expect(days()).toHaveLength(7);
+      expect(line()).toBeUndefined();
+    },
+  );
+
+  const oneDay = (day, next) => ({
+    start: wall(`2027-03-${day}T00:00`),
+    end: wall(`2027-03-${next}T00:00`),
+  });
+
+  it("is not spoken of in the view of a weekday", async () => {
+    await draw(empty(), [], oneDay(16, 17));
+
+    expect(days()).toEqual(["2027-03-16"]);
+    expect(line()).toBeUndefined();
+  });
+
+  it("leaves the one day shown in place while the next one loads", async () => {
+    const page = empty();
+    await draw(page);
+    expect(days()).toHaveLength(5);
+
+    page.loading = true;
+    await draw(page, [], oneDay(20, 21));
+
+    expect(days()).toEqual(["2027-03-20"]);
   });
 });

@@ -326,6 +326,8 @@ async function boot({
   document.documentElement.lang = lang ?? "en";
   document.body.innerHTML = page({ hidden, lang, newLook, stay, head });
   created.length = 0;
+  // one of an earlier boot would take this page's elements too
+  application?.stop();
   application = Application.start();
   application.register("admin-calendar", AdminCalendar);
   application.register("calendar-saved", CalendarSaved);
@@ -1778,6 +1780,23 @@ describe("the new look", () => {
 
       expect(told.failure).not.toHaveBeenCalled();
       expect(told.success).toHaveBeenCalledWith([]);
+    });
+
+    // the staff view leaves a weekend out only when the feeds have nothing on it
+    it("are held with the other rows, whatever the filters hide", async () => {
+      const calendar = await week({
+        hidden: { hidden_staff: ["5", "6"], hidden_staff_events: ["5", "6"] },
+      });
+      await show(calendar, "staffWeek");
+      const page = application.getControllerForElementAndIdentifier(
+        document.querySelector("[data-controller=admin-calendar]"),
+        "admin-calendar",
+      );
+
+      expect(kept(calendar)).toEqual([]);
+      expect(page.rowsByFeed.elsewhere.rows).toHaveLength(2);
+      expect(page.rowsByFeed.events.rows).toHaveLength(5);
+      expect(page.rowsByFeed.unavailabilities.rows).toHaveLength(3);
     });
 
     it("are no source of the old look", async () => {

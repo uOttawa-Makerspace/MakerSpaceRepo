@@ -35,6 +35,8 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
 
   # The cell of a person on a day of March.
   def day_cell(name, day = 16)
+    # waited for: a list of the heads alone would be read before they are drawn
+    find("#calendar .staff-view thead .staff-day[data-date='2027-03-#{day}']")
     column = all("#calendar .staff-view thead .staff-day").map { |head| head["data-date"] }.index("2027-03-#{day}")
     person_row(name).all("td")[column]
   end
@@ -85,7 +87,7 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     expect(staff_button.text).to eq("Staff")
     expect(page).to have_current_path(/view=staff(&|$)/)
     expect(names).to eq(["Ada Admin", "Dana Dark", "Yara Yellow"])
-    expect(heads).to eq(["Sun 3/14", "Mon 3/15", "Tue 3/16", "Wed 3/17", "Thu 3/18", "Fri 3/19", "Sat 3/20"])
+    expect(heads).to eq(["Mon 3/15", "Tue 3/16", "Wed 3/17", "Thu 3/18", "Fri 3/19"])
     expect(requests).to eq(1)
 
     find("#calendar .fc-timeGridWeek-button").click
@@ -331,6 +333,23 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     expect(day_cell("Dana Dark")).to have_no_css(".staff-block[aria-label*='Brunsfield']")
   end
 
+  it "leaves an empty weekend out and says so, and brings both days back with something on one", js: true do
+    open_staff_view
+    expect(page).to have_css("#calendar .staff-day", count: 5)
+    expect(legend("weekend")).to eq("Saturday and Sunday are empty and not shown.")
+
+    away(yara, at(9, 20), at(12, 20))
+    page.refresh
+    staff_table_drawn
+
+    expect(page).to have_css("#calendar .staff-day", count: 7)
+    expect(page).to have_no_css("#calendar .staff-key[data-key-of='weekend']")
+    # hidden by a filter, it is still not empty
+    uncheck "checkbox-#{yara.id}", allow_label_click: true
+    expect(person_row("Yara Yellow")).to have_text("absences hidden")
+    expect(page).to have_css("#calendar .staff-day", count: 7)
+  end
+
   it "says free only of somebody nothing is hidden of", js: true do
     open_staff_view
     expect(person_row("Ada Admin")).to have_text("free all week")
@@ -350,12 +369,12 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     page.current_window.resize_to(800, 900)
     open_staff_view
     expect(page).to have_css("#calendar .staff-view[data-scrolls]")
-    table.execute_script("this.scrollLeft = 200")
+    table.execute_script("this.scrollLeft = 80")
 
     uncheck "checkbox-#{yara.id}", allow_label_click: true
 
     expect(person_row("Yara Yellow")).to have_text("absences hidden")
-    expect(table.evaluate_script("this.scrollLeft")).to eq(200)
+    expect(table.evaluate_script("this.scrollLeft")).to eq(80)
   end
 
   # An option that is set mounts the view anew, without a new answer of a feed to draw it again. Its own button does
@@ -517,10 +536,10 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     expect(page).to have_css("#calendar .staff-view[data-scrolls]")
     _, _, left = box(person_row("Yara Yellow").find("th"))
 
-    table.execute_script("this.scrollLeft = 200")
+    table.execute_script("this.scrollLeft = 80")
 
     expect(box(person_row("Yara Yellow").find("th"))[2]).to be_within(1).of(left)
-    expect(table.evaluate_script("this.scrollLeft")).to be > 100
+    expect(table.evaluate_script("this.scrollLeft")).to eq(80)
   end
 
   it "shows the colour only where not three letters of a title fit", js: true do

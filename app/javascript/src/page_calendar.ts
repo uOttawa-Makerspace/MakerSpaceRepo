@@ -55,6 +55,7 @@ export interface CalendarTexts {
     loading: string;
     incomplete: string;
     clashKey: string;
+    emptyWeekend: string;
     elsewhere: string;
     elsewhereThen: string;
     absencesHidden: string;

@@ -2,9 +2,10 @@
 // the people. Nothing here makes markup.
 import type { Calendar, sliceEvents } from "@fullcalendar/core";
 
+import { timesOf } from "./away_count.js";
 import type { CalendarTexts } from "./page_calendar.js";
 import type { Entry } from "./staff_blocks.js";
-import { DAY_MS } from "./wall_time.js";
+import { DAY_MS, wallFromCalendar } from "./wall_time.js";
 
 export type ViewProps = Parameters<typeof sliceEvents>[0];
 type Sliced = Pick<ReturnType<typeof sliceEvents>[number], "def" | "instance">;
@@ -80,11 +81,61 @@ function daysOf({ start, end }: { start: Date; end: Date }) {
 
 const isWeekday = (day: number) => Boolean(new Date(day).getUTCDay() % 6);
 
+// Whether the feed was asked for the whole of each of the days.
+function wasAsked(held: Held | undefined, days: number[]) {
+  if (!held) return false;
+  const from = wallFromCalendar(held.range.startStr);
+  const to = wallFromCalendar(held.range.endStr);
+  return days.every((day) => day >= from && day + DAY_MS <= to);
+}
+
+// Whether every feed was asked for the whole of the range.
+export function allAsked(page: Page, range: { start: Date; end: Date }) {
+  const days = daysOf(range);
+  return FEEDS.every((feed) => wasAsked(page.rowsByFeed[feed], days));
+}
+
+// Whether a row of a feed takes some of that day, by the times the calendar
+// draws it with.
+function takes(row: FeedRow, day: number) {
+  const { start, end } = timesOf(row);
+  return start < day + DAY_MS && end > day;
+}
+
+// Whether the weekend of a week is empty: none of the feeds this view draws
+// (events, absences, shifts in other spaces) has anything on either day,
+// whatever the filters hide. Linked calendars, which it does not draw, do not
+// count. Not known of a weekend a feed was not asked for, nor while a repeat or
+// a linked calendar of somebody cannot be read.
+export function isEmptyWeekend(page: Page, range: { start: Date; end: Date }) {
+  const days = daysOf(range);
+  const weekend = days.filter((day) => !isWeekday(day));
+  if (!weekend.length || weekend.length === days.length) return false;
+  if (page.unreadableStaffTargets.some((sign) => !sign.hidden)) return false;
+  return FEEDS.every((feed) => {
+    const held = page.rowsByFeed[feed];
+    return (
+      wasAsked(held, weekend) &&
+      !held.rows.some(
+        (row) =>
+          row.extendedProps.unreadableSeries ||
+          weekend.some((day) => takes(row, day)),
+      )
+    );
+  });
+}
+
 // The days the view shows: without the weekend when the calendar's option
-// hides it.
-export function daysShown(page: Page, { dateProfile }: ViewProps) {
+// hides it, or when it is empty. The one day of a view is never left out.
+export function daysShown(
+  page: Page,
+  { dateProfile }: ViewProps,
+  empty: boolean,
+) {
   const days = daysOf(dateProfile.activeRange!);
-  return page.calendar.getOption("weekends") ? days : days.filter(isWeekday);
+  const weekdays = days.filter(isWeekday);
+  const hidden = !page.calendar.getOption("weekends");
+  return hidden || (empty && weekdays.length) ? weekdays : days;
 }
 
 // An event of the space, somebody's absence, or a shift in another space.

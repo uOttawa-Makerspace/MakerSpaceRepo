@@ -8,7 +8,7 @@ import { Tooltip } from "bootstrap";
 
 import { makeCalendarAccessible } from "./calendar_accessibility.js";
 import { element } from "./element.js";
-import { FEEDS } from "./staff_entries.js";
+import { allAsked, FEEDS, isEmptyWeekend } from "./staff_entries.js";
 import type { Page, ViewProps } from "./staff_entries.js";
 import { legend, table } from "./staff_table.js";
 
@@ -43,14 +43,22 @@ const dispose = (root: HTMLElement) =>
     .querySelectorAll(".staff-block, .staff-out")
     .forEach((button) => Tooltip.getInstance(button)?.dispose());
 
+const isFailed = (page: Page) =>
+  FEEDS.some((feed) => page.failedFeeds.get(feed)?.length);
+
 // Draws the table again in `root`, keeping the keyboard on the button it was on.
-function redraw(page: Page, root: HTMLElement, props: ViewProps) {
+function redraw(
+  page: Page,
+  root: HTMLElement,
+  props: ViewProps,
+  emptyWeekend: boolean,
+) {
   const focused = root.contains(document.activeElement)
     ? (document.activeElement as HTMLElement).dataset.key
     : undefined;
   dispose(root);
-  const drawn = table(page, props);
-  root.replaceChildren(legend(page, drawn), drawn);
+  const drawn = table(page, props, emptyWeekend);
+  root.replaceChildren(legend(page, drawn, emptyWeekend), drawn);
   const { start, end } = props.dateProfile.activeRange!;
   root.dataset.range = `${start.valueOf()}/${end.valueOf()}`;
   if (!focused) return;
@@ -69,23 +77,31 @@ function emptyMeans(page: Page, failed: boolean) {
   return hidden ? words.emptyHidden : words.emptyFree;
 }
 
-// Says "free" only where nothing is still on its way or missing.
+// Says "free", and that the weekend is empty, only where nothing is still on
+// its way or missing.
 function showFree(page: Page, root: HTMLElement) {
-  const failed = FEEDS.some((feed) => page.failedFeeds.get(feed)?.length);
+  const failed = isFailed(page);
   root
-    .querySelectorAll<HTMLElement>("[data-free]")
-    .forEach((free) => (free.hidden = page.loading || failed));
+    .querySelectorAll<HTMLElement>('[data-free], [data-key-of="weekend"]')
+    .forEach((said) => (said.hidden = page.loading || failed));
   root
     .querySelectorAll('[data-key-of="free"]')
     .forEach((key) => (key.textContent = emptyMeans(page, failed)));
 }
 
 // While a feed loads, FullCalendar draws the rows it had: those of another
-// range are not shown as this one's. `held` is the range last drawn complete.
-function showStale(page: Page, root: HTMLElement, held?: string) {
+// range are not shown as this one's. `held` is the range last drawn complete:
+// no feed had failed, and each had been asked for all of its days.
+function showStale(
+  page: Page,
+  root: HTMLElement,
+  drawn?: { start: Date; end: Date },
+  held?: string,
+) {
   const { range } = root.dataset;
   root.toggleAttribute("data-stale", page.loading && range !== held);
-  return page.loading ? held : range;
+  if (page.loading) return held;
+  return drawn && !isFailed(page) && allAsked(page, drawn) ? range : undefined;
 }
 
 // `page` is the admin-calendar controller. The plugin holds the two views;
@@ -94,13 +110,23 @@ export function staffView(page: Page) {
   const root = element("div", { class: "staff-view" });
   const sizes = new ResizeObserver(() => fit(root));
   let held: string | undefined;
+  let drawn: { start: Date; end: Date } | undefined;
+  let emptyWeekend = false;
   const settled = () => {
     showFree(page, root);
-    held = showStale(page, root, held);
+    held = showStale(page, root, drawn, held);
   };
   const view = {
     content(props: ViewProps) {
-      redraw(page, root, props);
+      // decided once every feed has answered, and kept while one is on its
+      // way, so that the days do not move twice
+      if (!page.loading) {
+        emptyWeekend =
+          !isFailed(page) &&
+          isEmptyWeekend(page, props.dateProfile.activeRange!);
+      }
+      redraw(page, root, props, emptyWeekend);
+      drawn = props.dateProfile.activeRange!;
       settled();
       sizes.observe(root);
       // the table is on the page only after FullCalendar has put it there
@@ -118,6 +144,7 @@ export function staffView(page: Page) {
         dispose(root);
         // another view draws other rows: none of these is current on return
         held = undefined;
+        emptyWeekend = false;
         delete root.dataset.range;
       });
     },

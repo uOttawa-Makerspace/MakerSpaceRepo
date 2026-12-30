@@ -221,15 +221,18 @@ function keepEdgesFree(table: HTMLElement) {
   });
 }
 
-// What the drawing means; showFree writes what an empty place means. A shift
-// elsewhere and a warning are explained only when one is drawn.
-export function legend(page: Page, drawn: HTMLElement) {
+// What the drawing means; showFree writes what an empty place means, and hides
+// the line about the weekend while it is not known. A shift elsewhere and a
+// warning are explained only when one is drawn.
+export function legend(page: Page, drawn: HTMLElement, emptyWeekend: boolean) {
   const words = page.texts.staffView;
   const key = (kind: string, ...content: (Node | string)[]) =>
     element("span", { class: "staff-key", "data-key-of": kind }, ...content);
   const swatch = () =>
     element("span", { class: "staff-sample", "aria-hidden": "true" });
   const has = (mark: string) => Boolean(drawn.querySelector(`[${mark}]`));
+  const saysWeekend =
+    emptyWeekend && Boolean(page.calendar.getOption("weekends"));
   return element(
     "div",
     { class: "staff-legend" },
@@ -240,6 +243,7 @@ export function legend(page: Page, drawn: HTMLElement) {
       : []),
     key("free", words.emptyFree),
     ...(has("data-clash") ? [key("warning", warning(""), words.clashKey)] : []),
+    ...(saysWeekend ? [key("weekend", words.emptyWeekend)] : []),
   );
 }
 
@@ -249,9 +253,9 @@ const limitsOf = ({ calendar }: Page) => ({
   to: sinceMidnight(calendar.getOption("slotMaxTime") as string),
 });
 
-export function table(page: Page, props: ViewProps) {
+export function table(page: Page, props: ViewProps, emptyWeekend: boolean) {
   newDrawing();
-  const days = daysShown(page, props);
+  const days = daysShown(page, props, emptyWeekend);
   const { entries, known } = entriesOf(props, sliceEvents(props));
   const rows = staffRows(entries, days, staffOf(page), known);
   const axis = axisOf(rows, limitsOf(page));
