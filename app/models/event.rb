@@ -100,7 +100,8 @@ class Event < ApplicationRecord
   # The caller queues the removals with remove_from_google_later after this returns.
   def self.destroy_drafts!(space_id, range)
     transaction do
-      deletable_drafts_in(space_id, range).includes(:space).order(:id).map(&:destroy_for_google_removal!)
+      # read with their row locks: one published or deleted meanwhile is left out, and a save of one waits here
+      deletable_drafts_in(space_id, range).includes(:space).order(:id).lock.map(&:destroy_for_google_removal!)
     end
   end
 

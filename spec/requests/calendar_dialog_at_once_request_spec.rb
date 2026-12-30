@@ -7,7 +7,8 @@ require "rails_helper"
 RSpec.describe "Calendar dialog saves at the same moment as another",
                type: :request,
                mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to", "Event.publish_drafts", "Event#publish",
-                                   "Event#unpublish", "Admin::Events::PublicationsController#destroy"] do
+                                   "Event#unpublish", "Admin::Events::PublicationsController#destroy",
+                                   "Event.destroy_drafts!"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -174,6 +175,21 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
 
     expect([published, failed]).to eq([[kept], []])
     expect(Event.uncached { Event.find(kept.id) }.draft).to be(false)
+  end
+
+  { "keeps a draft published" => ->(id) { Event.where(id: id).update_all(draft: false) },
+    "leaves out a draft deleted" => ->(id) { Event.where(id: id).delete_all } }.each do |label, meanwhile|
+    it "#{label} while the shown range's drafts are deleted, and deletes the others" do
+      first, other = create_list(:event, 2, space: space, created_by: admin, draft: true, **starts)
+      range = Time.utc(2027, 4, 1)...Time.utc(2027, 5, 1)
+
+      copies = while_another_writes(-> { meanwhile.call(first.id) }) { Event.destroy_drafts!(space.id, range) }
+
+      expect(copies.map(&:event_id)).to eq([other.id])
+      expect(Event.uncached { Event.where(id: other.id).exists? }).to be(false)
+      stored = Event.uncached { Event.where(id: first.id).pluck(:draft) }
+      expect(stored).to eq(label.start_with?("keeps") ? [false] : [])
+    end
   end
 
   it "takes back a publish made while the event was being unpublished, and asks Google to remove its copy" do
