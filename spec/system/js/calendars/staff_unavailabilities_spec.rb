@@ -49,6 +49,32 @@ RSpec.describe "Staff unavailabilities page", type: :system do
                                   recurrence_rule: "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T235959Z")
   end
 
+  describe "a second press on Save while the saved dialog fades" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+
+      sent = press_again_while_closing(find("#unavailabilityModal #save_button"), "#unavailabilityModal")
+
+      expect([sent, StaffUnavailability.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a second press on Save before the answer is drawn" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+
+      sent = press_again_before_the_answer_is_drawn(find("#unavailabilityModal #save_button"), "#unavailabilityModal")
+
+      expect([sent, StaffUnavailability.count]).to eq([1, 1])
+    end
+  end
+
   describe "a repeat that ends before it starts" do
     it "says so at the end date, holds Save back, and saves once the date is right", js: true, skip_bullet: true do
       open_page

@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
-import { markWrong, offerScope } from "../src/calendar_dialog.js";
+import { markWrong, offerScope, sendOnce } from "../src/calendar_dialog.js";
 import {
   newRepeatEndsBeforeStart,
   repeatShown,
@@ -114,6 +114,10 @@ export default class extends TypedController {
     "keepRepeat",
     "scopeChoice",
   ];
+
+  connect() {
+    sendOnce(this.element);
+  }
 
   // ---------------------------------------
   // Opening the dialog

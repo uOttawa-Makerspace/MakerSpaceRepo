@@ -1,7 +1,7 @@
 import { Collapse } from "bootstrap";
 import { RRule } from "rrule";
 
-import { markWrong } from "./calendar_dialog.js";
+import { markWrong, sendOnce } from "./calendar_dialog.js";
 import { addEventClick, repeatFields, timesShown } from "./calendar_helper";
 import { EventStaff } from "./event_staff";
 import { onPageLoad } from "./on_page";
@@ -250,6 +250,7 @@ onPageLoad("#eventModal", () => {
 
   // Confirm before modal exit
   const modal = document.getElementById("eventModal");
+  sendOnce(modal);
   // Heard on the dialog: each opening replaces the type select, and its own
   // listener (which switches the form) runs first.
   modal.addEventListener("change", (e) => {

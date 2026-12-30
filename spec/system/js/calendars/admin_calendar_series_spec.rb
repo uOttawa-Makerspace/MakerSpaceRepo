@@ -471,6 +471,36 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "a second press on Save Draft while the saved dialog fades" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+
+      sent = press_again_while_closing(find("#eventModal #save_button"), "#eventModal")
+
+      expect([sent, Event.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a second press on Save Draft before the answer is drawn" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+
+      sent = press_again_before_the_answer_is_drawn(find("#eventModal #save_button"), "#eventModal")
+
+      expect([sent, Event.count]).to eq([1, 1])
+    end
+  end
+
   describe "a repeat that is typed" do
     it "is not called wrong before its year is whole", js: true, skip_bullet: true do
       open_admin_calendar(drawn: nil)
