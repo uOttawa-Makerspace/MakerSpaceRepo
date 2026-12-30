@@ -420,6 +420,43 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "a repeat that is typed" do
+    it "is not called wrong before its year is whole", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+
+      ends.send_keys("04", "20", "2")
+      expect(ends.value).to start_with("0002")
+      expect(page).to have_no_css("#until_error")
+      ends.send_keys("0", "2", "7")
+
+      expect(ends.value).to eq("2027-04-20")
+      expect(page).to have_no_css("#until_error")
+    end
+
+    it "is called wrong once it is left with a two-digit year", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+      ends.send_keys("04", "20", "27")
+      expect(ends.value).to eq("0027-04-20")
+
+      find("#eventModal .modal-header").click
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save Draft", disabled: true)
+    end
+  end
+
   describe "a day of a published series changed alone" do
     [PhoneCheck::WIDTH, 1280].each do |width|
       it "shows in the window that it is a draft now, at #{width} pixels", js: true, skip_bullet: true do

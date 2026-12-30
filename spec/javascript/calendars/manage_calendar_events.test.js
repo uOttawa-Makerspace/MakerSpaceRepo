@@ -519,6 +519,29 @@ describe("the end of a repeat", () => {
     expect(hidden()).toBe(true);
   });
 
+  it("neither judges nor ranks an end whose year is still being typed", async () => {
+    await newDailyRepeat();
+    fetch.mockClear();
+
+    $("recurrence_until").focus();
+    change("recurrence_until", "0202-03-24");
+
+    expect(messageHidden()).toBe(true);
+    expect($("save_button").disabled).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("judges a two-digit year once its field is left", async () => {
+    await newDailyRepeat();
+    $("recurrence_until").focus();
+    change("recurrence_until", "0027-03-24");
+
+    $("recurrence_until").blur();
+
+    expect(messageHidden()).toBe(false);
+    expect($("save_button").disabled).toBe(true);
+  });
+
   it("holds Save back for a new repeat before its start, with the message tied to the field", async () => {
     await newDailyRepeat();
     change("recurrence_until", "2027-01-01");

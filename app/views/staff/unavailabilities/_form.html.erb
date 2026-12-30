@@ -42,7 +42,7 @@
                     <div id="recurrence_options" style="display: none;" data-unavailability-form-target="options">
                         <div class="mb-3">
                             <label class="form-label" for="recurrence_until">Ends (Leave blank for never)</label>
-                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#repeatChanged">
+                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#repeatChanged blur->unavailability-form#validateSchedule">
                             <%= render(AlertComponent.new(kind: :danger, role: "alert", id: "until_error", class: "d-none mt-2",
                                                           data: { "unavailability-form-target": "untilError" })) { t("calendar_dialog.ends_before_start") } %>
                         </div>

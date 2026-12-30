@@ -86,6 +86,41 @@ RSpec.describe "Staff unavailabilities page", type: :system do
     end
   end
 
+  describe "a repeat that is typed" do
+    it "is not called wrong before its year is whole", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+
+      ends.send_keys("03", "24", "2")
+      expect(ends.value).to start_with("0002")
+      expect(page).to have_no_css("#until_error")
+      ends.send_keys("0", "2", "7")
+
+      expect(ends.value).to eq("2027-03-24")
+      expect(page).to have_no_css("#until_error")
+    end
+
+    it "says so once the end date is left with a two-digit year", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+      ends.send_keys("03", "24", "27")
+      expect(ends.value).to eq("0027-03-24")
+
+      find("#unavailabilityModal .modal-header").click
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save", disabled: true)
+    end
+  end
+
   describe "the calendar" do
     it "shows only the signed-in staff member's unavailabilities", js: true, skip_bullet: true do
       create(:staff_unavailability, user: staff, title: "Lecture",

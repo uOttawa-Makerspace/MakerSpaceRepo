@@ -407,6 +407,19 @@ describe("the end of a repeat", () => {
     expect(messageHidden()).toBe(true);
   });
 
+  it("judges a two-digit year once its field is left, not while it is typed", () => {
+    controller().openForEdit(entry());
+    change("recurrence_frequency", "DAILY");
+    $("recurrence_until").focus();
+    change("recurrence_until", "0027-03-24");
+    expect(messageHidden()).toBe(true);
+
+    $("recurrence_until").blur();
+
+    expect(messageHidden()).toBe(false);
+    expect($("save_button").disabled).toBe(true);
+  });
+
   it("holds Save back for a new repeat before its start, with the message tied to the field", () => {
     controller().openForEdit(entry());
     change("recurrence_frequency", "DAILY");

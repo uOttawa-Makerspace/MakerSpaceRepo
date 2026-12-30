@@ -35,10 +35,19 @@ export const repeatShown = ({ frequency, days, until }) =>
 export const weeklyWithoutDay = ({ frequency, days }) =>
   frequency.value === "WEEKLY" && days.every((day) => !day.checked);
 
+// Whether a date field holds no year still being typed (0002, 0020, 0202).
+export const yearWritten = (date) => date === "" || date >= "1000";
+
+// A year still being typed is not judged; the same year in a field that was left
+// is.
+const beingTyped = (field) =>
+  field.matches(":focus") && !yearWritten(field.value);
+
 /*
  * Whether a new repeat ends before its first day, the day of the start. A
  * series being edited (`filled`) may end before the day opened: only the
- * server knows its first day.
+ * server knows its first day. A year still being typed is not judged yet: the
+ * dialog asks again when the field is left.
  */
 export const newRepeatEndsBeforeStart = (
   { frequency, until },
@@ -48,6 +57,7 @@ export const newRepeatEndsBeforeStart = (
   !filled &&
   frequency.value !== "" &&
   until.value !== "" &&
+  !beingTyped(until) &&
   until.value < dateValue(startWall);
 
 /*

@@ -104,7 +104,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
       <option value="MONTHLY">Monthly</option>
     </select>
     <div id="recurrence_options" style="display: none;" ${T("options")}>
-      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#repeatChanged")}>
+      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#repeatChanged blur->unavailability-form#validateSchedule")}>
       <div id="until_error" class="d-none" ${T("untilError")}></div>
       <div id="weekly_options" style="display: none;" ${T("weeklyOptions")}>
         ${["SU", "MO", "TU", "WE", "TH", "FR", "SA"]

@@ -10,6 +10,7 @@ import {
   repeatShown,
   storedRule,
   weeklyWithoutDay,
+  yearWritten,
 } from "./recurrence";
 import {
   fieldValue,
@@ -154,9 +155,9 @@ onPageLoad("#eventModal", () => {
   // Asks the server which staff are unavailable for the event in the form
   // (its occurrences over four weeks), in the space the form names. The admin
   // is told when there is no answer. An event that ends before it starts has
-  // nothing to rank.
+  // nothing to rank, nor has a repeat whose end is still being typed.
   function rankStaff() {
-    if (!endsAfterStart()) return;
+    if (!endsAfterStart() || !yearWritten(untilInput.value)) return;
     const space = /** @type {HTMLInputElement} */ (
       eventForm.querySelector('[name$="[space_id]"]')
     );
@@ -237,6 +238,8 @@ onPageLoad("#eventModal", () => {
       scheduleChanged();
     });
   });
+
+  untilInput.addEventListener("blur", validateSchedule);
 
   // "Update" radio buttons
   radios.forEach((radio) => {
