@@ -211,3 +211,19 @@ describe("the calendar frame", () => {
     expect(disposed).toEqual([info.el]);
   });
 });
+
+describe("the frame of a page that keeps nothing for a phone", () => {
+  it("leaves no toolbar there, and does nothing on a press of a head it has not", async () => {
+    await boot();
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector("[data-controller]"),
+      "page",
+    );
+
+    expect(controller.phoneToolbar()).toBe(false);
+    expect(() => controller.addOnPhone()).not.toThrow();
+    expect(controller.listEntry({ title: "A", extendedProps: {} })).toEqual({
+      title: "A",
+    });
+  });
+});

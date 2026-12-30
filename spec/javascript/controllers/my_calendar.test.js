@@ -343,3 +343,31 @@ describe("my calendar", () => {
     expect(content.querySelector("i").textContent).toBe("<b>bold</b>");
   });
 });
+
+describe("the work schedule on a phone", () => {
+  it("keeps the button that shows other rows, and says what a shift is about", async () => {
+    await boot();
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector('[data-controller="my-calendar"]'),
+      "my-calendar",
+    );
+
+    expect(controller.phoneToolbar()).toEqual({
+      left: "",
+      center: "toggleOthersShifts",
+      right: "",
+    });
+    expect(
+      controller.listEntry({
+        title: "Build shift",
+        extendedProps: { description: "Bins" },
+      }),
+    ).toEqual({ title: "Build shift", detail: "Bins" });
+    expect(
+      controller.listEntry({
+        title: "Long name",
+        extendedProps: { titleAlone: "Short" },
+      }),
+    ).toEqual({ title: "Short", detail: undefined });
+  });
+});

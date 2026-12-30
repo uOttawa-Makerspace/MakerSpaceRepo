@@ -135,6 +135,22 @@ describe("loading", () => {
   });
 });
 
+describe("the button of a phone's head", () => {
+  it("is offered when the form is ready, and not on a restored page before it is", async () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      "<button data-calendar-phone-action disabled></button>",
+    );
+    const action = document.querySelector("[data-calendar-phone-action]");
+
+    await open();
+    expect(action.disabled).toBe(false);
+
+    document.dispatchEvent(new Event("turbo:before-cache"));
+    expect(action.disabled).toBe(true);
+  });
+});
+
 describe("a page restored from the Turbo cache", () => {
   it("is reset before Turbo caches the page", () => {
     $("eventModal").dataset.ready = "true";

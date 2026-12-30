@@ -1,0 +1,294 @@
+// A calendar page on a phone (phone_calendar.ts gives the page's element the
+// class below 768px): the head (CalendarPhoneHeadComponent), the day, the list,
+// and dialogs that take the whole width.
+
+.calendar-phone {
+  // What the head takes the place of.
+  .calendar-wide-only {
+    display: none;
+  }
+
+  .fc-header-toolbar .fc-toolbar-chunk:has(.fc-button) {
+    flex: 1;
+
+    .fc-button {
+      width: 100%;
+      min-height: 2.75rem;
+    }
+  }
+
+  .calendar-phone-filters {
+    min-height: 2.75rem;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.calendar-phone-head {
+  display: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+
+  button {
+    min-height: 2.75rem;
+
+    &:focus-visible {
+      outline: 2px solid var(--mr-color-focus);
+      outline-offset: 2px;
+    }
+  }
+
+  // The arrows and the days are bare; the other buttons are the design's.
+  .calendar-phone-arrow,
+  .calendar-phone-week button {
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--mr-color-text);
+  }
+
+  // Both wrap rather than run past the window, with large text or a long month
+  // on a narrow one; on the narrowest, Today goes beside the page's button.
+  .calendar-phone-top,
+  .calendar-phone-month,
+  .calendar-phone-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  // the month's words break between its arrows instead
+  .calendar-phone-month {
+    flex-wrap: nowrap;
+  }
+
+  .calendar-phone-top,
+  .calendar-phone-buttons {
+    gap: 0.5rem;
+  }
+
+  .calendar-phone-buttons {
+    flex: 1 1 auto;
+  }
+
+  .calendar-phone-arrow {
+    // not rem: with large text the arrows leave the month its room
+    min-width: 44px;
+    line-height: 1;
+  }
+
+  .calendar-phone-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  .calendar-phone-action {
+    --bs-btn-color: var(--mr-color-surface);
+    --bs-btn-bg: var(--mr-color-action-text);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--mr-color-surface);
+    --bs-btn-hover-bg: color-mix(
+      in srgb,
+      var(--mr-color-action-text) 85%,
+      var(--mr-color-text)
+    );
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--mr-color-surface);
+    --bs-btn-active-bg: var(--bs-btn-hover-bg);
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-font-size: 0.875rem;
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+
+  .calendar-phone-today,
+  .calendar-phone-views .btn {
+    --bs-btn-color: var(--mr-color-text);
+    --bs-btn-border-color: var(--mr-color-border-control);
+    --bs-btn-hover-color: var(--mr-color-text);
+    --bs-btn-hover-bg: var(--mr-color-surface-sunken);
+    --bs-btn-hover-border-color: var(--mr-color-border-control);
+    --bs-btn-active-color: var(--mr-color-surface);
+    --bs-btn-active-bg: var(--mr-color-action-text);
+    --bs-btn-active-border-color: var(--mr-color-action-text);
+  }
+
+  .calendar-phone-today {
+    --bs-btn-font-size: 0.875rem;
+  }
+
+  // Equal buttons in one row, with room for more views.
+  .calendar-phone-views .btn {
+    flex: 1 1 0;
+
+    &.active {
+      font-weight: 700;
+    }
+  }
+
+  .calendar-phone-letter {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  .calendar-phone-number {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .calendar-phone-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+
+    button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0.25rem 0;
+      border: 2px solid transparent;
+      line-height: 1.2;
+    }
+
+    // The day shown: a box and heavier type, not the fill alone.
+    button[aria-current="date"] {
+      border-color: var(--mr-color-text);
+      background: var(--mr-color-surface-sunken);
+      font-weight: 700;
+    }
+
+    // Today: a line under its number.
+    button[data-today] .calendar-phone-number {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+    }
+  }
+}
+
+// Forced colours replace the fills and show every transparent border, so the
+// view and the day chosen take the system's colours for what is selected.
+@media (forced-colors: active) {
+  .calendar-phone-head {
+    .calendar-phone-views .btn.active,
+    .calendar-phone-week button[aria-current="date"] {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background-color: Highlight;
+      border-color: Highlight;
+    }
+
+    .calendar-phone-week button:not([aria-current]) {
+      border-color: Canvas;
+    }
+  }
+}
+
+// The list: time, colour edge, title and people, and who is away.
+.calendar-phone .fc-list {
+  // A day is a heading, not a link.
+  .fc-list-day a {
+    text-decoration: none;
+  }
+
+  // A row of the away bar, still there while the list loads, says nothing.
+  .fc-list-event.away-piece {
+    display: none;
+  }
+
+  .fc-list-event-time {
+    width: 28%;
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+
+  .fc-list-event-graphic {
+    padding-inline: 0;
+  }
+
+  .fc-list-event-dot {
+    display: block;
+    width: 0;
+    height: 2.5rem;
+    border-width: 0 0 0 4px;
+    border-radius: 0;
+  }
+
+  .phone-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  // with large text the count goes under the words
+  .phone-row-words {
+    display: flex;
+    flex: 1 1 8rem;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  button.phone-row-words:focus-visible {
+    outline: 2px solid var(--mr-color-focus);
+  }
+
+  .phone-row-title {
+    font-weight: 600;
+  }
+
+  .phone-row-detail {
+    color: var(--mr-color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  // How many are away: a red pill.
+  .phone-row-away {
+    flex: none;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--mr-color-danger-surface);
+    color: var(--mr-color-danger-text);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  // The hover of a row would take its words off their fill.
+  .fc-list-event:hover td {
+    background: transparent;
+  }
+}
+
+.calendar-phone .calendar-phone-head {
+  display: flex;
+}
+
+// Every dialog of a page laid out for a phone takes the whole width.
+body:has(.calendar-phone) .modal {
+  .modal-dialog {
+    // a scrolling dialog's height is the window's less twice this
+    --bs-modal-margin: 0px;
+    max-width: none;
+    margin: 0;
+  }
+
+  .modal-content {
+    border-radius: 0;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+}

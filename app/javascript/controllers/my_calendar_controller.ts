@@ -1,4 +1,4 @@
-import type { EventMountArg } from "@fullcalendar/core";
+import type { EventApi, EventMountArg } from "@fullcalendar/core";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { relabel } from "../src/page_calendar.js";
 import type { calendarTexts } from "../src/page_calendar.js";
@@ -65,6 +65,17 @@ export default class extends CalendarFrameController {
       "toggleOthersShifts",
       only ? showAllShifts : showMyShiftsOnly,
     );
+  }
+
+  // The one button of the toolbar a phone keeps: it shows other rows.
+  phoneToolbar() {
+    return { left: "", center: "toggleOthersShifts", right: "" };
+  }
+
+  // What a shift is about is read in the list, which has no tooltips.
+  listEntry(event: EventApi) {
+    const { titleAlone, description } = event.extendedProps;
+    return { title: titleAlone ?? event.title, detail: description };
   }
 
   decorate(info: EventMountArg) {
