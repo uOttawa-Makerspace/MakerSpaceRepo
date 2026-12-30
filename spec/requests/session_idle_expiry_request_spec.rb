@@ -150,7 +150,7 @@ RSpec.describe "Cookie session idle expiry",
     end
 
     # The browser's own signal: Sec-Fetch-Mode. fetch() polls that ask for HTML and
-    # send no X-Requested-With (the chat poll, badges.js ...) are not activity.
+    # send no X-Requested-With (the chat poll, badges.ts ...) are not activity.
     describe "a GET" do
       def extends?(headers)
         log_in!

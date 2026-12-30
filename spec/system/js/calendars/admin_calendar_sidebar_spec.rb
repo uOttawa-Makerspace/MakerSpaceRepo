@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The sidebar and toolbar of the admin calendar (admin_calendar_controller.js,
-# calendar.js): staff, event-type and imported-calendar checkboxes, the hours
+# calendar.ts): staff, event-type and imported-calendar checkboxes, the hours
 # badges, the toolbar toggles, the draft buttons, copy week and staff colours.
 
 RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do

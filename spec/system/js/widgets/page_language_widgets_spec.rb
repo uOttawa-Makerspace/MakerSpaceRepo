@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The page widgets take their texts from the page's language (src/page_locale.js
+# The page widgets take their texts from the page's language (src/page_locale.ts
 # reads the texts the layout renders on <html>): here the trainings table, a DataTable.
 RSpec.describe "Widgets in the page's language", type: :system do
   let(:admin) { create(:user, :admin) }

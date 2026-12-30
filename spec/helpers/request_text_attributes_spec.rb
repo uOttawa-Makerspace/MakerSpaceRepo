@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# The texts the page's JavaScript shows when a request fails (src/request_error.js), while a form uploads its
-# files (src/direct_uploads.js), and the texts of the page widgets (src/page_locale.js), rendered on the <html>
+# The texts the page's JavaScript shows when a request fails (src/request_error.ts), while a form uploads its
+# files (src/direct_uploads.ts), and the texts of the page widgets (src/page_locale.ts), rendered on the <html>
 # element.
 RSpec.describe ApplicationHelper, "#request_text_attributes" do
   it "renders the translated texts as data attributes in English" do

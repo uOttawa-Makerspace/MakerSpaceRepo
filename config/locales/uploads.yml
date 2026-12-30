@@ -1,5 +1,5 @@
 # What a form says while its files upload, and why the editor refuses a pasted file
-# (app/javascript/src/direct_uploads.js), rendered on the layout's <html> element.
+# (app/javascript/src/direct_uploads.ts), rendered on the layout's <html> element.
 # The script puts the file's name in place of %{file}.
 en:
   uploads:

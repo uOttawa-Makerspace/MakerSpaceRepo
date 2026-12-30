@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The roles page saves a user's spaces as each box is ticked (saveUserSpaces in
-# app/javascript/entrypoints/users.js). Real login, real page JS.
+# app/javascript/entrypoints/users.ts). Real login, real page JS.
 RSpec.describe "Refused space assignment", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }
   let!(:member) { create(:user, :staff) }

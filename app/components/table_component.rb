@@ -7,7 +7,7 @@
 #
 # name:        what the table shows, read out by a screen reader on the scrolling box. Required.
 # id:          the table's id, for scripts that look the table up by id (DataTables, "select all").
-# search_class: the class findSession (src/sorting.js) looks the table up by.
+# search_class: the class findSession (src/sorting.ts) looks the table up by.
 # sortable:    true puts the table-sort controller on the table, for SortableHeaderComponent's headers.
 # align:       :start or :center, the alignment of the cells' text.
 # kind:        :plain (a line between rows) or :admin_list (every cell boxed, the lists of the admin area).

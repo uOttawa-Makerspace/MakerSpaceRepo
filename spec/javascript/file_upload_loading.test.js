@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 
-// How file_upload.js starts depends on whether the page is still loading
+// How file_upload.ts starts depends on whether the page is still loading
 // when the module runs.
 const page = () => {
   document.body.innerHTML = `

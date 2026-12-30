@@ -63,7 +63,7 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         var texts = document.documentElement.dataset;
-        // The toast listener in src/toast.js shows the message.
+        // The toast listener in src/toast.ts shows the message.
         function showFailure(message) {
             document.dispatchEvent(new CustomEvent('toast:show', { detail: { message: message, type: 'error' } }));
         }

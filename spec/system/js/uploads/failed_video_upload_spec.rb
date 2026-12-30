@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# A direct upload that fails on the new video page (app/javascript/src/direct_uploads.js), which hides its file
+# A direct upload that fails on the new video page (app/javascript/src/direct_uploads.ts), which hides its file
 # fields while a video goes up. The file input itself is never shown: its label is the control.
 RSpec.describe "Failed video upload", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # In the new look an event of the week view is a muted fill in its staff colours with a strong edge, and its title,
-# time and first names on one line each (event_look.js).
+# time and first names on one line each (event_look.ts).
 RSpec.describe "Events in the new look of the admin calendar", type: :system, skip_bullet: true do
   include_context "with the new look of the admin calendar"
 

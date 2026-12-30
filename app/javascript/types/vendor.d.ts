@@ -3,7 +3,8 @@
 // built.
 
 declare module "bootstrap" {
-  class Component {
+  export class Component {
+    static EVENT_KEY: string;
     constructor(element: string | Element, options?: Record<string, unknown>);
     static getInstance<T extends Component>(
       this: new (element: Element) => T,
@@ -24,7 +25,9 @@ declare module "bootstrap" {
   export class Tab extends Component {
     show(): void;
   }
-  export class Toast extends Toggled {}
+  export class Toast extends Toggled {
+    isShown(): boolean;
+  }
   export class Collapse extends Toggled {}
   export class Tooltip extends Toggled {}
   export class Popover extends Toggled {}

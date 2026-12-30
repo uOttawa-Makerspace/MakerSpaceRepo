@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Sections that a radio button shows or hides (data-show and data-hide, app/javascript/src/forms.js), on the four
+# Sections that a radio button shows or hides (data-show and data-hide, app/javascript/src/forms.ts), on the four
 # pages that use them: when the page opens and after each pick.
 RSpec.describe "Sections shown by radio buttons", type: :system, skip_bullet: true do
   describe "Student details in the profile settings" do

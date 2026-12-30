@@ -4,7 +4,7 @@ require "rails_helper"
 
 # In the new look, the week view of the admin calendar counts who is away: a narrow bar at the start of each day,
 # cut where the people change, and a count in the all-day row. Each piece lists who (away_events.js,
-# away_list_controller.js).
+# away_list_controller.ts).
 RSpec.describe "The away bar of the admin calendar", type: :system, skip_bullet: true do
   include_context "with the new look of the admin calendar"
 

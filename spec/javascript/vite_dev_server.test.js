@@ -24,7 +24,7 @@ describe("the Vite dev server", () => {
   });
 
   it.each([
-    "app/javascript/entrypoints/application.js",
+    "app/javascript/entrypoints/application.ts",
     "node_modules/bootstrap/dist/js/bootstrap.esm.js",
     "app/components/example.css",
   ])("serves %s", (path) => {

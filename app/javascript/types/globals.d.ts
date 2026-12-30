@@ -18,11 +18,25 @@ declare global {
       pauseVideo(): void;
     }
   }
+  // chartkick/chart.js sets window.Chartkick, with Chart.js as its adapter
+  const Chartkick: {
+    adapters: { library: typeof import("chart.js").Chart }[];
+  };
   // set by an inline script on the new printer issue page
   const issueSummary: Record<string, Record<string, unknown>>;
 
   function check_proficient_project(id: string): void;
   function check_learning_module(id: string): void;
+
+  // events of Turbo and of this app, listened to on the document
+  interface DocumentEventMap {
+    "turbo:before-render": CustomEvent<{ newBody: HTMLElement }>;
+    "toast:show": CustomEvent<{
+      message: string;
+      type?: string;
+      link?: { text: string; href: string } | null;
+    }>;
+  }
 
   interface Window {
     YT?: { Player?: typeof YT.Player };
@@ -30,6 +44,11 @@ declare global {
     API?: unknown;
     API_1484_11?: unknown;
     AChart?: unknown;
+    // set by Cloudflare Turnstile's script tag
+    turnstile?: {
+      render(element: Element, options: { sitekey?: string }): string;
+      remove(widgetId: string): void;
+    };
     examResponse(examId: number, answerId: number): Promise<void>;
     dragndrop(event: DragEvent): void;
     dragover(event: Event): void;
