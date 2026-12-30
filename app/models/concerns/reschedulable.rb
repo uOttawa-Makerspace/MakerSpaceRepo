@@ -35,6 +35,7 @@ module Reschedulable
       held = self.class.lock.find(id)
       next false unless held.takes_save?(opened, attributes[:recurrence_rule], series: series)
 
+      take_stored_draft(held)
       attributes = with_stored_repeat(held, attributes)
       update!(attributes)
       refuse_stored_times_out_of_order!
@@ -94,6 +95,9 @@ module Reschedulable
     take_stored_repeat(held)
     attributes.merge(repeat_moved_to(attributes.fetch(:start_time, start_time), held))
   end
+
+  # Only an event has a draft state to read.
+  def take_stored_draft(_held) = nil
 
   # The stored repeat, read into this copy and so not written back.
   def take_stored_repeat(held)

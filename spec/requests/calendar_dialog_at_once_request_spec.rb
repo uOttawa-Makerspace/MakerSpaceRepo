@@ -6,11 +6,12 @@ require "rails_helper"
 # save has read the entry as it was before, and must judge what it writes against what is stored once it has the row.
 RSpec.describe "Calendar dialog saves at the same moment as another",
                type: :request,
-               mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to"] do
+               mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to", "Event.publish_drafts",
+                                   "Event#publish"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
-  before { mark_ids(GoogleCalendar::PendingChange, EventAssignment, Event, StaffUnavailability, User, Space) }
+  before { mark_ids(GoogleCalendar::PendingChange, EventAssignment, Event, Training, Skill, StaffUnavailability, User, Space) }
   let!(:admin) { create(:user, :admin) }
   let!(:space) { create(:space) }
 
@@ -19,7 +20,7 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
     post login_authentication_path, params: { username_email: admin.username, password: "asa32A353#" }
   end
 
-  after { delete_created_since_mark(GoogleCalendar::PendingChange, EventAssignment, Event, StaffUnavailability, User, Space) }
+  after { delete_created_since_mark(GoogleCalendar::PendingChange, EventAssignment, Event, Training, Skill, StaffUnavailability, User, Space) }
 
   let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html" } }
   # Mondays at 10:00 Toronto time from 5 April 2027.
@@ -133,6 +134,46 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
 
     expect(response.body).to include(I18n.t("calendar_dialog.entry_gone"))
     expect(Event.uncached { Event.where(id: record.id).exists? }).to be(false)
+  end
+
+  describe "a training event whose training is taken out as it is published" do
+    let(:training) { create(:training) }
+    let(:record) do
+      create(:event, space: space, created_by: admin, draft: true, event_type: "training", training: training, **starts)
+    end
+
+    it "is not saved without one when the publish was first" do
+      fields = { title: "Renamed", event_type: "training", space_id: space.id, training_id: "", **ten }
+      record
+
+      while_another_writes(-> { Event.where(id: record.id).update_all(draft: false) }) do
+        patch admin_event_path(record), params: { event: fields, keep_series_times: "1" }, headers: turbo
+      end
+
+      expect(Event.uncached { Event.find(record.id) }).to have_attributes(draft: false, training_id: training.id)
+    end
+
+    it "is not published when the save was first" do
+      record
+
+      while_another_writes(-> { Event.where(id: record.id).update_all(training_id: nil) }) do
+        patch publish_admin_event_path(record), headers: turbo
+      end
+
+      expect(Event.uncached { Event.find(record.id) }).to have_attributes(draft: true, training_id: nil)
+    end
+  end
+
+  it "publishes the other drafts when one of them is deleted while the range is published" do
+    gone, kept = create_list(:event, 2, space: space, created_by: admin, draft: true, **starts)
+    range = Time.utc(2027, 4, 1)...Time.utc(2027, 5, 1)
+
+    published, failed = while_another_writes(-> { Event.where(id: gone.id).delete_all }) do
+      Event.publish_drafts(space.id, range, by: admin)
+    end
+
+    expect([published, failed]).to eq([[kept], []])
+    expect(Event.uncached { Event.find(kept.id) }.draft).to be(false)
   end
 
   it "sends the event to Google when it was published while the save ran" do

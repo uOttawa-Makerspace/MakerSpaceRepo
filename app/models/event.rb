@@ -74,7 +74,8 @@ class Event < ApplicationRecord
     failed = []
     # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
     transaction(requires_new: true) do
-      drafts_in(space_id, range).find_each do |event|
+      # read with their row locks, so that one deleted, moved or published meanwhile is left out
+      drafts_in(space_id, range).lock.find_each do |event|
         (event.publish(by: by) ? published : failed) << event
       end
       next if failed.empty?
@@ -180,10 +181,10 @@ class Event < ApplicationRecord
     update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
   end
 
-  # Makes the event live, as `by`. Returns false when the event cannot be saved. The caller pushes it to Google once
-  # this has committed (push_to_google_later).
+  # Makes the event live, as `by`, under its row lock, so that what is checked is what is stored. Returns false when
+  # the event cannot be saved. The caller pushes it to Google once this has committed (push_to_google_later).
   def publish(by:)
-    update(draft: false, updated_by: by)
+    with_lock { update(draft: false, updated_by: by) }
   end
 
   # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
@@ -261,6 +262,12 @@ class Event < ApplicationRecord
   end
 
   private
+
+  # A publish or unpublish made since this copy was loaded decides what a dialog's save is checked as.
+  def take_stored_draft(held)
+    self.draft = held.draft
+    clear_attribute_changes([:draft])
+  end
 
   # Who is assigned as the database has it, in the order they were assigned. The column allows a row without a person.
   def assigned_ids = EventAssignment.where(event_id: id).order(:id).pluck(:user_id).compact
