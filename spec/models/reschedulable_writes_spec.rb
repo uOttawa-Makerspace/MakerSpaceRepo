@@ -22,7 +22,7 @@ RSpec.describe Reschedulable, "#update_from_dialog!",
                mutant_expression: ["Reschedulable#update_from_dialog!", "Reschedulable#takes_save?",
                                    "Reschedulable#take_stored", "Reschedulable#keeping_stored_repeat",
                                    "Reschedulable#refuse_stored_times_out_of_order!", "Reschedulable#single_on?",
-                                   "Reschedulable#repeats_on?"] do
+                                   "Reschedulable#repeats_on?", "Reschedulable#write_over"] do
   include ReschedulableEntries
 
   let(:rule) { ReschedulableEntries::RULE }
@@ -231,7 +231,8 @@ RSpec.describe Reschedulable, "#update_from_dialog!",
 end
 
 RSpec.describe Reschedulable, "#cut_series!",
-               mutant_expression: ["Reschedulable#cut_series!", "Reschedulable#shorten_or_destroy!"] do
+               mutant_expression: ["Reschedulable#cut_series!", "Reschedulable#cut_at!",
+                                   "Reschedulable#shorten_or_destroy!"] do
   include ReschedulableEntries
 
   let(:rule) { ReschedulableEntries::RULE }

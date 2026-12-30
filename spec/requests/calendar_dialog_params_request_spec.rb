@@ -125,7 +125,8 @@ RSpec.describe "Calendar dialog parameters", type: :request do
     end
   end
 
-  describe "a repeat posted to a single entry", mutant_expression: "CalendarDialog#series_page_repeat?" do
+  describe "a repeat posted to a single entry",
+           mutant_expression: ["CalendarDialog#series_page_repeat?", "CalendarDialog#keep_dialog_repeat?"] do
     it "is refused from a page that showed a series, on both calendars" do
       [event, unavailability].each do |record|
         save(record, fields: { recurrence_rule: rule }, update_scope: "this", start_date: own_day)
@@ -156,7 +157,8 @@ RSpec.describe "Calendar dialog parameters", type: :request do
     end
   end
 
-  describe "the repeat fields of a series", mutant_expression: "CalendarDialog#series_repeat" do
+  describe "the repeat fields of a series",
+           mutant_expression: ["CalendarDialog#series_repeat", "CalendarDialog#keep_dialog_repeat?"] do
     let(:daily) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=DAILY" }
 
     before { [event, unavailability].each { |record| record.update!(recurrence_rule: rule) } }
