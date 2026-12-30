@@ -1,9 +1,7 @@
-# What an edit from a calendar dialog does to a record's times. The dialog's fields are Toronto wall-clock times, so
-# when they are as the dialog filled them (`keep`) the stored instants stay: a field cannot say which 01:30 of the
-# night the clocks go back it is, or how long an occurrence there lasts.
+# What a calendar dialog's save or delete does to an entry, under its row lock. The dialog's fields are Toronto wall-
+# clock times, so when they are as the dialog filled them (`keep`) the stored instants stay: a field cannot say which
+# 01:30 of the night the clocks go back it is, or how long an occurrence there lasts.
 module Reschedulable
-  include ScheduleValidations
-
   # The start and end after an edit: its own when `keep`, else the posted ones; for "update all" on a `series`, its
   # own start date at the posted clock times.
   def times_after_update(posted_start, posted_end, keep:, series: false)
@@ -30,16 +28,14 @@ module Reschedulable
 
   # Saves what a dialog posted, under the row's lock, writing only what differs from this copy, so another save's
   # changes stay. Without a :recurrence_rule the stored repeat stays. Yields inside the transaction; a refusal raises
-  # RecordInvalid. `opened` is the day the dialog was opened on: of a single entry, or with `all` ("Update all events"
-  # with changed times) of a series. False, and nothing saved, when the entry is not there on that day any more.
-  def update_from_dialog!(attributes, opened: nil, all: false)
+  # RecordInvalid. `opened` is the day the dialog was opened on; `series` is "Update all events". False, and nothing
+  # saved, when the entry is not what the dialog showed any more.
+  def update_from_dialog!(attributes, opened: nil, series: false)
     transaction do
       held = self.class.lock.find(id)
-      next false unless all ? held.movable_from?(opened) : held.single_on?(opened)
+      next false unless series ? held.movable_from?(opened) : held.single_on?(opened)
 
-      unless attributes.key?(:recurrence_rule)
-        attributes = attributes.merge(stored_repeat(held, attributes.fetch(:start_time, start_time)))
-      end
+      attributes = with_stored_repeat(held, attributes)
       update!(attributes)
       refuse_stored_times_out_of_order!
       yield if block_given?
@@ -83,11 +79,22 @@ module Reschedulable
 
   private
 
-  # The stored repeat for a save whose start is `start`: read into this copy, and moved to the new clock time when the
-  # save changes the start.
-  def stored_repeat(held, start)
+  # The attributes of a save without a repeat, with what it writes of the stored one.
+  def with_stored_repeat(held, attributes)
+    return attributes if attributes.key?(:recurrence_rule)
+
+    take_stored_repeat(held)
+    attributes.merge(repeat_moved_to(attributes.fetch(:start_time, start_time), held))
+  end
+
+  # The stored repeat, read into this copy and so not written back.
+  def take_stored_repeat(held)
     self.recurrence_rule = held.recurrence_rule
     clear_attribute_changes([:recurrence_rule])
+  end
+
+  # What a save that moves the start to `start` writes of the stored repeat: it, at the new clock time.
+  def repeat_moved_to(start, held)
     return {} if start == start_time || held.recurrence_rule.blank?
 
     { recurrence_rule: RecurrenceRule.new(held.recurrence_rule, held.start_time).moved_to(start) }

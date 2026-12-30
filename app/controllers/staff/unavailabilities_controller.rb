@@ -32,13 +32,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     refusal = refusal_of_change
     return dialog_done(alert: refusal) if refusal
 
-    case update_scope_of(@staff_unavailability)
-    when "non-recurring" then update_single_unavailability
-    when "all" then update_all_occurrences
-    when "this" then update_this_occurrence
-    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
-    else dialog_done(alert: "Invalid update scope.")
-    end
+    update_by_scope(@staff_unavailability)
   end
 
   def destroy
@@ -208,7 +202,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     end
   end
 
-  def update_single_unavailability
+  def update_single_entry
     return refuse_unreadable_start if unreadable_occurrence_start?
     return refuse_gone_occurrence if series_page_repeat?(staff_params[:recurrence_rule])
 
@@ -218,21 +212,21 @@ class Staff::UnavailabilitiesController < StaffAreaController
                         **series_repeat(@staff_unavailability, staff_params[:recurrence_rule].presence, start))
   end
 
-  def update_all_occurrences
+  def update_series
     return alert_unreadable_times if unreadable_times?
     return refuse_unreadable_start if unreadable_occurrence_start?
 
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?, series: true)
     save_unavailability("All occurrences updated successfully.", start_time: start, end_time: finish,
-                        opened: day_of_changed_times, all: true,
+                        opened: day_of_changed_times, series: true,
                         **series_repeat(@staff_unavailability, staff_params[:recurrence_rule], start))
   end
 
-  # Updates the entry with the dialog's fields and `changes`. `opened` and `all` as in
+  # Updates the entry with the dialog's fields and `changes`. `opened` and `series` as in
   # Reschedulable#update_from_dialog!.
-  def save_unavailability(notice, opened: nil, all: false, **changes)
+  def save_unavailability(notice, opened: nil, series: false, **changes)
     return unless save_or_refuse("failed_saves.unavailability_update") do
-      @staff_unavailability.update_from_dialog!({ **dialog_fields, **changes }, opened: opened, all: all)
+      @staff_unavailability.update_from_dialog!({ **dialog_fields, **changes }, opened: opened, series: series)
     end
 
     dialog_done(notice: notice)

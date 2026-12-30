@@ -1,4 +1,5 @@
 class StaffUnavailability < ApplicationRecord
+  include ScheduleValidations
   include Reschedulable
 
   # What keeps a person away in a window: the occurrences, and how many of their linked calendars could not be read, so

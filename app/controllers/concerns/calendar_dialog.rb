@@ -45,7 +45,18 @@ module CalendarDialog
     record.recurrence_rule.present? || params[:update_scope] == "all" ? params[:update_scope] : "non-recurring"
   end
 
-  # A dialog posts "this" only while it shows a series (a page opened before that was so posts it always). With a
+  # Saves `record` as the scope of the save says; each controller defines the three saves.
+  def update_by_scope(record)
+    case update_scope_of(record)
+    when "non-recurring" then update_single_entry
+    when "all" then update_series
+    when "this" then update_this_occurrence
+    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
+    else dialog_done(alert: "Invalid update scope.")
+    end
+  end
+
+  # A dialog posts "this" only while it shows a series. A page from before this rule always posts it. With a
   # repeat to store for an entry that repeats no more, saving would make it a series again.
   def series_page_repeat?(posted)
     params[:update_scope] == "this" && posted.present? && params[:keep_series_repeat] != "1"

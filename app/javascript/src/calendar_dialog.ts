@@ -24,3 +24,9 @@ export function markWrong(
   if (wrong) field.setAttribute("aria-describedby", message.id);
   else field.removeAttribute("aria-describedby");
 }
+
+// The scope of a save is asked of a series alone: with the choices off, a save
+// posts none.
+export function offerScope(choices: HTMLInputElement[], offered: boolean) {
+  choices.forEach((choice) => (choice.disabled = !offered));
+}

@@ -1,3 +1,4 @@
+import { offerScope } from "./calendar_dialog.js";
 import { RRule } from "rrule";
 import { Modal } from "bootstrap";
 
@@ -69,7 +70,7 @@ function resetModalState() {
   byId("all_day_checkbox").checked = false;
   byId("end_time_field").disabled = false;
   byId("update_this").checked = true;
-  offerScope(false);
+  offerScope(scopeChoices(), false);
 
   // Repeat options, training fields and the publish/delete footer hidden
   [
@@ -89,14 +90,11 @@ function resetModalState() {
   setFormScope("event");
 }
 
-// The scope of a save is asked of a series alone: with the choices off, a save
-// posts none.
-function offerScope(offered) {
-  const radios = /** @type {NodeListOf<HTMLInputElement>} */ (
+const scopeChoices = () => [
+  .../** @type {NodeListOf<HTMLInputElement>} */ (
     document.querySelectorAll('#eventModal input[name="update_scope"]')
-  );
-  radios.forEach((radio) => (radio.disabled = !offered));
-}
+  ),
+];
 
 // Helper to switch input names between "event[name]" and "staff_unavailability[name]"
 function setFormScope(scope) {
@@ -343,7 +341,7 @@ function openEventForEditing(eventImpl) {
 
   positionSaveButton(Boolean(series), true);
   // an unreadable repeat keeps its choice, and so the answer about its rule
-  offerScope(Boolean(series || props.unreadableSeries));
+  offerScope(scopeChoices(), Boolean(series || props.unreadableSeries));
   showPublication(recordPath, props.draft, mode.publishable);
   showDeletion(recordPath, props, deletionStart(eventImpl));
 

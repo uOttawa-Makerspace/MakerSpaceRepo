@@ -9,6 +9,7 @@ import {
   newRepeatEndsBeforeStart,
   repeatShown,
   storedRule,
+  weeklyWithoutDay,
 } from "./recurrence";
 import {
   fieldValue,
@@ -81,6 +82,8 @@ onPageLoad("#eventModal", () => {
   const radios = document.querySelectorAll("#update_dropdown_items *");
 
   const eventForm = document.getElementById("eventForm");
+  // Where the server's refusal of a save is shown
+  const refusal = document.querySelector("#eventModal #calendar_dialog_alert");
   // The staff field of the present opening, from "show" to "hidden" (which also
   // comes when the page is left with the dialog open)
   let staff = null;
@@ -230,10 +233,7 @@ onPageLoad("#eventModal", () => {
   // Manage when the until date or checkboxes change
   [untilInput, ...dayCheckboxes].forEach((el) => {
     el.addEventListener("change", () => {
-      const noDay =
-        frequency.value === "WEEKLY" &&
-        dayCheckboxes.every((checkbox) => !checkbox.checked);
-      dayFreqError.classList.toggle("d-none", !noDay);
+      dayFreqError.classList.toggle("d-none", !weeklyWithoutDay(fields));
       scheduleChanged();
     });
   });

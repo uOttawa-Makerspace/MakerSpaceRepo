@@ -26,13 +26,7 @@ class Admin::EventsController < AdminAreaController
 
   def update
     @event = Event.find(params[:id])
-    case update_scope_of(@event)
-    when "non-recurring" then update_single_event
-    when "all" then update_series
-    when "this" then update_this_occurrence
-    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
-    else dialog_done(alert: "Invalid update scope.")
-    end
+    update_by_scope(@event)
   end
 
   def delete_with_scope
@@ -213,7 +207,7 @@ class Admin::EventsController < AdminAreaController
     nil
   end
 
-  def update_single_event
+  def update_single_entry
     return refuse_unreadable_start if unreadable_occurrence_start?
     return refuse_gone_occurrence if series_page_repeat?(event_params[:recurrence_rule])
 
@@ -227,7 +221,7 @@ class Admin::EventsController < AdminAreaController
     return refuse_unreadable_start if unreadable_occurrence_start?
 
     start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
-    save_edit(start_time: start_time, end_time: end_time, opened: day_of_changed_times, all: true,
+    save_edit(start_time: start_time, end_time: end_time, opened: day_of_changed_times, series: true,
               **series_repeat(@event, event_params[:recurrence_rule], start_time))
   end
 
@@ -253,7 +247,7 @@ class Admin::EventsController < AdminAreaController
       @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
     end
 
-    push_series_or_removal
+    @event.sync_to_google_later
     replacement.push_to_google_later
     dialog_done(notice: occurrence_saved_notice)
   end
@@ -287,22 +281,17 @@ class Admin::EventsController < AdminAreaController
 
   def shorten_event_series(notice, change)
     shorten_series(@event, change, failed: "failed_saves.event_update", updated_by: current_user) do
-      push_series_or_removal
+      @event.sync_to_google_later
       dialog_done(notice: @event.destroyed? ? "Event series deleted." : notice)
     end
   rescue *UNDELETABLE
     dialog_done(alert: t("errors.admin.events.not_deleted"))
   end
 
-  # What Google is told of a series after a cut: its new days, or the removal of its copy when none were left.
-  def push_series_or_removal
-    @event.destroyed? ? Event.remove_from_google_later(@event.google_copy) : @event.push_to_google_later
-  end
-
   def remove_event(notice, opened: nil)
     return refuse_gone_occurrence unless @event.destroy_from_dialog!(opened: opened)
 
-    Event.remove_from_google_later(@event.google_copy)
+    @event.sync_to_google_later
     dialog_done(notice: notice)
   rescue *UNDELETABLE
     dialog_done(alert: t("errors.admin.events.not_deleted"))
@@ -316,21 +305,15 @@ class Admin::EventsController < AdminAreaController
   end
 
   # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google. `opened` and
-  # `all` as in Reschedulable#update_from_dialog!.
-  def save_edit(opened: nil, all: false, **changes)
+  # `series` as in Reschedulable#update_from_dialog!.
+  def save_edit(opened: nil, series: false, **changes)
     attributes = { **dialog_fields, **changes, updated_by: current_user }
     return unless save_or_refuse("failed_saves.event_update") do
-      @event.update_with_staff!(attributes, staff_choice, opened: opened, all: all)
+      @event.update_with_staff!(attributes, staff_choice, opened: opened, series: series)
     end
 
-    push_stored_event
+    @event.sync_to_google_later
     dialog_done(notice: "Event updated successfully.")
-  end
-
-  # Tells Google of the event as it is stored once the save has committed: it may have been published or unpublished
-  # since this copy was loaded.
-  def push_stored_event
-    Event.uncached { Event.find_by(id: @event.id) }&.push_to_google_later
   end
 
   def staff_ids = posted_ids(:staff_select)

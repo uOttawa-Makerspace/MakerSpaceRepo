@@ -128,7 +128,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
     <div id="modal_buttons" ${T("modalButtons")}>
       <input type="submit" value="Update" id="save_button" ${T("saveButton")}>
       <div id="update_dropdown" ${T("updateDropdown")}>
-        <div id="update_dropdown_items" ${T("updateDropdownItems")} ${A("click->unavailability-form#keepMenuOpen")}><input type="radio" name="update_scope" id="update_this" value="this" checked></div>
+        <div id="update_dropdown_items" ${T("updateDropdownItems")} ${A("click->unavailability-form#keepMenuOpen")}><input type="radio" name="update_scope" id="update_this" value="this" ${T("scopeChoice")} checked></div>
       </div>
     </div>
   </form>

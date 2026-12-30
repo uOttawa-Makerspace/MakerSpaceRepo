@@ -106,13 +106,13 @@
                         </button>
                         <div class="dropdown-menu p-3" id="update_dropdown_items" style="min-width: 250px;" data-unavailability-form-target="updateDropdownItems" data-action="click->unavailability-form#keepMenuOpen">
                             <div class="form-check">
-                                <input class="form-check-input" type="radio" name="update_scope" id="update_this" value="this" checked>
+                                <input class="form-check-input" type="radio" name="update_scope" id="update_this" value="this" data-unavailability-form-target="scopeChoice" checked>
                                 <label class="form-check-label" for="update_this">
                                     Update this event only
                                 </label>
                             </div>
                             <div class="form-check mb-3">
-                                <input class="form-check-input" type="radio" name="update_scope" id="update_all" value="all">
+                                <input class="form-check-input" type="radio" name="update_scope" id="update_all" value="all" data-unavailability-form-target="scopeChoice">
                                 <label class="form-check-label" for="update_all">
                                     Update all events
                                 </label>

@@ -93,3 +93,14 @@ body:has(#admin_calendar) .container {
     display: block;
   }
 }
+
+// A locked person picker of the calendar dialog looks like a locked field, with
+// nothing to take out.
+#staff_select_container .ts-wrapper.disabled {
+  .ts-control {
+    background-color: var(--mr-color-surface-sunken);
+  }
+  .remove {
+    display: none;
+  }
+}

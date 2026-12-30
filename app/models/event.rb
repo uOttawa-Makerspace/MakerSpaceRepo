@@ -1,4 +1,5 @@
 class Event < ApplicationRecord
+  include ScheduleValidations
   include Reschedulable
   # Where an event's Google copy is, read before the event is destroyed or unpublished.
   GoogleCopy = Data.define(:google_event_id, :calendar_id, :event_id)
@@ -158,6 +159,14 @@ class Event < ApplicationRecord
     GoogleCalendar::PendingChange.ask_push(id).enqueue
   end
 
+  # Tells Google of this event as it is stored: the removal of its copy once destroyed, else a push. It is read again,
+  # because it may have been published or unpublished since this copy was loaded. Call it after the commit.
+  def sync_to_google_later
+    return self.class.remove_from_google_later(google_copy) if destroyed?
+
+    self.class.uncached { self.class.find_by(id: id) }&.push_to_google_later
+  end
+
   # The Google calendar that holds this event's Google copy: the recorded one, else the calendar of its space.
   def google_calendar
     google_calendar_id.presence || GoogleCalendar::EventPublisher.calendar_id_for(space)
@@ -180,11 +189,11 @@ class Event < ApplicationRecord
   # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
   # ActiveRecord::RecordInvalid and the event and its staff stay as they were. `choice` is the dialog's StaffChoice:
   # only who was taken off loses their assignment, who stays keeps theirs and who is new gets one.
-  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened`, `all`
-  # and a false answer are as there. The caller pushes the event to Google after this returns true.
-  def update_with_staff!(attributes, choice, opened: nil, all: false)
+  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened`,
+  # `series` and a false answer are as there. The caller pushes the event to Google after this returns true.
+  def update_with_staff!(attributes, choice, opened: nil, series: false)
     taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
-    update_from_dialog!(attributes, opened: opened, all: all) do
+    update_from_dialog!(attributes, opened: opened, series: series) do
       event_assignments.where(user_id: taken_off).destroy_all
       assign_staff!(choice.added)
     end

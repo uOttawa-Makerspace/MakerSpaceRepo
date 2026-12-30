@@ -2,11 +2,12 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
-import { markWrong } from "../src/calendar_dialog.js";
+import { markWrong, offerScope } from "../src/calendar_dialog.js";
 import {
   newRepeatEndsBeforeStart,
   repeatShown,
   storedRule,
+  weeklyWithoutDay,
 } from "../src/recurrence.js";
 import {
   fieldValue,
@@ -70,6 +71,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   occurrenceStartTargets: HTMLInputElement[],
   keepTimesTarget: HTMLInputElement,
   keepRepeatTarget: HTMLInputElement,
+  scopeChoiceTargets: HTMLInputElement[],
 }} */ (/** @type {unknown} */ (Controller));
 
 // The unavailability dialog (add and edit): opens in add, edit or range mode,
@@ -110,6 +112,7 @@ export default class extends TypedController {
     "occurrenceStart",
     "keepTimes",
     "keepRepeat",
+    "scopeChoice",
   ];
 
   // ---------------------------------------
@@ -121,7 +124,7 @@ export default class extends TypedController {
     this.returnFocusTo = returnFocusTo;
     this.filledTimes = null;
     this.filledRepeat = null;
-    this.offerScope(false);
+    offerScope(this.scopeChoiceTargets, false);
     this.formTarget.action = COLLECTION_PATH;
     this.methodFieldTarget.disabled = true;
 
@@ -163,17 +166,11 @@ export default class extends TypedController {
     this.saveButtonTarget.value = "Update";
     this.placeSaveButton(repeats);
     // an unreadable repeat keeps its choice, and so the answer about its rule
-    this.offerScope(Boolean(entry.series || entry.unreadableSeries));
-    this.showDeleteChoices(entry);
-  }
-
-  // The scope of a save is asked of a series alone: with the choices off, a
-  // save posts none.
-  offerScope(offered) {
-    const radios = /** @type {NodeListOf<HTMLInputElement>} */ (
-      this.element.querySelectorAll('input[name="update_scope"]')
+    offerScope(
+      this.scopeChoiceTargets,
+      Boolean(entry.series || entry.unreadableSeries),
     );
-    radios.forEach((radio) => (radio.disabled = !offered));
+    this.showDeleteChoices(entry);
   }
 
   get modal() {
@@ -326,12 +323,12 @@ export default class extends TypedController {
     });
   }
 
-  // After the repeat's end or days changed: a weekly repeat needs a day.
+  // After the repeat's end or days changed.
   repeatChanged() {
-    const none =
-      this.weekly &&
-      this.dayCheckboxTargets.every((checkbox) => !checkbox.checked);
-    this.dayFreqErrorTarget.classList.toggle("d-none", !none);
+    this.dayFreqErrorTarget.classList.toggle(
+      "d-none",
+      !weeklyWithoutDay(this.repeatFields),
+    );
     this.validateSchedule();
   }
 

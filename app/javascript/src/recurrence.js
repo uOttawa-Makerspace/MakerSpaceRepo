@@ -31,6 +31,10 @@ export const repeatShown = ({ frequency, days, until }) =>
     until.value,
   ].join("|");
 
+// A weekly repeat needs a day.
+export const weeklyWithoutDay = ({ frequency, days }) =>
+  frequency.value === "WEEKLY" && days.every((day) => !day.checked);
+
 /*
  * Whether a new repeat ends before its first day, the day of the start. A
  * series being edited (`filled`) may end before the day opened: only the

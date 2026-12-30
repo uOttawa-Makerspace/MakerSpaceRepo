@@ -1727,7 +1727,7 @@
 4	Staff::UnavailabilitiesController#target_user
 6	Staff::UnavailabilitiesController#update
 15	Staff::UnavailabilitiesController#update_external_unavailabilities
-1	Staff::UnavailabilitiesController#update_single_unavailability
+1	Staff::UnavailabilitiesController#update_single_entry
 65	StaffAreaController#require_space
 10	StaffDashboardChannel#subscribed
 5	StaffDashboardChannel.broadcast_table_updates
