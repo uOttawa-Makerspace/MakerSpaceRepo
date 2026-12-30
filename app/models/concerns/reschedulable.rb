@@ -1,6 +1,6 @@
-# What a calendar dialog's save or delete does to an entry, under its row lock. The dialog's fields are Toronto wall-
-# clock times, so when they are as the dialog filled them (`keep`) the stored instants stay: a field cannot say which
-# 01:30 of the night the clocks go back it is, or how long an occurrence there lasts.
+# What a save or delete from a calendar dialog does to an entry; the methods that write hold its row lock. The dialog's
+# fields are Toronto wall-clock times, so when they are as the dialog filled them (`keep`) the stored instants stay: a
+# field cannot say which 01:30 of the night the clocks go back it is, or how long an occurrence there lasts.
 module Reschedulable
   # The start and end after an edit: its own when `keep`, else the posted ones; for "update all" on a `series`, its
   # own start date at the posted clock times.
@@ -35,8 +35,9 @@ module Reschedulable
       held = self.class.lock.find(id)
       next false unless held.takes_save?(opened, attributes[:recurrence_rule], series: series)
 
-      take_stored_draft(held)
-      attributes = with_stored_repeat(held, attributes)
+      # A publish or unpublish made since this copy was loaded decides what the save is checked as.
+      take_stored(held, :draft) if has_attribute?(:draft)
+      attributes = keeping_stored_repeat(held, attributes) unless attributes.key?(:recurrence_rule)
       update!(attributes)
       refuse_stored_times_out_of_order!
       yield if block_given?
@@ -71,45 +72,35 @@ module Reschedulable
 
   protected
 
-  # Whether the entry is still what the dialog showed, so that its save may be written: a single entry on the day
-  # opened, or for "Update all events" a `series`.
-  def takes_save?(day, repeat, series:) = series ? takes_series_save?(day, repeat) : single_on?(day)
+  # Whether the entry is still what the dialog showed, so that its save may be written. For "Update all events"
+  # (`series`), one made single since keeps to its own clock time, and `repeat`, a rule to store, does not make it a
+  # series again.
+  def takes_save?(day, repeat, series:)
+    return single_on?(day) unless series
+    return repeats_on?(day) if recurrence_rule.present?
+
+    repeat.blank? && (day.nil? || clock_time(start_time) == clock_time(day))
+  end
+
+  private
 
   # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
   def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
 
-  private
-
-  # A series still has to have the day opened, at that time, when one is given. An entry made single since keeps to its
-  # own clock time, and `repeat`, a rule to store, does not make it a series again.
-  def takes_series_save?(day, repeat)
-    return repeat.blank? && (day.nil? || clock_time(start_time) == clock_time(day)) if recurrence_rule.blank?
-
-    day.nil? || occurs_at?(day)
+  # Reads a stored value into this copy, so that the save does not write it back.
+  def take_stored(held, name)
+    self[name] = held[name]
+    clear_attribute_changes([name])
   end
 
-  # The attributes of a save without a repeat, with what it writes of the stored one.
-  def with_stored_repeat(held, attributes)
-    return attributes if attributes.key?(:recurrence_rule)
+  # `attributes` for a save that leaves the repeat alone: the stored one stays, at the new clock time when the start
+  # moves.
+  def keeping_stored_repeat(held, attributes)
+    take_stored(held, :recurrence_rule)
+    start = attributes.fetch(:start_time, start_time)
+    return attributes if start == start_time || recurrence_rule.blank?
 
-    take_stored_repeat(held)
-    attributes.merge(repeat_moved_to(attributes.fetch(:start_time, start_time), held))
-  end
-
-  # Only an event has a draft state to read.
-  def take_stored_draft(_held) = nil
-
-  # The stored repeat, read into this copy and so not written back.
-  def take_stored_repeat(held)
-    self.recurrence_rule = held.recurrence_rule
-    clear_attribute_changes([:recurrence_rule])
-  end
-
-  # What a save that moves the start to `start` writes of the stored repeat: it, at the new clock time.
-  def repeat_moved_to(start, held)
-    return {} if start == start_time || held.recurrence_rule.blank?
-
-    { recurrence_rule: RecurrenceRule.new(held.recurrence_rule, held.start_time).moved_to(start) }
+    attributes.merge(recurrence_rule: RecurrenceRule.new(recurrence_rule, held.start_time).moved_to(start))
   end
 
   # A save writes only the times it changed, so with another save's the stored entry could end before it starts.

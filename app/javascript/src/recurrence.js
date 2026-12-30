@@ -35,7 +35,8 @@ export const repeatShown = ({ frequency, days, until }) =>
 export const weeklyWithoutDay = ({ frequency, days }) =>
   frequency.value === "WEEKLY" && days.every((day) => !day.checked);
 
-// Whether a date field holds no year still being typed (0002, 0020, 0202).
+// Whether a date field is empty or its year is whole: typing one passes through
+// 0002, 0020 and 0202.
 export const yearWritten = (date) => date === "" || date >= "1000";
 
 // A year still being typed is not judged; the same year in a field that was left

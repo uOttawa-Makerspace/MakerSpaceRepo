@@ -32,12 +32,11 @@ module CalendarDialog
   # A redirect carries the messages to the next page; a stream shows them in this response only.
   # `reveal` brings the message into the window of a page scrolled past it.
   def dialog_done(notice: nil, alert: nil, reveal: false)
-    @reveal_flash = reveal
     respond_to do |format|
       format.html { redirect_to after_dialog_path, notice: notice, alert: alert }
       format.turbo_stream do
         { notice: notice, alert: alert }.compact.each { |kind, text| flash.now[kind] = text }
-        render alert ? "calendar_dialog/refused" : "calendar_dialog/done"
+        render alert ? "calendar_dialog/refused" : "calendar_dialog/done", locals: { reveal: reveal }
       end
     end
   end
@@ -58,8 +57,8 @@ module CalendarDialog
     end
   end
 
-  # A dialog posts "this" only while it shows a series. A page from before this rule always posts it. With a
-  # repeat to store for an entry that repeats no more, saving would make it a series again.
+  # Whether a page that showed a series would make this single entry one again: it posts "this" with a repeat to store.
+  # A page opened before single entries stopped posting "this" is refused too, until it is refreshed.
   def series_page_repeat?(posted)
     params[:update_scope] == "this" && posted.present? && params[:keep_series_repeat] != "1"
   end
@@ -116,7 +115,8 @@ module CalendarDialog
   end
 
   # Runs the write and returns true. When a record in it is refused (the text at `key` and the record's messages), or
-  # the write answers false because the day is gone, answers with the refusal and returns false; nothing was kept.
+  # the write answers false because the entry was changed since, answers with the refusal and returns false; nothing
+  # was kept.
   def save_or_refuse(key)
     return true if yield
 

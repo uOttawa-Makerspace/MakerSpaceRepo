@@ -267,12 +267,6 @@ class Event < ApplicationRecord
 
   private
 
-  # A publish or unpublish made since this copy was loaded decides what a dialog's save is checked as.
-  def take_stored_draft(held)
-    self.draft = held.draft
-    clear_attribute_changes([:draft])
-  end
-
   # Who is assigned as the database has it, in the order they were assigned. The column allows a row without a person.
   def assigned_ids = EventAssignment.where(event_id: id).order(:id).pluck(:user_id).compact
 

@@ -72,6 +72,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   keepTimesTarget: HTMLInputElement,
   keepRepeatTarget: HTMLInputElement,
   scopeChoiceTargets: HTMLInputElement[],
+  refusalTarget: HTMLElement,
 }} */ (/** @type {unknown} */ (Controller));
 
 // The unavailability dialog (add and edit): opens in add, edit or range mode,
@@ -113,6 +114,7 @@ export default class extends TypedController {
     "keepTimes",
     "keepRepeat",
     "scopeChoice",
+    "refusal",
   ];
 
   connect() {
@@ -352,7 +354,7 @@ export default class extends TypedController {
 
   reset() {
     this.formTarget.reset();
-    this.element.querySelector("#calendar_dialog_alert").replaceChildren();
+    this.refusalTarget.replaceChildren();
     this.allDayTarget.checked = false;
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");

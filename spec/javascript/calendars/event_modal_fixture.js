@@ -90,7 +90,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
 <div class="modal fade" id="unavailabilityModal" data-controller="unavailability-form" data-unavailability-form-exit-message-value="Are you sure you want to exit? All changes will be lost."
   ${A("hide.bs.modal->unavailability-form#confirmExit hidden.bs.modal->unavailability-form#reset show.bs.modal->unavailability-form#proposeTimes")}>
   <h5 id="unavailabilityModalLabel" ${T("label")}>Add Unavailability</h5>
-  <div id="calendar_dialog_alert"></div>
+  <div id="calendar_dialog_alert" ${T("refusal")}></div>
   <form id="unavailForm" action="/staff/unavailabilities" method="post" ${T("form")} ${A("submit->unavailability-form#sendInstants")}>
     <input type="hidden" name="_method" value="patch" disabled ${T("methodField")}>
     <input type="checkbox" id="all_day_checkbox" ${T("allDay")} ${A("change->unavailability-form#allDayChanged")}>
