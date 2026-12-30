@@ -482,6 +482,90 @@ describe("form behaviour", () => {
   });
 });
 
+describe("the end of a repeat", () => {
+  const change = (id, value) => {
+    $(id).value = value;
+    fire($(id), "change", { bubbles: true });
+  };
+  const messageHidden = () => $("until_error").classList.contains("d-none");
+
+  async function newDailyRepeat() {
+    await open();
+    await setTimes("2027-03-17T10:00", "2027-03-17T11:00");
+    change("recurrence_frequency", "DAILY");
+  }
+
+  it("may be set before the day opened of a series being edited", async () => {
+    await newDailyRepeat();
+    // what eventClick notes of a series it filled
+    $("keep_series_repeat").dataset.filled = "DAILY||";
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect(messageHidden()).toBe(true);
+  });
+
+  it("asks for a weekday only of a weekly repeat, and forgets it once closed", async () => {
+    const hidden = () => $("day_freq_error").classList.contains("d-none");
+    await newDailyRepeat();
+    change("recurrence_until", "2099-01-01");
+    expect(hidden()).toBe(true);
+
+    change("recurrence_frequency", "WEEKLY");
+    const ticked = document.querySelector(".dayCheckbox:checked");
+    ticked.checked = false;
+    fire(ticked, "change");
+    expect(hidden()).toBe(false);
+    fire($("eventModal"), "hidden.bs.modal");
+    expect(hidden()).toBe(true);
+  });
+
+  it("keeps a refusal of the server until the next answer, through a change and a submit", async () => {
+    await open();
+    $("calendar_dialog_alert").innerHTML = '<div class="alert">Failed</div>';
+    change("recurrence_until", "2027-04-30");
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+    fire($("eventForm"), "submit", { cancelable: true });
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+  });
+
+  it("neither judges nor ranks an end whose year is still being typed", async () => {
+    await newDailyRepeat();
+    fetch.mockClear();
+
+    $("recurrence_until").focus();
+    change("recurrence_until", "0202-03-24");
+
+    expect(messageHidden()).toBe(true);
+    expect($("save_button").disabled).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("judges a two-digit year once its field is left", async () => {
+    await newDailyRepeat();
+    $("recurrence_until").focus();
+    change("recurrence_until", "0027-03-24");
+
+    $("recurrence_until").blur();
+
+    expect(messageHidden()).toBe(false);
+    expect($("save_button").disabled).toBe(true);
+  });
+
+  it("holds Save back for a new repeat before its start, with the message tied to the field", async () => {
+    await newDailyRepeat();
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(true);
+    expect(messageHidden()).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-describedby")).toBe(
+      "until_error",
+    );
+
+    change("recurrence_until", "2027-03-17");
+    expect($("save_button").disabled).toBe(false);
+    expect($("recurrence_until").hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
 describe("submit", () => {
   async function ready() {
     await open();
@@ -517,6 +601,18 @@ describe("submit", () => {
     $("end_time_field").value = "2027-03-17T12:00";
     submit();
     expect($("keep_series_times").disabled).toBe(true);
+  });
+
+  it("asks to keep the stored repeat only while its fields are as the dialog filled them", async () => {
+    await ready();
+    $("keep_series_repeat").dataset.filled = "|MO|";
+    $("day_MO").checked = true;
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(false);
+
+    $("recurrence_until").value = "2027-03-31";
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
   });
 
   it("clears a title made of 'for' and staff names", async () => {

@@ -67,6 +67,20 @@ RSpec.describe "The staff's unavailabilities on a phone", type: :system, skip_bu
     expect(past_the_window_in_any_month(2027)).to eq([])
   end
 
+  it "shows a refusal after Save with the custom values open", js: true do
+    as_a_phone(width: 390, height: 640)
+    open_page(staff_unavailabilities_path(date: "2027-03-16"))
+    find("#calendar .fc-timegrid-event", text: "Class").click
+    expect(page).to have_css("#unavailabilityModal.show")
+    wait_for_page_settled
+    open_custom_values
+    StaffUnavailability.sole.update_columns(start_time: at(17), end_time: at(18))
+
+    within("#unavailabilityModal") { click_button "Update" }
+
+    wait_until("the refusal is not in sight") { in_sight?("#calendar_dialog_alert .alert-danger") }
+  end
+
   def save_point
     find("#unavailabilityModal .modal-footer [type=submit]").evaluate_script(
       "(({ left, top, width, height }) => [left + width / 2, top + height / 2])(this.getBoundingClientRect())"

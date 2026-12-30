@@ -928,7 +928,8 @@ RSpec.describe Event, ".destroy_drafts!", type: :model do
   end
 end
 
-RSpec.describe Event, "#start_time_must_be_before_end_time", type: :model do
+RSpec.describe Event, "#start_time_must_be_before_end_time", type: :model,
+  mutant_expression: "ScheduleValidations#start_time_must_be_before_end_time" do
   it "says nothing about the order when a time is missing, and refuses equal or reversed times" do
     now = Time.utc(2027, 4, 1, 10)
     [[nil, now], [now, nil], [nil, nil]].each do |start_time, end_time|

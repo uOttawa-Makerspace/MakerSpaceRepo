@@ -132,11 +132,33 @@ class RecurrenceRule
     new_rrule, new_dtstart, = parts(new_text)
     return new_text unless @dtstart && new_dtstart && repeat_of(new_rrule) == repeat_of(@rrule)
 
-    exclusions = @other_lines.flat_map { |line| moved_exclusions(line, at) }
-    ([start_line(at_clock_time(@dtstart, at)), "RRULE:#{new_rrule}"] + exclusions).join("\n")
+    at_time_of(at, new_rrule)
+  end
+
+  # The series at the Toronto clock time of `at`, otherwise as it is stored: the same repeat, start date, end date and
+  # exclusions ("update all events" with the repeat left alone). The end is written as the dialogs write it, the last
+  # second of its date, so that a later time does not lose the last day.
+  def moved_to(at)
+    @rrule ? at_time_of(at, through_end_date(@rrule)) : @text
   end
 
   private
+
+  # The series with the RRULE `rrule`, its start and its exclusions moved to the clock time of `at`.
+  def at_time_of(at, rrule)
+    start = @dtstart && start_line(at_clock_time(@dtstart, at))
+    exclusions = @other_lines.flat_map { |line| moved_exclusions(line, at) }
+    [start, "RRULE:#{rrule}", *exclusions].compact.join("\n")
+  end
+
+  def through_end_date(rrule)
+    rrule.sub(/(?<=UNTIL=)[\dTZ]+/) do |stamp|
+      case date = toronto_date(stamp)
+      when Date then ZONE.local(date.year, date.month, date.day).end_of_day.utc.strftime(STAMP)
+      else stamp
+      end
+    end
+  end
 
   # The series as the calendars expand it, or the one `text` would make from the same start.
   def series(text = @text)

@@ -151,6 +151,21 @@ describe("repeat options", () => {
     expect($("day_freq_error").classList.contains("d-none")).toBe(true);
   });
 
+  it("takes the warning away when All Day ticks the start's weekday", async () => {
+    await load(ada());
+    fire($("eventModal"), "show.bs.modal");
+    $("start_time_field").value = "2027-03-17T10:00";
+    await change("WEEKLY");
+    $("day_WE").checked = false;
+    fire($("day_WE"), "change");
+
+    $("all_day_checkbox").checked = true;
+    fire($("all_day_checkbox"), "change");
+
+    expect($("day_WE").checked).toBe(true);
+    expect($("day_freq_error").classList.contains("d-none")).toBe(true);
+  });
+
   it("builds a weekly rule with the chosen days and the end date", async () => {
     await load(ada());
     fire($("eventModal"), "show.bs.modal");

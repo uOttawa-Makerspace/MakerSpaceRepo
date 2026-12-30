@@ -8,7 +8,7 @@
             <%= form_with url: staff_unavailabilities_path, scope: :staff_unavailability, local: false, html: { class: "useTurbo", id: "unavailForm", data: { unavailability_form_target: "form", action: "submit->unavailability-form#sendInstants" } }  do |f| %>
                 <%= hidden_field_tag "_method", "patch", id: nil, disabled: true, data: { unavailability_form_target: "methodField" } %>
                 <div class="modal-body">
-                    <div id="calendar_dialog_alert" class="sticky-top"></div>
+                    <div id="calendar_dialog_alert" class="sticky-top" data-unavailability-form-target="refusal"></div>
                     <div class="form-check mb-3">
                         <input class="form-check-input" type="checkbox" id="all_day_checkbox" data-unavailability-form-target="allDay" data-action="change->unavailability-form#allDayChanged">
                         <label class="form-check-label" for="all_day_checkbox">All Day</label>
@@ -21,7 +21,7 @@
                         </div>
                         <div class="col">
                             <%= f.label :end_time, "End Time", for: "end_time_field", class: "form-label" %>
-                            <%= f.datetime_local_field :end_time, class: "form-control", id: "end_time_field", disabled: false, data: { unavailability_form_target: "endTime", action: "change->unavailability-form#validateTimeRange" } %>
+                            <%= f.datetime_local_field :end_time, class: "form-control", id: "end_time_field", disabled: false, data: { unavailability_form_target: "endTime", action: "change->unavailability-form#validateSchedule" } %>
                         </div>
                     </div>
 
@@ -30,7 +30,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Repeats</label>
+                        <label class="form-label" for="recurrence_frequency">Repeats</label>
                         <select id="recurrence_frequency" class="form-select" data-unavailability-form-target="frequency" data-action="change->unavailability-form#frequencyChanged">
                             <option value="">Does not repeat</option>
                             <option value="DAILY">Daily</option>
@@ -41,8 +41,10 @@
 
                     <div id="recurrence_options" style="display: none;" data-unavailability-form-target="options">
                         <div class="mb-3">
-                            <label class="form-label">Ends (Leave blank for never)</label>
-                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#warnWithoutWeekday">
+                            <label class="form-label" for="recurrence_until">Ends (Leave blank for never)</label>
+                            <input type="date" id="recurrence_until" class="form-control" data-unavailability-form-target="until" data-action="change->unavailability-form#repeatChanged blur->unavailability-form#validateSchedule">
+                            <%= render(AlertComponent.new(kind: :danger, role: "alert", id: "until_error", class: "d-none mt-2",
+                                                          data: { "unavailability-form-target": "untilError" })) { t("calendar_dialog.ends_before_start") } %>
                         </div>
 
                         <div id="weekly_options" class="mb-3" style="display: none;" data-unavailability-form-target="weeklyOptions">
@@ -50,7 +52,7 @@
                             <div class="d-flex gap-2">
                                 <% %w[SU MO TU WE TH FR SA].each do |day| %>
                                     <span>
-                                        <input class="form-check-input dayCheckbox" type="checkbox" value="<%= day %>" id="day_<%= day %>" data-unavailability-form-target="dayCheckbox" data-action="change->unavailability-form#warnWithoutWeekday">
+                                        <input class="form-check-input dayCheckbox" type="checkbox" value="<%= day %>" id="day_<%= day %>" data-unavailability-form-target="dayCheckbox" data-action="change->unavailability-form#repeatChanged">
                                         <label class="form-check-label" for="day_<%= day %>"><%= day %></label>
                                     </span>
                                 <% end %>
@@ -66,6 +68,7 @@
                     <%= f.hidden_field :utc_end_time, id: "utc_end_time", data: { unavailability_form_target: "utcEnd" } %>
                     <%= f.hidden_field :recurrence_rule, id: "recurrence_rule_field", data: { unavailability_form_target: "ruleField" } %>
                     <%= hidden_field_tag :keep_series_times, "1", id: "keep_series_times", disabled: true, data: { unavailability_form_target: "keepTimes" } %>
+                    <%= hidden_field_tag :keep_series_repeat, "1", id: "keep_series_repeat", disabled: true, data: { unavailability_form_target: "keepRepeat" } %>
                     <%# The occurrence the dialog was opened on, for "update this"; filled like the delete forms' %>
                     <%= hidden_field_tag :start_date, nil, id: nil, data: { unavailability_form_target: "occurrenceStart" } %>
 
@@ -103,13 +106,13 @@
                         </button>
                         <div class="dropdown-menu p-3" id="update_dropdown_items" style="min-width: 250px;" data-unavailability-form-target="updateDropdownItems" data-action="click->unavailability-form#keepMenuOpen">
                             <div class="form-check">
-                                <input class="form-check-input" type="radio" name="update_scope" id="update_this" value="this" checked>
+                                <input class="form-check-input" type="radio" name="update_scope" id="update_this" value="this" data-unavailability-form-target="scopeChoice" checked>
                                 <label class="form-check-label" for="update_this">
                                     Update this event only
                                 </label>
                             </div>
                             <div class="form-check mb-3">
-                                <input class="form-check-input" type="radio" name="update_scope" id="update_all" value="all">
+                                <input class="form-check-input" type="radio" name="update_scope" id="update_all" value="all" data-unavailability-form-target="scopeChoice">
                                 <label class="form-check-label" for="update_all">
                                     Update all events
                                 </label>

@@ -305,11 +305,17 @@ fr:
           has_many: "Impossible de supprimer l'enregistrement car il reste des %{record}"
         blank: "Ce champ est requis."
         inclusion: "Sélection non valide."
+  calendar_dialog:
+    entry_changed: "Cette page n'est plus à jour : rien n'a été changé. Actualisez-la pour voir l'entrée telle qu'elle est maintenant."
+    entry_gone: "Cette entrée n'existe plus : rien n'a été modifié. Actualisez la page pour voir le calendrier à jour."
+    person_gone: "Cette personne n'est plus disponible : rien n'a été enregistré. Actualisez la page pour voir les personnes actuelles."
+    person_locked: "La personne d'une indisponibilité ne peut pas être changée : rien n'a été enregistré."
+    ends_before_start: "La date de fin précède le début. Choisissez une date plus tardive ou laissez-la vide."
   admin_events:
+    occurrence_now_draft: "Ce jour a été modifié et est maintenant un brouillon : le personnel, le calendrier public et Google ne l'affichent pas tant qu'il n'est pas publié."
     times_required: "Les heures de début et de fin sont requises."
     dates_required: "Les dates de début et de fin sont requises."
     start_date_required: "La date de début est requise."
-    occurrence_gone: "Ce jour ne fait plus partie de la série ; rien n'a été modifié. Actualisez la page pour voir les jours actuels."
     person_required: "Choisissez une personne pour l'indisponibilité. Rien n'a été enregistré."
   key_request_mailer:
     denied:

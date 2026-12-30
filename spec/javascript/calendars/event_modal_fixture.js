@@ -10,7 +10,7 @@ export const EVENT_MODAL_HTML = `
   <div id="calendar_dialog_alert"></div>
   <form id="eventForm" action="/admin/events" method="post">
     <div id="staff_select_container" class="mb-3">
-      <select name="staff_select[]" id="staff_select" multiple></select>
+      <select name="staff_select[]" id="staff_select" multiple data-person-locked="The person cannot be changed"></select>
     </div>
     <input type="checkbox" id="all_day_checkbox">
     <input type="datetime-local" name="event[start_time]" id="start_time_field">
@@ -24,6 +24,7 @@ export const EVENT_MODAL_HTML = `
     </select>
     <div id="recurrence_options" style="display: none;">
       <input type="date" id="recurrence_until">
+        <div id="until_error" class="d-none"></div>
       <div id="weekly_options" style="display: none;">
         ${["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
           .map(
@@ -35,7 +36,7 @@ export const EVENT_MODAL_HTML = `
       </div>
     </div>
     <div class="mb-3">
-      <select name="event[event_type]" id="event_type_select">
+      <select name="event[event_type]" id="event_type_select" data-type-locked="Unavailability type cannot be changed">
         <option value="">Select an event type</option>
         <option value="shift">Shift</option>
         <option value="training">Training</option>
@@ -53,6 +54,7 @@ export const EVENT_MODAL_HTML = `
     <input type="hidden" name="event[utc_end_time]" id="utc_end_time">
     <input type="hidden" name="event[recurrence_rule]" id="recurrence_rule_field">
     <input type="hidden" name="keep_series_times" id="keep_series_times" value="1" disabled>
+    <input type="hidden" name="keep_series_repeat" id="keep_series_repeat" value="1" disabled>
     <input type="hidden" class="occurrence_start" name="start_date">
     <input type="hidden" name="event[space_id]" value="7">
     <div id="accordion"><div class="collapse"></div></div>
@@ -88,12 +90,12 @@ export const UNAVAILABILITY_MODAL_HTML = `
 <div class="modal fade" id="unavailabilityModal" data-controller="unavailability-form" data-unavailability-form-exit-message-value="Are you sure you want to exit? All changes will be lost."
   ${A("hide.bs.modal->unavailability-form#confirmExit hidden.bs.modal->unavailability-form#reset show.bs.modal->unavailability-form#proposeTimes")}>
   <h5 id="unavailabilityModalLabel" ${T("label")}>Add Unavailability</h5>
-  <div id="calendar_dialog_alert"></div>
+  <div id="calendar_dialog_alert" ${T("refusal")}></div>
   <form id="unavailForm" action="/staff/unavailabilities" method="post" ${T("form")} ${A("submit->unavailability-form#sendInstants")}>
     <input type="hidden" name="_method" value="patch" disabled ${T("methodField")}>
     <input type="checkbox" id="all_day_checkbox" ${T("allDay")} ${A("change->unavailability-form#allDayChanged")}>
     <input type="datetime-local" id="start_time_field" ${T("startTime")} ${A("change->unavailability-form#startChanged")}>
-    <input type="datetime-local" id="end_time_field" ${T("endTime")} ${A("change->unavailability-form#validateTimeRange")}>
+    <input type="datetime-local" id="end_time_field" ${T("endTime")} ${A("change->unavailability-form#validateSchedule")}>
     <div id="time_error" class="d-none" ${T("timeError")}></div>
     <select id="recurrence_frequency" ${T("frequency")} ${A("change->unavailability-form#frequencyChanged")}>
       <option value="">Does not repeat</option>
@@ -102,12 +104,13 @@ export const UNAVAILABILITY_MODAL_HTML = `
       <option value="MONTHLY">Monthly</option>
     </select>
     <div id="recurrence_options" style="display: none;" ${T("options")}>
-      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#warnWithoutWeekday")}>
+      <input type="date" id="recurrence_until" ${T("until")} ${A("change->unavailability-form#repeatChanged blur->unavailability-form#validateSchedule")}>
+      <div id="until_error" class="d-none" ${T("untilError")}></div>
       <div id="weekly_options" style="display: none;" ${T("weeklyOptions")}>
         ${["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
           .map(
             (d) =>
-              `<input class="dayCheckbox" type="checkbox" value="${d}" id="day_${d}" ${T("dayCheckbox")} ${A("change->unavailability-form#warnWithoutWeekday")}>`,
+              `<input class="dayCheckbox" type="checkbox" value="${d}" id="day_${d}" ${T("dayCheckbox")} ${A("change->unavailability-form#repeatChanged")}>`,
           )
           .join("")}
         <div id="day_freq_error" class="d-none" ${T("dayFreqError")}></div>
@@ -117,6 +120,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
     <input type="hidden" id="utc_end_time" ${T("utcEnd")}>
     <input type="hidden" id="recurrence_rule_field" ${T("ruleField")}>
     <input type="hidden" name="keep_series_times" id="keep_series_times" value="1" disabled ${T("keepTimes")}>
+      <input type="hidden" name="keep_series_repeat" id="keep_series_repeat" value="1" disabled ${T("keepRepeat")}>
     <input type="hidden" name="start_date" ${T("occurrenceStart")}>
     <div id="accordion"><div class="collapse" ${T("collapse")}></div></div>
     <input type="text" id="title" ${T("titleField")}>
@@ -124,7 +128,7 @@ export const UNAVAILABILITY_MODAL_HTML = `
     <div id="modal_buttons" ${T("modalButtons")}>
       <input type="submit" value="Update" id="save_button" ${T("saveButton")}>
       <div id="update_dropdown" ${T("updateDropdown")}>
-        <div id="update_dropdown_items" ${T("updateDropdownItems")} ${A("click->unavailability-form#keepMenuOpen")}><input type="radio" name="update_scope" id="update_this" value="this" checked></div>
+        <div id="update_dropdown_items" ${T("updateDropdownItems")} ${A("click->unavailability-form#keepMenuOpen")}><input type="radio" name="update_scope" id="update_this" value="this" ${T("scopeChoice")} checked></div>
       </div>
     </div>
   </form>

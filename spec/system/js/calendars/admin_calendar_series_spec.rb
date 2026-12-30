@@ -334,6 +334,26 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "'Update all events' from a page opened before the series was cut" do
+    it "keeps the cut", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      leave_out(weekly, at(4, 20, 9))
+      cut = weekly.reload.recurrence_rule
+
+      open_custom_values
+      fill_in "title", with: "Renamed"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      expect_saved_in_place
+      expect(weekly.reload).to have_attributes(title: "Renamed", recurrence_rule: cut)
+    end
+  end
+
   describe "the drafts menu with a repeating draft" do
     before do
       series("Draft series", at(4, 12, 10), at(4, 12, 11), "FREQ=DAILY;COUNT=4", event_type: "meeting", draft: true)
@@ -357,6 +377,250 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
       open_admin_calendar(query: "&hidden_events=meeting", drawn: "Live")
 
       expect_question("Publish 1 draft? 1 draft is not on screen and is included.")
+    end
+  end
+
+  describe "a repeat that ends before it starts" do
+    it "says so at the end date, holds Save back, and saves once the date is right", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+      select "Daily", from: "Repeats"
+
+      find_field("Ends (Leave blank for never)").set(Date.new(2027, 4, 12))
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save Draft", disabled: true)
+
+      find("#recurrence_until").set(Date.new(2027, 4, 13))
+      expect(page).to have_no_css("#until_error")
+      click_button "Save Draft"
+      expect_flash("Event created successfully.")
+      expect(Event.sole.recurrence_rule).to include("UNTIL=20270414T035959Z")
+    end
+  end
+
+  describe "an entry opened as a single one, made a series before it was saved" do
+    it "refuses the save and leaves the series as it is", js: true, skip_bullet: true do
+      once = create(:event, space: space, title: "Once", event_type: "other", draft: false,
+                            start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      open_admin_calendar(drawn: "Once")
+      find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      rule = "DTSTART:#{stamp(once.start_time)}\nRRULE:FREQ=WEEKLY;BYDAY=TU"
+      once.update!(recurrence_rule: rule)
+
+      within("#eventModal") { click_button "Update" }
+
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger", text: I18n.t("calendar_dialog.entry_changed"))
+      expect(Event.sole).to have_attributes(recurrence_rule: rule, draft: false)
+    end
+  end
+
+  # The refusal takes room above the fields: the click that follows must still reach Save.
+  describe "the first press on Save after a refusal" do
+    it "saves", js: true, skip_bullet: true do
+      once = create(:event, space: space, title: "Once", event_type: "other",
+                            start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      open_admin_calendar(drawn: "Once")
+      find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      once.update_columns(start_time: at(4, 13, 11), end_time: at(4, 13, 12))
+      within("#eventModal") { click_button "Update" }
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      once.update_columns(start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      within("#eventModal") { click_button "Custom Values (Optional)" }
+      expect(page).to have_css("#customFieldsCollapse.show")
+
+      # typed without clearing the field, so that it changes only when the field is left
+      find("#title").send_keys(" more")
+      within("#eventModal") { click_button "Update" }
+
+      expect_flash("Event updated successfully.")
+      expect(once.reload.title).to eq("Once more")
+    end
+  end
+
+  # Both clicks of a double press land where Update was: nothing may move it in between.
+  describe "a double press on Update after a refusal" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "saves once and asks nothing at #{width} pixels", js: true, skip_bullet: true do
+        once = create(:event, space: space, title: "Once", event_type: "other",
+                              start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+        open_admin_calendar(drawn: "Once")
+        find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+        expect(page).to have_css("#eventModal[data-shown='true']")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          once.update_columns(start_time: at(4, 13, 11), end_time: at(4, 13, 12))
+          within("#eventModal") { click_button "Update" }
+          expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+          once.update_columns(start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+
+          asked, saves = double_press(find("#eventModal #save_button"), "#eventModal")
+
+          expect([asked, saves]).to eq([0, 1])
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
+  describe "a second press on Save Draft while the saved dialog fades" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+
+      sent = press_again_while_closing(find("#eventModal #save_button"), "#eventModal")
+
+      expect([sent, Event.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a second press on Save Draft before the answer is drawn" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Meeting", from: "event_type_select"
+
+      sent = press_again_before_the_answer_is_drawn(find("#eventModal #save_button"), "#eventModal")
+
+      expect([sent, Event.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a repeat that is typed" do
+    it "is not called wrong before its year is whole", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+
+      ends.send_keys("04", "20", "2")
+      expect(ends.value).to start_with("0002")
+      expect(page).to have_no_css("#until_error")
+      ends.send_keys("0", "2", "7")
+
+      expect(ends.value).to eq("2027-04-20")
+      expect(page).to have_no_css("#until_error")
+    end
+
+    it "is called wrong once it is left with a two-digit year", js: true, skip_bullet: true do
+      open_admin_calendar(drawn: nil)
+      click_button "+ Add Event"
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      fill_datetime("start_time_field", "2027-04-13T09:00")
+      fill_datetime("end_time_field", "2027-04-13T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+      ends.send_keys("04", "20", "27")
+      expect(ends.value).to eq("0027-04-20")
+
+      find("#eventModal .modal-header").click
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save Draft", disabled: true)
+    end
+  end
+
+  describe "an end of the series before the day opened" do
+    it "is saved for all events", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 6, 9), at(4, 6, 10), "FREQ=WEEKLY;BYDAY=TU")
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+
+      find("#recurrence_until").set(Date.new(2027, 4, 7))
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      expect_flash("Event updated successfully.")
+      expect(weekly.reload.recurrence_rule).to include("UNTIL=20270408T035959Z")
+    end
+  end
+
+  describe "a day of a published series changed alone" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "shows in the window that it is a draft now, at #{width} pixels", js: true, skip_bullet: true do
+        series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          open_admin_calendar(drawn: "Weekly")
+          find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+          expect(page).to have_css("#eventModal[data-shown='true']")
+          find("#update_dropdown > button").click
+          click_button "Update"
+
+          expect(page).to have_css("#flash .alert", text: "is now a draft")
+          expect(page).to have_no_css("#eventModal.show")
+          wait_until("the message inside the window") do
+            page.evaluate_script(<<~JS)
+              (() => {
+                const box = document.querySelector("#flash .alert").getBoundingClientRect();
+                return box.top >= 0 && box.bottom <= window.innerHeight;
+              })()
+            JS
+          end
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
+  describe "deleting from the first day on" do
+    it "deletes the whole series and says so", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+
+      within("#eventModal") do
+        click_button "Delete"
+        click_button "This and following events"
+      end
+
+      expect_flash("Event series deleted.")
+      expect(Event.exists?(weekly.id)).to be(false)
+    end
+  end
+
+  describe "deleting from a page that is out of date" do
+    it "says the day is gone and leaves the series as it is", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      # somebody else takes the day out while the dialog is open
+      leave_out(weekly, at(4, 13, 9))
+      stored = weekly.reload.recurrence_rule
+
+      within("#eventModal") do
+        click_button "Delete"
+        click_button "This event"
+      end
+
+      expect(page).to have_css("#calendar_dialog_alert",
+                               text: "This page is no longer up to date, so nothing was changed.")
+      expect(page).to have_css("#eventModal.show")
+      expect(weekly.reload.recurrence_rule).to eq(stored)
     end
   end
 end

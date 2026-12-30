@@ -104,8 +104,8 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       Admin::EventsController#update
       Admin::EventsController#update_this_occurrence
       Admin::EventsController#split_off
-      Admin::EventsController#series_rule
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#series_repeat
+      CalendarDialog#save_or_refuse
     ] do
     let(:occurrence_attrs) { event_attrs(utc_start_time: "2025-05-12 17:00", utc_end_time: "2025-05-12 18:00") }
 
@@ -117,7 +117,7 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       patch admin_event_path(series),
             params: { update_scope: "this", staff_select: [staff.id], event: occurrence_attrs }
       replacement = Event.order(:id).last
-      expect(flash[:notice]).to eq("This event occurrence updated successfully.")
+      expect(flash[:notice]).to eq(I18n.t("admin_events.occurrence_now_draft"))
       expect(series.reload.recurrence_rule).to eq("#{series_rule}\nEXDATE:20250512T150000Z")
       expect(replacement.event_assignments.pluck(:user_id)).to eq([staff.id])
       expect(GoogleCalendar::EventPushJob).to have_been_enqueued.with(series.id).exactly(:once)

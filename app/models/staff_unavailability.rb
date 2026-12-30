@@ -1,4 +1,5 @@
 class StaffUnavailability < ApplicationRecord
+  include ScheduleValidations
   include Reschedulable
 
   # What keeps a person away in a window: the occurrences, and how many of their linked calendars could not be read, so
@@ -16,20 +17,16 @@ class StaffUnavailability < ApplicationRecord
   validate :start_time_must_be_before_end_time
   validates :recurrence_rule, recurrence_rule: true, if: :will_save_change_to_recurrence_rule?
   validate :weekly_frequency_must_contain_days
-
-  def start_time_must_be_before_end_time
-    return unless start_time.present? && end_time.present? && start_time >= end_time
-      errors.add(:start_time, :before_end_time)
-  end
+  validate :repeat_must_have_a_day, if: :will_save_change_to_recurrence_rule?
 
   # Takes the occurrence starting at `excluded` out of this series and saves `attributes` as a one-off entry of the same
   # user in its place. Both happen or neither does; a refusal raises RecordInvalid for the record that was refused.
   # False, and nothing saved, when the occurrence the dialog was opened on (`opened`) is gone.
   def split_out_occurrence!(excluded, opened: nil, **attributes)
     with_lock do
-      return false if occurrence_gone?(opened)
+      return false unless repeats_on?(opened)
 
-      update!(recurrence_rule: rule_without(excluded))
+      shorten_or_destroy!(rule_without(excluded))
       self.class.create!(**attributes, user_id: user_id)
       true
     end
@@ -71,12 +68,6 @@ class StaffUnavailability < ApplicationRecord
                  unreadable_calendars: calendars.count(&:failed?))
   end
   private_class_method :absences
-
-  def weekly_frequency_must_contain_days
-    if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")
-      errors.add(:recurrence_rule, :weekly_needs_days)
-    end
-  end
 
   private
 

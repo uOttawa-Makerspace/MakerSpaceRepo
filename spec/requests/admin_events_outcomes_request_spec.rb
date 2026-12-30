@@ -28,7 +28,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#view_range_action?
       Admin::EventsController#parse_event_times
       Admin::EventsController#create Admin::EventsController#dialog_fields Admin::EventsController#event_params
-      Admin::EventsController#staff_ids Admin::EventsController#refusing_invalid
+      Admin::EventsController#staff_ids CalendarDialog#save_or_refuse
     ] do
     it "stores every field the dialog sends" do
       training = create(:training)
@@ -66,7 +66,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#parse_event_times
       Admin::EventsController#save_edit
       Admin::EventsController#update_this_occurrence
-      Admin::EventsController#update Admin::EventsController#keep_dialog_times? Admin::EventsController#dialog_fields
+      Admin::EventsController#update CalendarDialog#keep_dialog_times? Admin::EventsController#dialog_fields
     ] do
     let(:event) { event_at("Plain", Time.utc(2027, 4, 5, 14)) }
     let(:series) do
@@ -114,7 +114,7 @@ RSpec.describe "Admin events outcomes", type: :request do
 
     it "asks for a scope before changing a series" do
       patch admin_event_path(series), params: { event: event_attrs }
-      expect(flash[:alert]).to eq("Invalid update scope.")
+      expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
       expect(series.reload.title).to eq("Series")
     end
 

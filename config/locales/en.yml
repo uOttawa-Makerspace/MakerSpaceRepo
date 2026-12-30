@@ -275,11 +275,17 @@ en:
           has_many: "Cannot delete record because dependent %{record} exist"
         blank: "This field is required."
         inclusion: "Selection is not valid."
+  calendar_dialog:
+    entry_changed: "This page is no longer up to date, so nothing was changed. Refresh it to see the entry as it is now."
+    entry_gone: "That entry is no longer there, so nothing was changed. Refresh the page to see the current calendar."
+    person_gone: "That person is no longer available, so nothing was saved. Refresh the page to see the current people."
+    person_locked: "The person of an unavailability cannot be changed, so nothing was saved."
+    ends_before_start: '"Ends" is before the start. Choose a later date, or leave it blank.'
   admin_events:
+    occurrence_now_draft: "This day was changed and is now a draft: staff, the public calendar and Google do not show it until it is published."
     times_required: "Start and end times are required."
     dates_required: "Start and end dates are required."
     start_date_required: "Start date is required."
-    occurrence_gone: "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
     person_required: "Select a person for the unavailability. Nothing was saved."
   key_request_mailer:
     denied:

@@ -367,6 +367,56 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       expect(copy.start_time).to eq(eastern.local(2027, 3, 30, 10))
     end
 
+    # The dates are picked in the date picker, so that the field holds what the picker writes.
+    pickers = { en: ["March %d, 2027", "Copy Events"], fr: ["mars %d, 2027", "Copier des événements"] }
+    pickers.each do |locale, (day_name, button)|
+      [[16], [16, 17]].each do |days|
+        it "copies #{days.size} picked day(s) on a page in #{locale}", js: true, skip_bullet: true do
+          create_labs
+          log_in_as(admin, to: admin_calendar_index_path(locale: locale, date: CalendarJsHelpers::WEEK_DAY))
+          wait_for_admin_calendar_scripts
+          pick_copy_dates(button, day_name, from: [days.first, days.last], onto: 30)
+          within("#copyEventsModal") { click_button "Copy Events" }
+
+          expect_flash("#{days.size} published event(s) copied to 2027-03-30.")
+          expect(Event.where(draft: true).order(:start_time).pluck(:title)).to eq(days.map { |day| "Lab #{day}" })
+        end
+      end
+    end
+
+    def open_copy_dialog(button)
+      page.execute_script(<<~JS)
+        document.getElementById('copyEventsModal')
+          .addEventListener('shown.bs.modal', (e) => (e.target.dataset.shown = '1'))
+      JS
+      click_button button
+      expect(page).to have_css("#copyEventsModal[data-shown]")
+      page.execute_script(<<~JS)
+        ['source_range', 'target_date']
+          .forEach((id) => document.getElementById(id)._flatpickr.jumpToDate('2027-03-16'))
+      JS
+    end
+
+    def pick_day(day_name, day)
+      find(".flatpickr-calendar.open .flatpickr-day[aria-label='#{format(day_name, day)}']").click
+    end
+
+    def create_labs
+      [16, 17].each do |day|
+        create(:event, space: space, title: "Lab #{day}", event_type: "other", draft: false,
+                       start_time: eastern.local(2027, 3, day, 10), end_time: eastern.local(2027, 3, day, 11))
+      end
+    end
+
+    # Clicks the days in the two pickers of the copy dialog; one day is that day clicked twice.
+    def pick_copy_dates(button, day_name, from:, onto:)
+      open_copy_dialog(button)
+      find("#source_range").click
+      from.each { |day| pick_day(day_name, day) }
+      find("#target_date").click
+      pick_day(day_name, onto)
+    end
+
     it "asks for both fields before copying", js: true, skip_bullet: true do
       open_admin_calendar
       click_button "Copy Events"

@@ -1,4 +1,5 @@
 class Event < ApplicationRecord
+  include ScheduleValidations
   include Reschedulable
   # Where an event's Google copy is, read before the event is destroyed or unpublished.
   GoogleCopy = Data.define(:google_event_id, :calendar_id, :event_id)
@@ -61,6 +62,7 @@ class Event < ApplicationRecord
   validate :start_time_must_be_before_end_time
   validates :recurrence_rule, recurrence_rule: true, if: :check_recurrence_rule?
   validate :weekly_frequency_must_contain_days
+  validate :repeat_must_have_a_day, if: :will_save_change_to_recurrence_rule?
 
   # The repeat rule is checked when it changes and when a draft is published (not when an event goes back to draft), so a
   # stored rule that is no longer valid cannot go live but does not block other edits.
@@ -82,7 +84,8 @@ class Event < ApplicationRecord
     failed = []
     # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
     transaction(requires_new: true) do
-      drafts_in(space_id, range).find_each do |event|
+      # read with their row locks, so that one deleted, moved or published meanwhile is left out
+      drafts_in(space_id, range).lock.find_each do |event|
         (event.publish(by: by) ? published : failed) << event
       end
       next if failed.empty?
@@ -107,7 +110,8 @@ class Event < ApplicationRecord
   # The caller queues the removals with remove_from_google_later after this returns.
   def self.destroy_drafts!(space_id, range)
     transaction do
-      deletable_drafts_in(space_id, range).includes(:space).order(:id).map(&:destroy_for_google_removal!)
+      # read with their row locks: one published or deleted meanwhile is left out, and a save of one waits here
+      deletable_drafts_in(space_id, range).includes(:space).order(:id).lock.map(&:destroy_for_google_removal!)
     end
   end
 
@@ -183,36 +187,47 @@ class Event < ApplicationRecord
     GoogleCalendar::PendingChange.ask_push(id).enqueue
   end
 
+  # Tells Google of this event as it is stored: the removal of its copy once destroyed, else a push. It is read again,
+  # because it may have been published or unpublished since this copy was loaded. Call it after the commit.
+  def sync_to_google_later
+    if destroyed?
+      self.class.remove_from_google_later(google_copy)
+    else
+      self.class.uncached { self.class.find_by(id: id) }&.push_to_google_later
+    end
+  end
+
   # The Google calendar that holds this event's Google copy: the recorded one, else the calendar of its space.
   def google_calendar
     google_calendar_id.presence || GoogleCalendar::EventPublisher.calendar_id_for(space)
   end
 
-  # Makes the event a draft. The Google ids are cleared because Google does not let a removed event's id be
-  # created again; a later publish chooses a new one. Returns false when the event cannot be saved. The caller
-  # reads google_event_id and google_calendar first and, once this has committed, queues the removal of the
-  # Google copy with Event.remove_from_google_later.
+  # Makes the event a draft, under its row lock, so that a publish made since this copy was loaded is taken back
+  # too. The Google ids are cleared because Google does not let a removed event's id be created again; a later publish
+  # chooses a new one. Returns false when the event cannot be saved. The block is given where the Google copy is
+  # (google_copy), read under the lock; once this has committed, the caller queues its removal with
+  # Event.remove_from_google_later.
   def unpublish(by:)
-    update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    with_lock do
+      yield google_copy if block_given?
+      update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    end
   end
 
-  # Makes the event live, as `by`. Returns false when the event cannot be saved. The caller pushes it to Google once
-  # this has committed (push_to_google_later).
+  # Makes the event live, as `by`, under its row lock, so that what is checked is what is stored. Returns false when
+  # the event cannot be saved. The caller pushes it to Google once this has committed (push_to_google_later).
   def publish(by:)
-    update(draft: false, updated_by: by)
+    with_lock { update(draft: false, updated_by: by) }
   end
 
   # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
   # ActiveRecord::RecordInvalid and the event and its staff stay as they were. `choice` is the dialog's StaffChoice:
   # only who was taken off loses their assignment, who stays keeps theirs and who is new gets one.
-  # The event's row is held, so two saves at once cannot assign somebody twice. It is not read into this copy: only what
-  # differs from the event as it was loaded is written, so what a dialog left alone does not undo the other save.
-  # The caller pushes the event to Google after this returns.
-  def update_with_staff!(attributes, choice)
-    transaction do
-      self.class.lock.find(id)
-      taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
-      update!(attributes)
+  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened`,
+  # `series` and a false answer are as there. The caller pushes the event to Google after this returns true.
+  def update_with_staff!(attributes, choice, opened: nil, series: false)
+    taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
+    update_from_dialog!(attributes, opened: opened, series: series) do
       event_assignments.where(user_id: taken_off).destroy_all
       assign_staff!(choice.added)
     end
@@ -222,13 +237,14 @@ class Event < ApplicationRecord
   # one-off `replacement` (a new, unsaved event) takes its place, all or none, with the staff the dialog left on it
   # (`choice`, as in update_with_staff!); the series keeps its own. A refused series, replacement or staff member
   # raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes both events to Google after this returns
-  # true; false, and nothing kept, when the occurrence the dialog was opened on (`opened`) is gone.
+  # true; a series that had no other day is destroyed by then. False, and nothing kept, when the occurrence the dialog
+  # was opened on (`opened`) is gone.
   def split_occurrence!(excluded, replacement, choice, by:, opened: nil)
     with_lock do
-      return false if occurrence_gone?(opened)
+      return false unless repeats_on?(opened)
 
       staying = assigned_ids - choice.taken_off(space_id)
-      update!(recurrence_rule: rule_without(excluded), updated_by: by)
+      shorten_or_destroy!(rule_without(excluded), updated_by: by)
       replacement.save!
       replacement.carry_staff!(staying)
       replacement.assign_staff!(choice.added)
@@ -356,16 +372,5 @@ class Event < ApplicationRecord
     Event.where(id: id, google_event_id: [nil, ""]).update_all(google_event_id: SecureRandom.hex(16))
     self.google_event_id = Event.where(id: id).pick(:google_event_id)
     clear_attribute_changes([:google_event_id])
-  end
-
-  def start_time_must_be_before_end_time
-    return unless start_time.present? && end_time.present? && start_time >= end_time
-    errors.add(:start_time, :before_end_time)
-  end
-  
-  def weekly_frequency_must_contain_days
-    if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")
-      errors.add(:recurrence_rule, :weekly_needs_days)
-    end
   end
 end
