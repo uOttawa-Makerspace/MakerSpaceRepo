@@ -14,16 +14,11 @@
               <%= link_to(subspaces.last.name, sub_space_booking_index_path(room: subspaces.last.id), class: 'nav-link px-xl-1 px-xxl-2 text-nowrap') %>
             </li>
           <% else %>
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" role="button" id="dropdownSpace-<%= space.id %>" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <%= space.name %>
-              </a>
-              <div class="dropdown-menu" aria-labelledby="dropdownSpace-<%= space.id %>">
-                <% subspaces.each do |subspace| %>
-                  <a class="dropdown-item" href="<%= sub_space_booking_index_path(room: subspace.id) %>"><%= subspace.name %></a>
-                <% end %>
-              </div>
-            </li>
+            <%= render NavMenuComponent.new(id: "dropdownSpace-#{space.id}", label: space.name, bar: :area) do |menu| %>
+              <% subspaces.each do |subspace| %>
+                <% menu.with_link subspace.name, sub_space_booking_index_path(room: subspace.id) %>
+              <% end %>
+            <% end %>
           <% end %>
         <% end %>
       <% end %>

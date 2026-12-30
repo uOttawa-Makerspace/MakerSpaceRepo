@@ -29,6 +29,8 @@ require "spec_helper"
 # - hand-written picture cards (the card-img-top class) in app/views: MediaCardComponent draws them;
 # - hand-written dropdown menus (the dropdown-menu class) in app/views outside layouts/: LinkMenuComponent draws a
 #   menu of links.
+# - hand-written menus of the header bars in app/views/layouts: a class value that holds both nav-link and
+#   dropdown-toggle. NavMenuComponent draws them.
 # - round icon spots written by hand in app/views, app/components and app/helpers: rounded-circle in a class=
 #   attribute or a class: option, with an <i> icon as the first thing inside. IconCircleComponent draws them.
 #   Not counted: classes in a list or built in Ruby, ">" in a later attribute, an icon passed to a helper.
@@ -68,6 +70,10 @@ module StyleRatchet
   HAND_SORT = /(?<![\w-])sortTable\s*\(|(?<![\w-])table-sort#sort\b/
 
   HAND_SWITCH = /(?<![\w-])form-switch(?![\w-])/
+
+  def self.header_menus(text)
+    text.scan(CLASS_VALUE).count { |values| (%w[nav-link dropdown-toggle] - values.compact.first.split).empty? }
+  end
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -148,11 +154,11 @@ RSpec.describe "Style ratchets" do
       "use an existing SCSS variable or CSS custom property (Bootstrap's or ours) instead of a new literal."
     ],
     "!important in stylesheets" => [
-      56, StyleRatchet.stylesheets, :importants,
+      55, StyleRatchet.stylesheets, :importants,
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      294, StyleRatchet.templates, :inline_styles,
+      293, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
@@ -173,6 +179,9 @@ RSpec.describe "Style ratchets" do
     "Hand-written dropdown menus in views outside layouts" => [
       13, StyleRatchet.views.grep_v(%r{\Aapp/views/layouts/}), :dropdown_menus,
       "draw a menu of links with LinkMenuComponent."
+    ],
+    "Hand-written menus of the header bars" => [
+      0, StyleRatchet.views.grep(%r{\Aapp/views/layouts/}), :header_menus, "draw the menu with NavMenuComponent."
     ],
     "Hand-written round icon spots in views, components and helpers, IconCircleComponent aside" => [
       4, StyleRatchet.markup_without("icon_circle_component"), :icon_circles, "render IconCircleComponent."
@@ -237,6 +246,13 @@ RSpec.describe StyleRatchet do
 
     it "skips commented-out declarations" do
       expect(described_class.importants("// color: red !important;\n/* b: 1 !important */ c: 2 !important;")).to eq(1)
+    end
+  end
+
+  describe ".header_menus" do
+    it "counts a link that opens a menu of a bar, not a button's menu or a plain link of a bar" do
+      erb = %(<a class="nav-link dropdown-toggle px-1"></a><a class="dropdown-toggle btn"></a><a class="nav-link"></a>)
+      expect(described_class.header_menus(erb)).to eq(1)
     end
   end
 
