@@ -383,6 +383,12 @@ RSpec.describe RecurrenceRule do
                                   "EXDATE:20270412T150000Z\nEXDATE:20270419T150000Z")
     end
 
+    it "writes no line beyond the rule when nothing is excluded, an exclusion line with no value too" do
+      ["", "\nEXDATE:"].each do |exclusions|
+        expect(moved("RRULE:FREQ=DAILY#{exclusions}")).to eq("RRULE:FREQ=DAILY")
+      end
+    end
+
     it "adds no start line to a rule stored without one" do
       expect(moved("RRULE:FREQ=DAILY\nEXDATE:20270412T140000Z")).to eq("RRULE:FREQ=DAILY\nEXDATE:20270412T150000Z")
     end
