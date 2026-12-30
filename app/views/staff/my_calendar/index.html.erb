@@ -19,6 +19,7 @@
 </div>
 
 <div data-controller="my-calendar" data-my-calendar-feed-url-value="<%= json_staff_my_calendar_index_path(@space_id) %>">
-    <%= render CalendarComponent.new(controller: "my-calendar", id: "calendar") %>
+    <%# The page has no button of its own; its "Show My Shifts Only" stays in the calendar's toolbar. %>
+    <%= render CalendarComponent.new(controller: "my-calendar", id: "calendar", phone_views: CalendarPhoneHeadComponent::VIEWS) %>
 </div>
 <% end %>
