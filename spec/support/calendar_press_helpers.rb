@@ -72,7 +72,7 @@ module CalendarPressHelpers
         if (!window.holding) return;
         const { render } = event.detail;
         event.detail.render = async (stream) => {
-          await new Promise((draw) => window.held.push(draw));
+          if (window.holding) await new Promise((draw) => window.held.push(draw));
           await render(stream);
         };
       });
