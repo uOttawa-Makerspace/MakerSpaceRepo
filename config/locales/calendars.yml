@@ -76,6 +76,7 @@ en:
       calendar: "Your calendar could not be loaded. Try reloading the page."
     hours: "{hours} hrs"
     book: "Book"
+    away_entry: "Away"
   # The head of a calendar on a phone (CalendarPhoneHeadComponent).
   calendar_phone_head:
     day: "Day"
@@ -87,6 +88,7 @@ en:
     today: "today"
     today_button: "Today"
     add: "+ Add"
+    add_unavailability: "+ Add Unavailability"
 fr:
   calendar_texts:
     hints:
@@ -153,6 +155,7 @@ fr:
       calendar: "Votre calendrier n'a pas pu être chargé. Essayez de recharger la page."
     hours: "{hours} h"
     book: "Réserver"
+    away_entry: "Absence"
   calendar_phone_head:
     day: "Jour"
     list: "Liste"
@@ -163,3 +166,4 @@ fr:
     today: "aujourd'hui"
     today_button: "Aujourd'hui"
     add: "+ Ajouter"
+    add_unavailability: "+ Ajouter une absence"

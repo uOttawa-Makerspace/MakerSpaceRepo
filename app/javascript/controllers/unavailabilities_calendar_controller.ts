@@ -8,6 +8,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 
 import { closeSaved } from "../src/calendar_dialog.js";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
+import type { calendarTexts } from "../src/page_calendar.js";
 import { rangeSource } from "../src/range_source.js";
 import { editableUnavailability } from "../src/unavailability_event.js";
 import type ImportedEventDetailsController from "./imported_event_details_controller";
@@ -50,6 +51,8 @@ export default class extends CalendarFrameController {
   declare readonly unavailabilityFormOutlet: UnavailabilityForm;
   declare readonly importedEventDetailsOutlet: ImportedEventDetailsController;
   declare feed: ReturnType<typeof rangeSource>;
+  // set by the frame controller as it connects
+  declare texts: ReturnType<typeof calendarTexts>;
 
   connect() {
     this.feed = this.ownFeed();
@@ -122,6 +125,31 @@ export default class extends CalendarFrameController {
         ),
       ),
     );
+  }
+
+  // The head's button opens nothing until the form it opens is there.
+  unavailabilityFormOutletConnected() {
+    this.offerAdding(true);
+  }
+
+  unavailabilityFormOutletDisconnected() {
+    this.offerAdding(false);
+  }
+
+  offerAdding(offered: boolean) {
+    const action = this.element.querySelector<HTMLButtonElement>(
+      "[data-calendar-phone-action]",
+    );
+    if (action) action.disabled = !offered;
+  }
+
+  formElement() {
+    return this.unavailabilityFormOutlet.element;
+  }
+
+  // An absence says so, with its title under the word.
+  listEntry(event: EventApi) {
+    return { title: this.texts.awayEntry, detail: event.title, opens: true };
   }
 
   calendarOptions() {

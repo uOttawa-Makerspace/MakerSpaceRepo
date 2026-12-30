@@ -42,6 +42,8 @@ interface CalendarTexts {
   loadFailed: Record<string, string>;
   hours: string;
   book: string;
+  // on the list of a phone, what an absence is called
+  awayEntry: string;
 }
 
 // The words the page gives its calendar element (calendar_texts_data).

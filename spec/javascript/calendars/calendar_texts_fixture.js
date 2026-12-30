@@ -75,6 +75,7 @@ export const CALENDAR_TEXTS = {
     nobodyAssigned: "Unassigned",
     hours: "{hours} hrs",
     book: "Book",
+    awayEntry: "Away",
   },
   fr: {
     hints: {
@@ -157,6 +158,7 @@ export const CALENDAR_TEXTS = {
     nobodyAssigned: "Non assigné",
     hours: "{hours} h",
     book: "Réserver",
+    awayEntry: "Absence",
   },
 };
 

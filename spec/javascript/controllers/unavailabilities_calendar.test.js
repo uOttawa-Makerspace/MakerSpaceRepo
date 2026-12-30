@@ -115,6 +115,38 @@ afterEach(() => {
 });
 
 describe("staff unavailabilities calendar", () => {
+  it("lists an absence as away, with its title, to be opened", async () => {
+    await boot();
+    const controller = application.getControllerForElementAndIdentifier(
+      document.querySelector('[data-controller~="unavailabilities-calendar"]'),
+      "unavailabilities-calendar",
+    );
+
+    expect(controller.listEntry({ title: "Class" })).toEqual({
+      title: controller.texts.awayEntry,
+      detail: "Class",
+      opens: true,
+    });
+    expect(controller.formElement()).toBe(
+      controller.unavailabilityFormOutlet.element,
+    );
+  });
+
+  it("offers the head's button once the form it opens is there", async () => {
+    await boot(
+      PAGE.replace(
+        '<div id="calendar_container"',
+        '<button data-calendar-phone-action disabled></button><div id="calendar_container"',
+      ),
+    );
+    const action = document.querySelector("[data-calendar-phone-action]");
+    expect(action.disabled).toBe(false);
+
+    document.getElementById("modal").remove();
+    await settle();
+    expect(action.disabled).toBe(true);
+  });
+
   it("does nothing on a page without its element", async () => {
     await boot('<div id="calendar"></div>');
     document.dispatchEvent(new Event("turbo:load"));
