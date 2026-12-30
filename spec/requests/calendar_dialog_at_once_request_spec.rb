@@ -6,7 +6,8 @@ require "rails_helper"
 # save has read the entry as it was before, and must judge what it writes against what is stored once it has the row.
 RSpec.describe "Calendar dialog saves at the same moment as another",
                type: :request,
-               mutant_expression: ["Reschedulable*", "Reschedulable#update_from_dialog!", "RecurrenceRule#moved_to", "Event.publish_drafts", "Event#publish",
+               mutant_expression: ["Reschedulable*", "Reschedulable#update_from_dialog!", "RecurrenceRule#moved_to",
+                                   "Event.publish_drafts", "Event#publish",
                                    "Event#unpublish", "Admin::Events::PublicationsController#destroy",
                                    "Event.destroy_drafts!"] do
   self.use_transactional_tests = false

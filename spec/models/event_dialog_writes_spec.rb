@@ -49,7 +49,8 @@ RSpec.describe Event, "#update_with_staff!" do
   let(:space) { create(:space) }
   # Monday 5 April 2027, 10:00 to 11:00 Toronto time.
   let(:event) do
-    create(:event, space: space, title: "Kept", start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
+    create(:event, space: space, title: "Kept", start_time: Time.utc(2027, 4, 5, 14),
+                   end_time: Time.utc(2027, 4, 5, 15))
   end
   let!(:taken_off) { create(:event_assignment, event: event).user_id }
   let!(:unseen) { create(:event_assignment, event: event).user_id }
