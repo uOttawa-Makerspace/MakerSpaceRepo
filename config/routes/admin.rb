@@ -192,6 +192,7 @@ namespace :admin do
     collection do
       get 'unavailabilities_json/:id', to: 'calendar#unavailabilities_json', as: :unavailabilities_json
       get 'imported_calendars_json/:id', to: 'calendar#imported_calendars_json', as: :imported_calendars_json
+      get 'events_elsewhere_json/:id', to: 'calendar#events_elsewhere_json', as: :events_elsewhere_json
       post :update_color
     end
   end

@@ -9,6 +9,7 @@
 "admin/announcements#new": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/announcements#show": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/announcements#update": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"admin/calendar#events_elsewhere_json": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/calendar#imported_calendars_json": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/calendar#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/calendar#unavailabilities_json": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }

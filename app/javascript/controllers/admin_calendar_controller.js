@@ -63,6 +63,7 @@ export default class extends TypedController {
     eventsUrl: String,
     unavailabilitiesUrl: String,
     importedUrl: String,
+    elsewhereUrl: String,
     draftsUrl: String,
     newLook: Boolean,
     stay: Boolean,
@@ -81,7 +82,11 @@ export default class extends TypedController {
     // the rows each feed holds, those the filters hide too, and their range
     this.rowsByFeed = {};
     // the feeds a saved dialog changes
-    this.edited = [this.eventsSource(), this.unavailabilitySource()];
+    this.edited = [
+      this.eventsSource(),
+      this.unavailabilitySource(),
+      ...(this.look?.feeds() ?? []),
+    ];
     super.connect();
     this.bringIntoView();
   }
@@ -258,12 +263,12 @@ export default class extends TypedController {
 
   toggleStaffEvents({ target }) {
     if (!target.checked) this.allStaffEventsTarget.checked = false;
-    this.redraw("events");
+    this.redrawStaffEvents();
   }
 
   toggleAllStaffEvents({ target }) {
     this.staffEventsTargets.forEach((box) => (box.checked = target.checked));
-    this.redraw("events");
+    this.redrawStaffEvents();
   }
 
   toggleEventType() {
@@ -272,6 +277,12 @@ export default class extends TypedController {
 
   toggleImportedCalendar() {
     this.redraw("imported");
+  }
+
+  // and the shifts elsewhere, for those who have the feed of them
+  redrawStaffEvents() {
+    this.redraw("events");
+    if (this.look) this.redraw("elsewhere");
   }
 
   redraw(sourceId) {

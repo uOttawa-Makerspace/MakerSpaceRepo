@@ -29,6 +29,16 @@ class Event < ApplicationRecord
   # The event types stored for a space, alphabetical.
   def self.types_in(space_id) = where(space_id: space_id).distinct.order(:event_type).pluck(:event_type)
 
+  # The rows of the events of other spaces in the window (a CalendarWindow) that somebody on this space's staff list is
+  # assigned to: one for each of them and each occurrence. No view draws them as events; the admin calendar's staff view
+  # shows who they keep, when and where.
+  def self.rows_elsewhere(space_id, window)
+    staff = StaffSpace.calendar_staff(space_id).ids
+    theirs = EventAssignment.where(user_id: staff).select(:event_id)
+    events = window.records(where.not(space_id: space_id).where(id: theirs)).includes(:space, :event_assignments)
+    events.flat_map { |event| event.rows_elsewhere(window, staff) }
+  end
+
   belongs_to :created_by, class_name: 'User'
   # Who last edited the event in the admin calendar; empty for an event nobody has edited since it was created.
   belongs_to :updated_by, class_name: 'User', optional: true
@@ -130,6 +140,22 @@ class Event < ApplicationRecord
     row = feed_row(staff_colors)
     recurrence_rule.blank? ? [row] : series_rows(window, row)
   end
+
+  # Its rows for those of `staff` (user ids) who are assigned to it, as Event.rows_elsewhere gives them.
+  def rows_elsewhere(window, staff)
+    rows = time_rows(window, "elsewhere-#{id}")
+    (event_assignments.map(&:user_id) & staff).flat_map do |user_id|
+      rows.map { |row| elsewhere_row(row, user_id) }
+    end
+  end
+
+  # One of time_rows as the row of one of those on it.
+  def elsewhere_row(row, user_id)
+    marks = row.fetch(:extendedProps).slice(:unreadableSeries)
+    row.merge(id: "#{row.fetch(:id)}-#{user_id}",
+              extendedProps: { elsewhere: { userId: user_id, space: space.name, draft: draft }, **marks })
+  end
+  private :elsewhere_row
 
   # The event's row with its own times: a one-off's, and what every row of a series starts from.
   def feed_row(staff_colors)
@@ -296,6 +322,24 @@ class Event < ApplicationRecord
   end
 
   def with_props(row, **props) = row.merge(extendedProps: row.fetch(:extendedProps).merge(props))
+
+  # When it runs in the window: its id, start, end and whether all day, once for each occurrence, each with an id of
+  # its own. A series whose rule cannot be expanded runs once, at its own start, marked in whatever window.
+  def time_rows(window, key)
+    return [own_time_row(key)] if recurrence_rule.blank?
+
+    occurrences = RecurringSeries.for_record(self).occurrences_in(window)
+    occurrences.map { |occurrence| occurrence.feed_row(key, { extendedProps: {} }, id_per_start: true) }
+  rescue *RecurringSeries::UNREADABLE_RULE => e
+    Rails.error.report(e, context: { event_id: id })
+    [with_props(own_time_row(key), unreadableSeries: true)]
+  end
+
+  # The row of time_rows with its own times.
+  def own_time_row(key)
+    { id: key, start: start_time.iso8601, end: end_time.iso8601,
+      allDay: CalendarTime.all_day?(start_time, end_time), extendedProps: {} }
+  end
 
   # The real length, which the staff hours add up: on a night the clocks change it is not what their faces say.
   def hours_between(from, to) = (to - from) / 1.hour

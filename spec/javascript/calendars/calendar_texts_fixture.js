@@ -61,6 +61,8 @@ export const CALENDAR_TEXTS = {
         "Imported calendars could not be loaded. Try reloading the page.",
       shifts: "Your work schedule could not be loaded. Try reloading the page.",
       calendar: "Your calendar could not be loaded. Try reloading the page.",
+      elsewhere:
+        "Events in other spaces could not be loaded. Try reloading the page.",
     },
     away: {
       people: { one: "%{count} person away", other: "%{count} people away" },
@@ -93,7 +95,9 @@ export const CALENDAR_TEXTS = {
       emptyHidden: "Empty: nothing shown",
       loading: "Loading…",
       incomplete: "Some entries could not be loaded",
-      clashKey: "Away then",
+      clashKey: "Away or in another space then",
+      elsewhere: "In another space",
+      elsewhereThen: "in another space then",
       absencesHidden: "absences hidden",
       eventsHidden: "events hidden",
       unreadableRepeat:
@@ -167,6 +171,8 @@ export const CALENDAR_TEXTS = {
         "Votre horaire de travail n'a pas pu être chargé. Essayez de recharger la page.",
       calendar:
         "Votre calendrier n'a pas pu être chargé. Essayez de recharger la page.",
+      elsewhere:
+        "Les quarts dans d'autres espaces n'ont pas pu être chargés. Essayez de recharger la page.",
     },
     away: {
       people: {
@@ -202,7 +208,9 @@ export const CALENDAR_TEXTS = {
       emptyHidden: "Vide : rien d'affiché",
       loading: "Chargement…",
       incomplete: "Certaines entrées n'ont pas pu être chargées",
-      clashKey: "Absence à ce moment",
+      clashKey: "Absence ou autre espace à ce moment",
+      elsewhere: "Dans un autre espace",
+      elsewhereThen: "dans un autre espace à ce moment",
       absencesHidden: "absences masquées",
       eventsHidden: "événements masqués",
       unreadableRepeat:

@@ -113,6 +113,7 @@ const held = (rows = [], range = ASKED) => ({ rows, range });
 const feeds = (more = {}) => ({
   events: held(),
   unavailabilities: held(),
+  elsewhere: held(),
   ...more,
 });
 
@@ -161,7 +162,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let views;
 let root;
-// The calendar's store: what it holds, past the days shown too.
+// The shifts in other spaces, which sliceEvents leaves out: read from the store.
 function storeOf(shifts) {
   return {
     defs: Object.fromEntries(shifts.map(({ def }) => [def.defId, def])),
@@ -170,6 +171,11 @@ function storeOf(shifts) {
     ),
   };
 }
+const thereOf = (from, to, userId, extra = {}) =>
+  slice(...monday(from, to), {
+    elsewhere: { userId, space: "Brunsfield", draft: false, ...extra },
+  });
+
 async function draw(page, slices = [], range = WEEK, shifts = []) {
   views ??= staffView(page);
   const eventStore = storeOf([...slices, ...shifts]);
@@ -543,7 +549,7 @@ describe("the staff view", () => {
       "Away",
       "Assigned",
       "Empty means free",
-      "Away then",
+      "Away or in another space then",
     ]);
   });
 
@@ -721,7 +727,10 @@ describe("free, in the staff view", () => {
     expect(root.hasAttribute("data-stale")).toBe(true);
   });
 
-  it.each([["events", { assignedUsers: [{ id: 1 }] }]])(
+  it.each([
+    ["events", { assignedUsers: [{ id: 1 }] }],
+    ["elsewhere", { elsewhere: { userId: 1 } }],
+  ])(
     "is never said of somebody with a repeat among the %s that cannot be read",
     async (feed, props) => {
       // its one row is of a week that is not shown
@@ -955,6 +964,81 @@ describe("drawing the staff view", () => {
 
     const swatch = root.querySelector(".staff-swatch");
     expect(swatch.getAttribute("style") ?? "").not.toContain("example.test");
+  });
+});
+
+describe("a shift in another space, in the staff view", () => {
+  const drawing = (slices, shifts) => draw(pageOf(), slices, WEEK, shifts);
+  const keys = () =>
+    [...root.querySelectorAll(".staff-legend > span")].map(
+      (el) => el.textContent,
+    );
+
+  it("is a block with the space's name, saying its times, which opens nothing", async () => {
+    await drawing([], [thereOf("10:00", "14:00", 1)]);
+
+    const [block] = blocks(0);
+    expect(block.textContent).toBe("Brunsfield");
+    expect(block.getAttribute("aria-label")).toBe(
+      "Brunsfield · 10:00 – 14:00 · Ann",
+    );
+    expect(block.getAttribute("aria-disabled")).toBe("true");
+    expect(block.dataset.elsewhere).toBe("");
+    expect(block.dataset.muted).toBeUndefined();
+    expect(block.style.borderColor).toBe("");
+    expect(tooltips.has(block)).toBe(true);
+    block.click();
+    expect(eventClick).not.toHaveBeenCalled();
+    expect(free()).toEqual([null, "free all week"]);
+  });
+
+  it("says that it is a draft, and is not one for the drafts menus", async () => {
+    await drawing([], [thereOf("10:00", "14:00", 1, { draft: true })]);
+
+    const [block] = blocks(0);
+    expect(block.hasAttribute("data-draft")).toBe(true);
+    expect(block.dataset.eventId).toBeUndefined();
+    expect(block.getAttribute("aria-label")).toContain(" · draft");
+  });
+
+  it("warns on an event here at the same time", async () => {
+    await drawing(
+      [eventOf("13:00", "15:00", [1])],
+      [thereOf("10:00", "14:00", 1)],
+    );
+
+    const [there, here] = blocks(0);
+    expect(here.getAttribute("aria-label")).toContain(
+      " · in another space then",
+    );
+    expect(here.querySelector(".staff-clash")).not.toBeNull();
+    expect(there.querySelector(".staff-clash")).toBeNull();
+    expect(keys()).toEqual([
+      "Away",
+      "Assigned",
+      "In another space",
+      "Empty means free",
+      "Away or in another space then",
+    ]);
+  });
+
+  it("is explained above the table only in a week that has one", async () => {
+    await drawing([], []);
+    expect(keys()).toEqual(["Away", "Assigned", "Empty means free"]);
+
+    await drawing([], [thereOf("10:00", "14:00", 1)]);
+    expect(keys()).toContain("In another space");
+  });
+
+  it("is waited for before anybody is free", async () => {
+    const page = pageOf();
+    page.failedFeeds.set("elsewhere", ["could not be loaded"]);
+    await draw(page);
+
+    expect(free()).toEqual([null, null]);
+    expect(root.querySelector('[data-key-of="free"]').textContent).toBe(
+      "Some entries could not be loaded",
+    );
   });
 });
 

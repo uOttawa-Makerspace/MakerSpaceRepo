@@ -301,3 +301,43 @@ describe("what lies outside the hours", () => {
     expect(marks([event("07:00", "22:00"), whole])).toEqual([]);
   });
 });
+
+describe("a shift in another space", () => {
+  const there = (from, to, person = 1) =>
+    entry("elsewhere", [person], ...monday(from, to));
+
+  it("is in the row of its person only, and alone makes no row of its own", () => {
+    const drawn = rows([there("10:00", "11:00"), there("10:00", "11:00", 9)]);
+
+    expect(drawn.map((row) => row.id)).toEqual([1, 2]);
+    expect(drawn[0].days[1]).toHaveLength(1);
+  });
+
+  it("shares the height with an event at the same time, which is marked", () => {
+    const [here, other] = placed([
+      event("09:00", "12:00"),
+      there("11:00", "13:00"),
+    ]);
+
+    expect([here.lane, here.lanes, here.elsewhere]).toEqual([0, 2, true]);
+    expect([other.lane, other.lanes, other.elsewhere]).toEqual([1, 2, false]);
+    expect(here.away).toBe(false);
+  });
+
+  it("marks nothing when it only touches an event", () => {
+    const blocks = placed([event("09:00", "11:00"), there("11:00", "13:00")]);
+
+    expect(blocks.map((b) => [b.lanes, b.elsewhere])).toEqual([
+      [1, false],
+      [1, false],
+    ]);
+  });
+
+  it("widens the hours, and is marked at the edge beyond them", () => {
+    const drawn = rows([there("07:00", "23:00")]);
+
+    expect(hours(axis(drawn))).toEqual([7, 22]);
+    const marks = outsideOf(drawn[0].days[1], axis(drawn), drawn[0].others);
+    expect(marks.map((mark) => mark.edge)).toEqual(["after"]);
+  });
+});

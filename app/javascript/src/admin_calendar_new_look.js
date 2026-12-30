@@ -11,6 +11,7 @@ import { counted } from "./counted.js";
 import { PHONE_DAY, PHONE_LIST } from "./calendar_address.js";
 import { eventClick } from "./calendar_helper.js";
 import { mutedWeek } from "./event_look.js";
+import { rangeSource, unticked } from "./range_source.js";
 import { staffView } from "./staff_view.js";
 import {
   DAY_MS,
@@ -48,6 +49,43 @@ function awayNodes(page, event) {
 const wholeDays = (rows, shown) =>
   countAway(rows, { ...shown, from: 0, to: DAY_MS }).bar;
 
+// The events of other spaces that keep this space's staff, which only the staff
+// view shows: asked when it is shown, answered by nothing in another view, each
+// person's by their "Staff events" box. A failure is told only while the view
+// is shown.
+function elsewhereSource(page) {
+  const source = rangeSource(
+    "elsewhere",
+    page.elsewhereUrlValue,
+    (rows) => rows,
+    (rows, range) => {
+      page.rowsByFeed.elsewhere = { rows, range };
+      const hidden = unticked(page.staffEventsTargets);
+      return (
+        rows
+          .filter(
+            ({ extendedProps }) =>
+              !hidden.has(String(extendedProps.elsewhere.userId)),
+          )
+          // in the calendar, and drawn by no view as an event
+          .map((row) => ({ ...row, display: "none" }))
+      );
+    },
+  );
+  const shown = () => page.calendar?.view.type.startsWith("staff");
+  return {
+    ...source,
+    // the calendar asks a source before it has taken the view it changes to
+    events: (info, success, failure) =>
+      queueMicrotask(() => {
+        if (!shown()) return success([]);
+        source.events(info, success, (error) =>
+          shown() ? failure(error) : success([]),
+        );
+      }),
+  };
+}
+
 // `page` is the admin-calendar controller.
 export function newLook(page) {
   const events = mutedWeek(page);
@@ -67,6 +105,8 @@ export function newLook(page) {
   };
 
   return {
+    // the feeds only this look has
+    feeds: () => [elsewhereSource(page)],
     plugins: [staff.plugin],
     // the toolbar's buttons beside the week and the month; staffDay, the same
     // view of one day, is offered by no button

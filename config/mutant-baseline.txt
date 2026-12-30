@@ -8,6 +8,7 @@
 1	Admin::Calendar::LooksController#update
 2	Admin::Calendar::StaffConflictsController#index
 2	Admin::CalendarController#calendar_staff_space
+1	Admin::CalendarController#events_elsewhere_json
 3	Admin::CalendarController#imported_calendars_json
 1	Admin::CalendarController#index
 6	Admin::CalendarController#load_sidebar

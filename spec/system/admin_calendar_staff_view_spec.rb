@@ -67,7 +67,13 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     Event.update_all(description: nil)
   end
 
-  it "is a third button beside the week and the month, drawn from the feeds the page has", js: true do
+  def shift_elsewhere(person, from, to, draft: false)
+    event = create(:event, space: create(:space, name: "Brunsfield"), title: "Desk there", event_type: "shift",
+                           draft: draft, start_time: at(from), end_time: at(to))
+    create(:event_assignment, event: event, user: person)
+  end
+
+  it "is a third button beside the week and the month, asking only for the shifts in other spaces", js: true do
     open_calendar
     expect(page).to have_css("#calendar .away-button")
     count_requests
@@ -80,7 +86,7 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     expect(page).to have_current_path(/view=staff(&|$)/)
     expect(names).to eq(["Ada Admin", "Dana Dark", "Yara Yellow"])
     expect(heads).to eq(["Sun 3/14", "Mon 3/15", "Tue 3/16", "Wed 3/17", "Thu 3/18", "Fri 3/19", "Sat 3/20"])
-    expect(requests).to eq(0)
+    expect(requests).to eq(1)
 
     find("#calendar .fc-timeGridWeek-button").click
     expect(page).to have_css("#calendar .away-button")
@@ -159,6 +165,63 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     uncheck "checkbox-#{yara.id}", allow_label_click: true
     expect(page).to have_no_css("#calendar .staff-view tbody tr", text: "Yara Yellow")
     expect(names).to eq(["Ada Admin", "Dana Dark"])
+  end
+
+  it "shows a shift in another space as a plain block with its name, only in this view", js: true do
+    shift_elsewhere(yara, 14, 16)
+    open_staff_view
+
+    there = block("Yara Yellow", "Brunsfield")
+    expect(there["aria-label"]).to eq("Brunsfield · 2:00 – 4:00 · Yara Yellow")
+    expect(there.text).to eq("Brunsfield")
+    expect(person_row("Yara Yellow").find(".staff-total").text).to eq("3 hrs")
+    expect(legend("elsewhere")).to eq("In another space")
+    there.click
+    expect(page).to have_no_css("#eventModal[data-shown]", visible: :all)
+
+    find("#calendar .fc-timeGridWeek-button").click
+    expect(page).to have_css("#calendar .away-button")
+    expect(page).to have_no_css("#calendar .fc-event", text: "Brunsfield")
+  end
+
+  # While a feed loads FullCalendar draws the rows it had, those of the view left too.
+  it "draws no shift elsewhere in the month while its events are on their way", js: true do
+    shift_elsewhere(yara, 14, 16)
+    open_staff_view
+    expect(block("Yara Yellow", "Brunsfield")).to be_visible
+    page.execute_script(<<~JS)
+      const fetched = window.fetch
+      window.fetch = (url, ...rest) => String(url).includes("/events/json/")
+        ? new Promise(() => {}) : fetched(url, ...rest)
+    JS
+
+    find("#calendar .fc-dayGridMonth-button").click
+
+    tuesday = find("#calendar .fc-daygrid-day[data-date='2027-03-16']")
+    expect(tuesday).to have_css(".fc-event", count: 4)
+    expect(page).to have_css("[data-admin-calendar-target='loading']")
+  end
+
+  it "keeps the sign and the number of others of a shared row beside the title", js: true do
+    shift("Long desk", 9, dana, yara, hours: 4)
+    shift_elsewhere(dana, 9, 13)
+    page.current_window.resize_to(1900, 1100)
+    open_staff_view
+
+    here = block("Dana Dark", "Long desk")
+    sign = box(here.find(".staff-clash"))
+    title = here.find(".staff-title").evaluate_script(<<~JS)
+      (() => {
+        const range = document.createRange();
+        range.selectNodeContents(this);
+        return range.getBoundingClientRect().left;
+      })()
+    JS
+    expect(title).to be >= sign[3] - 0.5
+    ends = here.find(".staff-title").evaluate_script(
+      "this.getBoundingClientRect().right - parseFloat(getComputedStyle(this).paddingRight)"
+    )
+    expect(ends).to be <= box(here.find(".staff-more"))[2] + 0.5
   end
 
   it "writes hour labels that do not run into each other", js: true do
@@ -241,16 +304,31 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
   end
 
   it "keeps the edges of its events and samples in a contrast theme", js: true do
+    shift_elsewhere(yara, 14, 16)
     open_staff_view
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia",
                                     features: [{ name: "forced-colors", value: "active" }])
 
     edge = ->(element) { element.evaluate_script("parseFloat(getComputedStyle(this).borderTopWidth)") }
     expect(edge.call(block("Yara Yellow", "Laser class"))).to be >= 1
-    %w[away assigned].each do |kind|
+    %w[away assigned elsewhere].each do |kind|
       expect(edge.call(find("#calendar .staff-key[data-key-of='#{kind}'] .staff-sample"))).to be >= 1
     end
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [])
+  end
+
+  it "warns on an event here while the person is on a shift elsewhere, and drops it with their events", js: true do
+    shift_elsewhere(dana, 13, 15, draft: true)
+    open_staff_view
+
+    expect(block("Dana Dark", "Laser class")["aria-label"]).to end_with("in another space then")
+    expect(block("Dana Dark", "Brunsfield")["data-draft"]).to eq("")
+    expect(page).to have_css("#calendar .staff-key", text: "Away or in another space then")
+
+    uncheck "checkbox-events-#{dana.id}", allow_label_click: true
+
+    expect(person_row("Dana Dark")).to have_text("events hidden")
+    expect(day_cell("Dana Dark")).to have_no_css(".staff-block[aria-label*='Brunsfield']")
   end
 
   it "says free only of somebody nothing is hidden of", js: true do
@@ -561,15 +639,36 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     it "has a hatching that stands out from a free cell and no accessibility violations, in the #{theme} theme",
        js: true do
       shift("Empty desk", 9)
+      shift_elsewhere(admin, 9, 11)
       open_staff_view
       reload_in_theme(theme)
       expect(page).to have_css("#calendar .staff-view tbody th", count: 4)
       loaded
 
       expect(contrast_of_hatching).to be >= 3
+      expect(contrast_of_text(block("Ada Admin", "Brunsfield"))).to be >= 4.5
       block("Dana Dark", "Laser class").execute_script("this.focus()")
       audit_accessibility("the staff view")
     end
+  end
+
+  # A block's words against its fill (WCAG 1.4.3). The fill is a mix, so a canvas says which colour it is.
+  def contrast_of_text(element)
+    element.evaluate_script(<<~JS)
+      (() => {
+        const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const light = (colour) => {
+          paint.fillStyle = colour;
+          paint.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n / 255)
+            .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(this);
+        const [low, high] = [light(style.color), light(style.backgroundColor)].sort((a, b) => a - b);
+        return (high + 0.05) / (low + 0.05);
+      })()
+    JS
   end
 
   # The stripe of an absence against the fill of a free cell (WCAG 1.4.11).

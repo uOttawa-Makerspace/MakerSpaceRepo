@@ -160,7 +160,7 @@ function page({
 } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
-<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7"${newLook ? ' data-admin-calendar-new-look-value="true" data-action="away-list:pick->admin-calendar#openAway"' : ""}${stay ? ' data-admin-calendar-stay-value="true"' : ""}>
+<div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7"${newLook ? ' data-admin-calendar-new-look-value="true" data-admin-calendar-elsewhere-url-value="/admin/calendar/events_elsewhere_json/7" data-action="away-list:pick->admin-calendar#openAway"' : ""}${stay ? ' data-admin-calendar-stay-value="true"' : ""}>
   <section id="calendar_container" data-admin-calendar-target="container" hidden>
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
@@ -277,6 +277,11 @@ const imported = [
   },
 ];
 
+const elsewhere = [5, 6].map((userId) => ({
+  id: `elsewhere-9-${userId}`,
+  extendedProps: { elsewhere: { userId, space: "Brunsfield" } },
+}));
+
 // What the drafts address answers: the ids of the drafts each button would act on.
 let drafts;
 
@@ -287,9 +292,11 @@ function stubFetch({ ok = true } = {}) {
       ? events
       : url.includes("unavailabilities_json")
         ? staff
-        : url.startsWith("/admin/events/drafts/")
-          ? drafts
-          : imported;
+        : url.includes("events_elsewhere_json")
+          ? elsewhere
+          : url.startsWith("/admin/events/drafts/")
+            ? drafts
+            : imported;
     return {
       ok,
       status: ok ? 200 : 500,
@@ -1696,6 +1703,88 @@ describe("the new look", () => {
     expect(calendar.options.headerToolbar.right).toBe(
       "toggleWeekends timeGridWeek,dayGridMonth",
     );
+  });
+
+  describe("the shifts in other spaces", () => {
+    const kept = (calendar) =>
+      calendar.drawn.elsewhere.map((row) => row.extendedProps.elsewhere.userId);
+    const asked = () =>
+      fetchMock.mock.calls.filter(([url]) => url.includes("elsewhere_json"))
+        .length;
+
+    it("are asked for only in the staff view, with each range it shows", async () => {
+      const calendar = await week();
+      expect(calendar.drawn.elsewhere).toEqual([]);
+      expect(asked()).toBe(0);
+
+      await show(calendar, "staffWeek");
+
+      expect(asked()).toBe(1);
+      expect(kept(calendar)).toEqual([5, 6]);
+    });
+
+    it("go with the person's staff events box", async () => {
+      const calendar = await week();
+      await show(calendar, "staffWeek");
+
+      await click("checkbox-events-5");
+      expect(kept(calendar)).toEqual([6]);
+
+      await click("checkbox-all-events");
+      expect(kept(calendar)).toEqual([5, 6]);
+      expect(asked()).toBe(1);
+    });
+
+    it("are asked again after a save, which can move an event between spaces", async () => {
+      const calendar = await week();
+      await show(calendar, "staffWeek");
+
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<span data-controller="calendar-saved" data-calendar-saved-admin-calendar-outlet="[data-controller~=admin-calendar]"></span>`,
+      );
+      await settle();
+
+      expect(asked()).toBe(2);
+    });
+
+    it("are told of when they could not be loaded", async () => {
+      const calendar = await week();
+      await show(calendar, "staffWeek");
+
+      calendar.source("elsewhere").failure(new Error("500"));
+
+      expect($("failures").textContent).toBe(
+        "Events in other spaces could not be loaded. Try reloading the page.",
+      );
+    });
+
+    // the week view does not use them, so their failure says nothing there
+    it("say nothing when they fail after the staff view was left", async () => {
+      const calendar = await week();
+      let fail;
+      fetchMock.mockImplementationOnce(
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      const source = calendar.source("elsewhere");
+      const told = { success: vi.fn(), failure: vi.fn() };
+      calendar.view.type = "staffWeek";
+      source.events(WEEK, told.success, told.failure);
+      await settle();
+      calendar.view.type = "timeGridWeek";
+
+      fail(new Error("offline"));
+      await settle();
+
+      expect(told.failure).not.toHaveBeenCalled();
+      expect(told.success).toHaveBeenCalledWith([]);
+    });
+
+    it("are no source of the old look", async () => {
+      const calendar = await boot();
+
+      expect(calendar.source("elsewhere")).toBeUndefined();
+    });
   });
 
   it("gives a row of the staff view the hours of the sidebar", async () => {

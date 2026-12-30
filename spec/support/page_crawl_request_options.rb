@@ -18,6 +18,7 @@ module PageCrawl
     # The calendar feeds answer for the range the calendar shows, as FullCalendar sends it (Toronto wall time).
     "/staff/unavailabilities/json" => ->(_w) { { params: PageCrawl::RequestOptions.calendar_week } },
     "/admin/calendar/unavailabilities_json/:id" => ->(_w) { { params: PageCrawl::RequestOptions.calendar_week } },
+    "/admin/calendar/events_elsewhere_json/:id" => ->(_w) { { params: PageCrawl::RequestOptions.calendar_week } },
     # What the draft buttons ask about, for the dates of the shown week.
     "/admin/events/drafts/:id" => lambda { |_w|
       week = PageCrawl::RequestOptions.calendar_week

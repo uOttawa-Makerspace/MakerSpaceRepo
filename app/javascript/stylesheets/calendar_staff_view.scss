@@ -40,10 +40,15 @@ body:has(.staff-view) {
     --staff-day-width: 6rem;
     --staff-mark-width: 0.7rem;
     --staff-line: var(--mr-color-border);
-    // an event of nobody in particular
+    // an event of nobody in particular, and one of another space
     --staff-grey: color-mix(
       in srgb,
       var(--mr-color-text-muted) var(--mr-color-event-share),
+      var(--mr-color-surface)
+    );
+    --staff-elsewhere: color-mix(
+      in srgb,
+      var(--mr-color-text-muted) 45%,
       var(--mr-color-surface)
     );
 
@@ -224,6 +229,24 @@ body:has(.staff-view) {
     border-inline-start: 4px solid var(--mr-color-text-muted);
     background: var(--staff-grey);
     box-shadow: 0 0 0 1px var(--mr-color-border);
+  }
+
+  // A shift in another space: plain grey with a thin edge all round, unlike an
+  // absence (hatched) and an event here (its colour, a strong edge at the left).
+  .staff-block[data-elsewhere],
+  .staff-out[data-elsewhere],
+  .staff-key[data-key-of="elsewhere"] > .staff-sample {
+    border: 1px solid var(--mr-color-border-control);
+    background: var(--staff-elsewhere);
+  }
+
+  .staff-block[data-elsewhere] {
+    z-index: 1;
+    font-style: italic;
+
+    &[data-draft] {
+      border-style: dashed;
+    }
   }
 
   // Away: hatched, with stripes that read against a free cell (3 to 1).

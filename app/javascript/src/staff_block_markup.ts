@@ -83,9 +83,15 @@ function eventWords(page: Page, entry: StaffEntry) {
 
 // What an entry says, in its tooltip and to a screen reader, and an event's
 // title. The tooltip adds the description itself; an absence's name has it too.
-function textsOf(page: Page, { entry, away }: Marked) {
+function textsOf(page: Page, { entry, away, elsewhere }: Marked) {
   const { title, description, draft } = entry.slice.def.extendedProps;
   const words = page.texts.staffView;
+  if (entry.kind === "elsewhere") {
+    const there = entry.slice.def.extendedProps.elsewhere;
+    const time = eventTime(page, entry);
+    const text = sentence(there.space, time, there.draft && words.draft);
+    return { text, name: text, title: "" };
+  }
   if (entry.kind === "away") {
     const text = sentence(words.away, timesOf(page, entry), title);
     return { text, name: sentence(text, description), title: "" };
@@ -97,6 +103,7 @@ function textsOf(page: Page, { entry, away }: Marked) {
     event.names,
     draft && words.draft,
     away && words.awayThen,
+    elsewhere && words.elsewhereThen,
   );
   return { text, name: text, title: event.title };
 }
@@ -112,21 +119,26 @@ function press(page: Page, { slice }: StaffEntry) {
   );
 }
 
-type Marked = Pick<Block<StaffEntry>, "entry" | "away">;
+type Marked = Pick<Block<StaffEntry>, "entry" | "away" | "elsewhere">;
 
-// What a button is drawn as, by its kind. A draft is named, which offScreen
-// (the drafts menus) looks for.
+// What a button is drawn as, by its kind. A draft of this space is named, which
+// offScreen (the drafts menus) looks for; a shift elsewhere is another space's
+// to publish.
 function dress(el: HTMLElement, { kind, slice }: StaffEntry) {
   const { def } = slice;
-  const { draft } = def.extendedProps;
+  const { draft, elsewhere } = def.extendedProps;
   if (kind === "away") el.dataset.away = "";
+  if (kind === "elsewhere") {
+    el.dataset.elsewhere = "";
+    if (elsewhere.draft) el.dataset.draft = "";
+  }
   if (kind !== "event") return;
   el.dataset.muted = draft ? "draft" : "event";
   if (draft) el.dataset.eventId = def.publicId;
 }
 
 // Whether a press opens a dialog: an event's, or a stored absence's. One of a
-// linked calendar has none.
+// linked calendar has none, nor has a shift in another space.
 const opens = ({ kind, slice }: StaffEntry) =>
   kind === "event" || Boolean(slice.def.extendedProps.eventType);
 
@@ -150,7 +162,7 @@ function entryButton(
   dress(el, entry);
   if (opens(entry)) el.addEventListener("click", () => press(page, entry));
   else el.setAttribute("aria-disabled", "true");
-  if (marked.away) el.dataset.clash = "";
+  if (marked.away || marked.elsewhere) el.dataset.clash = "";
   const { text, name, title } = textsOf(page, marked);
   el.setAttribute("aria-label", sentence(name, whose(entry, member)));
   page.addTooltip({ el, event: { extendedProps: { description } } }, text);
@@ -208,6 +220,13 @@ function writeEvent(
   });
 }
 
+// A shift in another space: its name on a plain block.
+function writeElsewhere(block: Block<StaffEntry>, el: HTMLElement) {
+  const { space } = block.entry.slice.def.extendedProps.elsewhere;
+  el.style.setProperty("--title-lines", String(titleLines(block.lanes, 0)));
+  el.append(element("span", { class: "staff-title" }, space));
+}
+
 export function blockElement(
   page: Page,
   block: Block<StaffEntry>,
@@ -220,6 +239,7 @@ export function blockElement(
   share(el, block.lane, block.lanes);
   if (block.entry.kind === "event") writeEvent(block, el, title, member);
   if (block.lanes > 1) el.dataset.shared = "";
+  if (block.entry.kind === "elsewhere") writeElsewhere(block, el);
   return el;
 }
 

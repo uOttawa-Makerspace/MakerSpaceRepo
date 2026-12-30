@@ -3,10 +3,11 @@
 // clocks change is placed by the clock on the wall, as in the week view.
 import { DAY_MS, HOUR_MS } from "./wall_time.js";
 
-// An event or an absence. `people` holds the ids of those on it: 0 stands for
-// nobody, null for a deleted account.
+// An event of the space, an absence, or a shift somebody has in another space.
+// `people` holds the ids of those on it: 0 stands for nobody, null for a
+// deleted account.
 export interface Entry {
-  kind: "event" | "away";
+  kind: "event" | "away" | "elsewhere";
   start: number;
   end: number;
   people: (number | null)[];
@@ -25,9 +26,11 @@ export interface Axis {
   to: number;
 }
 
-// Whether the person is away while an event runs.
+// What else the person has while an event runs: `away` says they are away,
+// `elsewhere` that they are on a shift in another space.
 export interface Meets {
   away: boolean;
+  elsewhere: boolean;
 }
 
 // A part on the axis: `left` and `right` are fractions of the day shown, and
@@ -55,7 +58,7 @@ export interface Row<E extends Entry = Entry> {
   id: number | "nobody" | "unlisted";
   // by day, as the days are given
   days: Part<E>[][];
-  // the person's absences, whatever day they are on
+  // the person's absences and shifts elsewhere, whatever day they are on
   others: E[];
 }
 
@@ -153,8 +156,8 @@ function clusters<P extends Part>(parts: P[]) {
   }, []);
 }
 
-// Events at the same time share the row's height; each takes the first lane
-// free at its start.
+// Events and shifts elsewhere at the same time share the row's height; each
+// takes the first lane free at its start.
 function lanesOf<P extends Part>(events: P[]) {
   const placed = new Map<P, { lane: number; lanes: number }>();
   clusters(events).forEach((group) => {
@@ -183,7 +186,7 @@ function meets({ entry }: Part, others: Entry[]): Meets {
         other.start < entry.end &&
         entry.start < other.end,
     );
-  return { away: during("away") };
+  return { away: during("away"), elsewhere: during("elsewhere") };
 }
 
 // What a day of a row has beyond the hours shown, to be marked at that edge.
@@ -216,7 +219,7 @@ export function placeDay<E extends Entry>(
   const seen = parts
     .filter((part) => overlaps(part, axis as Part))
     .sort(inOrder);
-  const lanes = lanesOf(seen.filter((part) => part.entry.kind === "event"));
+  const lanes = lanesOf(seen.filter((part) => part.entry.kind !== "away"));
   return seen.map((part) => ({
     ...part,
     left: (Math.max(part.from, axis.from) - axis.from) / length,

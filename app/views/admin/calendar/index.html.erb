@@ -36,6 +36,7 @@
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
     admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
     admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id),
+    admin_calendar_elsewhere_url_value: (events_elsewhere_json_admin_calendar_index_path(id: @space_id) if @new_look),
     admin_calendar_drafts_url_value: drafts_admin_events_path(id: @space_id)
   }) if @space_id %>>
 <%# the head of a phone is for those with the new look: the old one stays as it is at every width %>

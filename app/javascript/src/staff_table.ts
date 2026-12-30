@@ -221,8 +221,8 @@ function keepEdgesFree(table: HTMLElement) {
   });
 }
 
-// What the drawing means; showFree writes what an empty place means. The
-// warning is explained only when one is drawn.
+// What the drawing means; showFree writes what an empty place means. A shift
+// elsewhere and a warning are explained only when one is drawn.
 export function legend(page: Page, drawn: HTMLElement) {
   const words = page.texts.staffView;
   const key = (kind: string, ...content: (Node | string)[]) =>
@@ -235,6 +235,9 @@ export function legend(page: Page, drawn: HTMLElement) {
     { class: "staff-legend" },
     key("away", swatch(), words.away),
     key("assigned", swatch(), words.assigned),
+    ...(has("data-elsewhere")
+      ? [key("elsewhere", swatch(), words.elsewhere)]
+      : []),
     key("free", words.emptyFree),
     ...(has("data-clash") ? [key("warning", warning(""), words.clashKey)] : []),
   );

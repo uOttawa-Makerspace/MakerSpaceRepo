@@ -24,6 +24,7 @@ export interface FeedRow {
   extendedProps: {
     unreadableSeries?: boolean;
     userId?: number;
+    elsewhere?: { userId: number };
     assignedUsers?: { id: number | null }[];
   };
 }
@@ -60,13 +61,13 @@ export interface Page {
   ): void;
 }
 
-// What the view holds of one event or absence.
+// What the view holds of one event, absence or shift elsewhere.
 export interface StaffEntry extends Entry {
   slice: Sliced;
 }
 
 // The feeds the rows are made of.
-export const FEEDS = ["events", "unavailabilities"];
+export const FEEDS = ["events", "unavailabilities", "elsewhere"];
 
 // The midnights of the days of a range.
 function daysOf({ start, end }: { start: Date; end: Date }) {
@@ -86,12 +87,16 @@ export function daysShown(page: Page, { dateProfile }: ViewProps) {
   return page.calendar.getOption("weekends") ? days : days.filter(isWeekday);
 }
 
-// An event of the space or somebody's absence. Anything else the calendar holds (an imported calendar, the week view's away
+// An event of the space, somebody's absence, or a shift in another space.
+// Anything else the calendar holds (an imported calendar, the week view's away
 // pieces) has no row.
 function entryOf(slice: Sliced): StaffEntry | null {
-  const { assignedUsers, userId } = slice.def.extendedProps;
+  const { assignedUsers, userId, elsewhere } = slice.def.extendedProps;
   const { start, end } = slice.instance!.range;
   const times = { start: start.valueOf(), end: end.valueOf(), slice };
+  if (elsewhere) {
+    return { kind: "elsewhere", people: [elsewhere.userId], ...times };
+  }
   if (userId !== undefined) {
     return { kind: "away", people: [userId], ...times };
   }
@@ -109,13 +114,18 @@ function stored({ eventStore }: ViewProps) {
     .filter((entry) => entry !== null);
 }
 
-// The entries to draw, and the absences an event can meet.
+// The entries to draw, and the absences and shifts elsewhere an event can meet.
+// No view draws a shift elsewhere as an event (admin_calendar_new_look.js), so
+// sliceEvents leaves them out: they are read from the store.
 export function entriesOf(
   props: ViewProps,
   sliced: ReturnType<typeof sliceEvents>,
 ) {
-  const known = stored(props).filter((entry) => entry.kind === "away");
-  const entries = sliced.map(entryOf).filter((entry) => entry !== null);
+  const known = stored(props).filter((entry) => entry.kind !== "event");
+  const entries = sliced
+    .map(entryOf)
+    .filter((entry) => entry !== null)
+    .concat(known.filter((entry) => entry.kind === "elsewhere"));
   return { entries, known };
 }
 
@@ -135,8 +145,12 @@ export function staffOf(page: Page) {
 }
 
 // The people a row of a feed is about.
-function peopleOf({ userId, assignedUsers = [] }: FeedRow["extendedProps"]) {
-  return [userId, ...assignedUsers.map(({ id }) => id)];
+function peopleOf({
+  userId,
+  elsewhere,
+  assignedUsers = [],
+}: FeedRow["extendedProps"]) {
+  return [userId, elsewhere?.userId, ...assignedUsers.map(({ id }) => id)];
 }
 
 // Whether a repeat of somebody cannot be read, in whatever week: it is then
