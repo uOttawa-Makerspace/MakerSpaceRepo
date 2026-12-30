@@ -218,16 +218,19 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
   def update_all_occurrences
     return alert_unreadable_times if unreadable_times?
+    return refuse_unreadable_start if unreadable_occurrence_start?
 
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?, series: true)
     save_unavailability("All occurrences updated successfully.", start_time: start, end_time: finish,
+                        opened: day_of_changed_times, all: true,
                         **series_repeat(@staff_unavailability, staff_params[:recurrence_rule], start))
   end
 
-  # Updates the entry with the dialog's fields and `changes`. `opened` as in Reschedulable#update_from_dialog!.
-  def save_unavailability(notice, opened: nil, **changes)
+  # Updates the entry with the dialog's fields and `changes`. `opened` and `all` as in
+  # Reschedulable#update_from_dialog!.
+  def save_unavailability(notice, opened: nil, all: false, **changes)
     return unless save_or_refuse("failed_saves.unavailability_update") do
-      @staff_unavailability.update_from_dialog!({ **dialog_fields, **changes }, opened: opened)
+      @staff_unavailability.update_from_dialog!({ **dialog_fields, **changes }, opened: opened, all: all)
     end
 
     dialog_done(notice: notice)

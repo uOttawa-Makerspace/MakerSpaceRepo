@@ -222,8 +222,10 @@ class Admin::EventsController < AdminAreaController
   end
 
   def update_series
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
     start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
-    save_edit(start_time: start_time, end_time: end_time,
+    save_edit(start_time: start_time, end_time: end_time, opened: day_of_changed_times, all: true,
               **series_repeat(@event, event_params[:recurrence_rule], start_time))
   end
 
@@ -311,12 +313,12 @@ class Admin::EventsController < AdminAreaController
       course_name_id: event_params[:course_name] }
   end
 
-  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google. `opened` as in
-  # Reschedulable#update_from_dialog!.
-  def save_edit(opened: nil, **changes)
+  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google. `opened` and
+  # `all` as in Reschedulable#update_from_dialog!.
+  def save_edit(opened: nil, all: false, **changes)
     attributes = { **dialog_fields, **changes, updated_by: current_user }
     return unless save_or_refuse("failed_saves.event_update") do
-      @event.update_with_staff!(attributes, staff_choice, opened: opened)
+      @event.update_with_staff!(attributes, staff_choice, opened: opened, all: all)
     end
 
     push_stored_event

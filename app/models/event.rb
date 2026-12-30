@@ -180,11 +180,11 @@ class Event < ApplicationRecord
   # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
   # ActiveRecord::RecordInvalid and the event and its staff stay as they were. `choice` is the dialog's StaffChoice:
   # only who was taken off loses their assignment, who stays keeps theirs and who is new gets one.
-  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened` and a
-  # false answer are as there. The caller pushes the event to Google after this returns true.
-  def update_with_staff!(attributes, choice, opened: nil)
+  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened`, `all`
+  # and a false answer are as there. The caller pushes the event to Google after this returns true.
+  def update_with_staff!(attributes, choice, opened: nil, all: false)
     taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
-    update_from_dialog!(attributes, opened: opened) do
+    update_from_dialog!(attributes, opened: opened, all: all) do
       event_assignments.where(user_id: taken_off).destroy_all
       assign_staff!(choice.added)
     end

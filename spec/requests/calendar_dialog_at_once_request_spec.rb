@@ -88,6 +88,16 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
         expect(saved).to have_attributes(title: "Renamed", recurrence_rule: cut)
       end
 
+      it "refuses changed times when the series was moved meanwhile" do
+        moved = { recurrence_rule: at_eleven, start_time: Time.utc(2027, 4, 5, 15), end_time: Time.utc(2027, 4, 5, 16) }
+        to_noon = { utc_start_time: "2027-04-12T14:00:00Z", utc_end_time: "2027-04-12T16:00:00Z" }
+
+        saved = save_all_while(record, moved, times: to_noon, start_date: "2027-04-19T14:00:00Z")
+
+        expect(saved).to have_attributes(title: record.title, **moved)
+        expect(response.body).to include(I18n.t("admin_events.occurrence_gone"))
+      end
+
       it "moves the stored repeat to a new clock time" do
         saved = save_all_while(record, { recurrence_rule: cut }, times: eleven)
 

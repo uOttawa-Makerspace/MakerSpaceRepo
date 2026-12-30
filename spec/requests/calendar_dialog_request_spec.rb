@@ -654,6 +654,87 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "Update all events from a page that names a day that is no time" do
+    it "is refused though the times were left alone, on both calendars" do
+      posted = { update_scope: "all", start_date: "someday", keep_series_times: "1" }
+      stored = series.slice(:start_time, :end_time, :recurrence_rule)
+      unavailability = create(:staff_unavailability, user: admin, **stored)
+
+      sent = { title: "Renamed", utc_start_time: "2027-04-05T14:00:00Z", utc_end_time: "2027-04-05T15:00:00Z" }
+
+      { admin_event_path(series) => event_params,
+        staff_unavailability_path(unavailability) => { staff_unavailability: sent } }.each do |path, fields|
+        patch path, params: { **fields, **posted }, headers: turbo
+
+        expect_refusal(I18n.t("admin_events.start_date_required"))
+      end
+      expect(StaffUnavailability.find(unavailability.id).title).to eq(unavailability.title)
+    end
+  end
+
+  describe "Update all events with changed times, after the series was moved" do
+    # Mondays from 5 April 2027: 10:00 to 11:00 Toronto time when the dialog was opened, then 14:00 to 15:00.
+    let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+    let(:opened) { "2027-04-12T14:00:00Z" }
+    let(:moved) do
+      { start_time: Time.utc(2027, 4, 5, 18), end_time: Time.utc(2027, 4, 5, 19),
+        recurrence_rule: rule.sub("T100000", "T140000") }
+    end
+    # Only the end was changed, to noon.
+    let(:to_noon) { { utc_start_time: "2027-04-12T14:00:00Z", utc_end_time: "2027-04-12T16:00:00Z" } }
+    let(:records) do
+      series.update!(recurrence_rule: rule)
+      stored = series.slice(:start_time, :end_time, :recurrence_rule).symbolize_keys
+      [series, create(:staff_unavailability, user: admin, **stored)]
+    end
+
+    def save_all(record, **params)
+      sent = { title: "Renamed", recurrence_rule: rule, **to_noon }
+      posted = { update_scope: "all", start_date: opened, keep_series_repeat: "1", **params }
+      if record.is_a?(Event)
+        patch admin_event_path(record), params: { event: event_params[:event].merge(sent), **posted }, headers: turbo
+      else
+        patch staff_unavailability_path(record), params: { staff_unavailability: sent, **posted }, headers: turbo
+      end
+      record.class.find(record.id)
+    end
+
+    it "refuses it and keeps what was stored" do
+      records.each do |record|
+        record.update!(moved)
+
+        saved = save_all(record)
+
+        expect_refusal(I18n.t("admin_events.occurrence_gone"))
+        expect(saved).to have_attributes(title: record.title, **moved)
+      end
+    end
+
+    it "saves it while the series still has the day opened at that time" do
+      records.each do |record|
+        expect(save_all(record)).to have_attributes(title: "Renamed", start_time: Time.utc(2027, 4, 5, 14),
+                                                    end_time: Time.utc(2027, 4, 5, 16))
+      end
+    end
+
+    it "saves it, keeping the stored times, when the times were left alone" do
+      records.each do |record|
+        record.update!(moved)
+
+        expect(save_all(record, keep_series_times: "1")).to have_attributes(title: "Renamed", **moved)
+      end
+    end
+
+    it "refuses a day that is no time" do
+      records.each do |record|
+        saved = save_all(record, start_date: "someday")
+
+        expect_refusal(I18n.t("admin_events.start_date_required"))
+        expect(saved.title).to eq(record.title)
+      end
+    end
+  end
+
   describe "a repeat that ends before it starts" do
     let(:message) { 'The repeat has no day between its start and its "Ends" date.' }
 

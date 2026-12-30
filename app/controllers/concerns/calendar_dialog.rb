@@ -48,6 +48,9 @@ module CalendarDialog
   # Whether the dialog sent its time fields as it filled them from the clicked entry.
   def keep_dialog_times? = params[:keep_series_times] == "1"
 
+  # The day "Update all events" has to find its series on: the one the dialog was opened on, when its times were changed.
+  def day_of_changed_times = (opened_occurrence_start unless keep_dialog_times?)
+
   # What a save writes of the repeat: nothing when the dialog sent its repeat fields as it filled them, so the stored
   # one stays, else the posted one, `posted`, for a save that starts at `start`.
   def series_repeat(record, posted, start)

@@ -30,12 +30,12 @@ module Reschedulable
 
   # Saves what a dialog posted, under the row's lock, writing only what differs from this copy, so another save's
   # changes stay. Without a :recurrence_rule the stored repeat stays. Yields inside the transaction; a refusal raises
-  # RecordInvalid. `opened` is the day the dialog of a single entry was opened on: false, and nothing saved, when it is
-  # not there any more.
-  def update_from_dialog!(attributes, opened: nil)
+  # RecordInvalid. `opened` is the day the dialog was opened on: of a single entry, or with `all` ("Update all events"
+  # with changed times) of a series. False, and nothing saved, when the entry is not there on that day any more.
+  def update_from_dialog!(attributes, opened: nil, all: false)
     transaction do
       held = self.class.lock.find(id)
-      next false unless held.single_on?(opened)
+      next false unless all ? held.movable_from?(opened) : held.single_on?(opened)
 
       unless attributes.key?(:recurrence_rule)
         attributes = attributes.merge(stored_repeat(held, attributes.fetch(:start_time, start_time)))
@@ -76,6 +76,10 @@ module Reschedulable
 
   # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
   def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
+
+  # Whether "Update all events" may change the times: a series still has the day opened, at that time. An entry made
+  # single since keeps to its own day.
+  def movable_from?(day) = day.nil? || recurrence_rule.blank? || occurs_at?(day)
 
   private
 
