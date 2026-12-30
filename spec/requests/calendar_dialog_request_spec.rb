@@ -400,10 +400,15 @@ RSpec.describe "Calendar dialog answers",
     it "keeps the one-off, with its people, and removes the series when the only day left is changed" do
       create(:event_assignment, event: series, user: admin)
       series.update!(recurrence_rule: series.recurrence_rule.sub("COUNT=4", "COUNT=1"))
+      series.update_columns(google_event_id: "copy-3", google_calendar_id: "staff@example.com")
       posted = event_params.merge(update_scope: "this", start_date: day["first"],
                                   shown_staff: ["", admin.id], staff_select: [admin.id])
 
       patch admin_event_path(series), params: posted, headers: turbo
+
+      expect(GoogleCalendar::PendingChange.where(event_id: series.id).pluck(:action, :google_event_id))
+        .to eq([%w[remove copy-3]])
+      expect(GoogleCalendar::PendingChange.where(action: "push")).to be_empty
 
       expect_stream(I18n.t("admin_events.occurrence_now_draft"))
       expect(Event.exists?(series.id)).to be(false)

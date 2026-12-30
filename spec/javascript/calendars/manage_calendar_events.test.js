@@ -519,6 +519,15 @@ describe("the end of a repeat", () => {
     expect(hidden()).toBe(true);
   });
 
+  it("keeps a refusal of the server until the next answer, through a change and a submit", async () => {
+    await open();
+    $("calendar_dialog_alert").innerHTML = '<div class="alert">Failed</div>';
+    change("recurrence_until", "2027-04-30");
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+    fire($("eventForm"), "submit", { cancelable: true });
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+  });
+
   it("neither judges nor ranks an end whose year is still being typed", async () => {
     await newDailyRepeat();
     fetch.mockClear();

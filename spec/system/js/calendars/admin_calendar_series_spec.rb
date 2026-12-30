@@ -420,6 +420,57 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  # The refusal takes room above the fields: the click that follows must still reach Save.
+  describe "the first press on Save after a refusal" do
+    it "saves", js: true, skip_bullet: true do
+      once = create(:event, space: space, title: "Once", event_type: "other",
+                            start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      open_admin_calendar(drawn: "Once")
+      find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      once.update_columns(start_time: at(4, 13, 11), end_time: at(4, 13, 12))
+      within("#eventModal") { click_button "Update" }
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      once.update_columns(start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      within("#eventModal") { click_button "Custom Values (Optional)" }
+      expect(page).to have_css("#customFieldsCollapse.show")
+
+      # typed without clearing the field, so that it changes only when the field is left
+      find("#title").send_keys(" more")
+      within("#eventModal") { click_button "Update" }
+
+      expect_flash("Event updated successfully.")
+      expect(once.reload.title).to eq("Once more")
+    end
+  end
+
+  # Both clicks of a double press land where Update was: nothing may move it in between.
+  describe "a double press on Update after a refusal" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "saves once and asks nothing at #{width} pixels", js: true, skip_bullet: true do
+        once = create(:event, space: space, title: "Once", event_type: "other",
+                              start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+        open_admin_calendar(drawn: "Once")
+        find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+        expect(page).to have_css("#eventModal[data-shown='true']")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          once.update_columns(start_time: at(4, 13, 11), end_time: at(4, 13, 12))
+          within("#eventModal") { click_button "Update" }
+          expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+          once.update_columns(start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+
+          asked, saves = double_press(find("#eventModal #save_button"), "#eventModal")
+
+          expect([asked, saves]).to eq([0, 1])
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
   describe "a repeat that is typed" do
     it "is not called wrong before its year is whole", js: true, skip_bullet: true do
       open_admin_calendar(drawn: nil)
@@ -454,6 +505,23 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
 
       expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
       expect(page).to have_button("Save Draft", disabled: true)
+    end
+  end
+
+  describe "an end of the series before the day opened" do
+    it "is saved for all events", js: true, skip_bullet: true do
+      weekly = series("Weekly", at(4, 6, 9), at(4, 6, 10), "FREQ=WEEKLY;BYDAY=TU")
+      open_admin_calendar(drawn: "Weekly")
+      find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+
+      find("#recurrence_until").set(Date.new(2027, 4, 7))
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      expect_flash("Event updated successfully.")
+      expect(weekly.reload.recurrence_rule).to include("UNTIL=20270408T035959Z")
     end
   end
 

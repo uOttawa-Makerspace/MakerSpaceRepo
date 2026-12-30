@@ -407,6 +407,15 @@ describe("the end of a repeat", () => {
     expect(messageHidden()).toBe(true);
   });
 
+  it("keeps a refusal of the server until the next answer, through a change and a submit", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    $("calendar_dialog_alert").innerHTML = '<div class="alert">Failed</div>';
+    change("recurrence_until", "2027-04-30");
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+    fire($("unavailForm"), "submit", { cancelable: true });
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+  });
+
   it("judges a two-digit year once its field is left, not while it is typed", () => {
     controller().openForEdit(entry());
     change("recurrence_frequency", "DAILY");

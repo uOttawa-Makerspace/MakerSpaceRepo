@@ -86,6 +86,55 @@ RSpec.describe "Staff unavailabilities page", type: :system do
     end
   end
 
+  # The refusal takes room above the fields: the click that follows must still reach Save.
+  describe "the first press on Save after a refusal" do
+    it "saves", js: true, skip_bullet: true do
+      times = { start_time: eastern.local(2027, 3, 17, 13), end_time: eastern.local(2027, 3, 17, 15) }
+      once = create(:staff_unavailability, user: staff, title: "Once", **times)
+      open_page
+      open_entry("Once")
+      once.update_columns(times.transform_values { |time| time + 1.hour })
+      within("#unavailabilityModal") { click_button "Update" }
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      once.update_columns(times)
+      within("#unavailabilityModal") { click_button "Custom Values (Optional)" }
+      expect(page).to have_css("#customFieldsCollapse.show")
+
+      # typed without clearing the field, so that it changes only when the field is left
+      find("#title").send_keys(" more")
+      within("#unavailabilityModal") { click_button "Update" }
+
+      expect_saved_in_place
+      expect(once.reload.title).to eq("Once more")
+    end
+  end
+
+  # Both clicks of a double press land where Update was: nothing may move it in between.
+  describe "a double press on Update after a refusal" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "saves once and asks nothing at #{width} pixels", js: true, skip_bullet: true do
+        times = { start_time: eastern.local(2027, 3, 17, 13), end_time: eastern.local(2027, 3, 17, 15) }
+        once = create(:staff_unavailability, user: staff, title: "Once", **times)
+        open_page
+        open_entry("Once")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          once.update_columns(times.transform_values { |time| time + 1.hour })
+          within("#unavailabilityModal") { click_button "Update" }
+          expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+          once.update_columns(times)
+
+          asked, saves = double_press(find("#unavailabilityModal input[value='Update']"), "#unavailabilityModal")
+
+          expect([asked, saves]).to eq([0, 1])
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
   describe "a repeat that is typed" do
     it "is not called wrong before its year is whole", js: true, skip_bullet: true do
       open_page

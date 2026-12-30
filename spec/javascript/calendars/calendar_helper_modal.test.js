@@ -379,6 +379,14 @@ describe("eventClick", () => {
     expect($("keep_series_times").dataset.filled).toBeUndefined();
   });
 
+  // else a new event opened after a series would skip the check of its end
+  it("forgets the repeat it filled when the dialog opens for a new event", () => {
+    eventClick(repeating("DAILY"));
+    expect($("keep_series_repeat").dataset.filled).toBeDefined();
+    addEventClick();
+    expect($("keep_series_repeat").dataset.filled).toBeUndefined();
+  });
+
   it("sets the date every delete form sends", () => {
     eventClick(fcEvent());
     const values = [...document.querySelectorAll(".delete_start_date")].map(
