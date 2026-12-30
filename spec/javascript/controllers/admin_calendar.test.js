@@ -17,6 +17,9 @@ import { shownView } from "../calendars/shown_view_fixture.js";
 // the calendar's part: ask each source for a range, refetch one source.
 const created = [];
 vi.mock("@fullcalendar/core", () => ({
+  // the new look's staff view (staff_view.test.js draws it)
+  createPlugin: (plugin) => plugin,
+  sliceEvents: () => [],
   Calendar: class {
     constructor(el, options) {
       this.el = el;
@@ -1667,6 +1670,82 @@ describe("the new look", () => {
     document
       .querySelector("[data-controller=admin-calendar]")
       .dispatchEvent(new CustomEvent("away-list:pick", { detail: { id } }));
+
+  it("offers the staff view, and opens in it when the address names it", async () => {
+    const calendar = await boot({
+      newLook: true,
+      url: "http://localhost/admin/calendar?view=staff",
+    });
+
+    expect(calendar.options.initialView).toBe("staffWeek");
+    expect(calendar.options.headerToolbar.right).toBe(
+      "toggleWeekends timeGridWeek,dayGridMonth,staffWeek",
+    );
+    expect(calendar.options.buttonText).toEqual({ staffWeek: "Staff" });
+    expect(calendar.options.plugins.map(({ name }) => name)).toContain(
+      "staffView",
+    );
+  });
+
+  it("has no staff view without the new look, whatever the address says", async () => {
+    const calendar = await boot({
+      url: "http://localhost/admin/calendar?view=staff",
+    });
+
+    expect(calendar.options.initialView).toBe("timeGridWeek");
+    expect(calendar.options.headerToolbar.right).toBe(
+      "toggleWeekends timeGridWeek,dayGridMonth",
+    );
+  });
+
+  it("gives a row of the staff view the hours of the sidebar", async () => {
+    await week();
+    const element = document.querySelector("[data-controller=admin-calendar]");
+    const page = application.getControllerForElementAndIdentifier(
+      element,
+      "admin-calendar",
+    );
+    page.calendar.view.activeStart = new Date("2027-03-14T00:00:00Z");
+    page.calendar.view.activeEnd = new Date("2027-03-21T00:00:00Z");
+    page.calendar.getEvents = () => [
+      {
+        start: new Date("2027-03-15T09:00:00Z"),
+        end: new Date("2027-03-15T10:30:00Z"),
+        extendedProps: { hours: 1.5, assignedUsers: [{ id: 7 }] },
+      },
+    ];
+
+    expect(page.staffHours()("7")).toBe("1.5 hrs");
+    expect(page.staffHours()("8")).toBe("0 hrs");
+  });
+
+  it("tells the staff view when the feeds have answered, so it may say who is free", async () => {
+    const calendar = await week();
+    const element = document.querySelector("[data-controller=admin-calendar]");
+    element.dataset.adminCalendarStaffValue = JSON.stringify([
+      { id: 6, name: "Bob", color: "#0f0" },
+    ]);
+    const { views } = calendar.options.plugins.find(
+      ({ name }) => name === "staffView",
+    );
+    calendar.options.loading(true);
+    await settle();
+    const [root] = views.staffWeek.content({
+      eventStore: { defs: {}, instances: {} },
+      dateProfile: {
+        activeRange: {
+          start: new Date("2027-03-14T00:00:00Z"),
+          end: new Date("2027-03-21T00:00:00Z"),
+        },
+      },
+    }).domNodes;
+    await settle();
+
+    expect(root.querySelector("[data-free]").hidden).toBe(true);
+    calendar.options.loading(false);
+    await settle();
+    expect(root.querySelector("[data-free]").hidden).toBe(false);
+  });
 
   it("opens a picked row as a click on it would, and nothing for a press on the piece", async () => {
     const calendar = await week();

@@ -36,6 +36,7 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   draftsUrlValue: string,
   newLookValue: boolean,
   stayValue: boolean,
+  staffValue: { id: number, name: string, color: string | null }[],
 }} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -65,6 +66,7 @@ export default class extends TypedController {
     draftsUrl: String,
     newLook: Boolean,
     stay: Boolean,
+    staff: Array,
   };
 
   connect() {
@@ -76,6 +78,8 @@ export default class extends TypedController {
     // what the new look does in its own way, for those who have it
     this.look = this.newLookValue && canShowNewLook() ? newLook(this) : null;
     this.element.classList.toggle("new-look", Boolean(this.look));
+    // the rows each feed holds, those the filters hide too, and their range
+    this.rowsByFeed = {};
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
     super.connect();
@@ -120,7 +124,7 @@ export default class extends TypedController {
   }
 
   plugins() {
-    return [interactionPlugin];
+    return [interactionPlugin, ...(this.look?.plugins ?? [])];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -138,7 +142,10 @@ export default class extends TypedController {
       "events",
       this.eventsUrlValue,
       (groups) => groups.flatMap((group) => group.events),
-      (rows) => this.visibleEvents(rows),
+      (rows, range) => {
+        this.rowsByFeed.events = { rows, range };
+        return this.visibleEvents(rows);
+      },
     );
   }
 
@@ -157,6 +164,7 @@ export default class extends TypedController {
       }),
       ({ rows, unreadable }, range) => {
         showSigns(this.unreadableStaffTargets, unreadable);
+        this.rowsByFeed.unavailabilities = { rows, range };
         const hidden = unticked(this.staffTargets);
         const ticked = (id) => !hidden.has(String(id));
         const kept = rows.filter((row) => ticked(row.extendedProps.userId));
@@ -295,7 +303,7 @@ export default class extends TypedController {
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
-        right: "toggleWeekends timeGridWeek,dayGridMonth",
+        right: `toggleWeekends ${["timeGridWeek", "dayGridMonth", ...(this.look?.views ?? [])]}`,
       },
       slotMinTime: "07:00:00",
       slotMaxTime: "22:00:00",
@@ -369,7 +377,10 @@ export default class extends TypedController {
     super.setLoading(isLoading);
     this.loading = isLoading;
     // FullCalendar 6.1.20 calls this before it redraws, in the same call.
-    queueMicrotask(() => this.writeQuestion());
+    queueMicrotask(() => {
+      this.writeQuestion();
+      this.look?.settled();
+    });
   }
 
   // The sentence of the open menu. The button that acts is offered only with a
@@ -459,6 +470,7 @@ export default class extends TypedController {
     this.recount();
   }
 
+  // The range whose hours the sidebar's badges and the staff view's rows add up.
   hoursRange() {
     if (this.phone?.active) return this.phone.weekShown();
     const { activeStart, activeEnd } = this.calendar.view;
@@ -466,32 +478,47 @@ export default class extends TypedController {
   }
 
   // Each staff member's hours in the events shown that lie within the view (on
-  // a phone, within its week, whichever of its two views is on), to a tenth of
-  // an hour in the page's language. An event's hours are its real length, as
-  // the feed sends it: its times on the calendar are clock faces, which skip or
-  // repeat an hour on the nights the clocks change.
+  // a phone, within its week, whichever of its views is on).
   showHours(events) {
-    const { start: activeStart, end: activeEnd } = this.hoursRange();
+    const shown = this.withinView(events);
+    this.hoursTargets.forEach((badge) => {
+      badge.textContent = this.hoursOf(shown, badge.dataset.userId);
+    });
+  }
+
+  // The same words for any one of them, of the events the calendar holds now
+  // (the rows of the staff view).
+  staffHours() {
+    const shown = this.withinView(this.calendar.getEvents());
+    return (userId) => this.hoursOf(shown, userId);
+  }
+
+  withinView(events) {
+    const { start, end } = this.hoursRange();
     // FullCalendar drops an end that is no later than the start on the Toronto
     // clock (an hour from the first 1:30 of the night the clocks go back): such
     // an event is within the view when its start is.
-    const shown = events.filter(
-      (event) =>
-        event.start >= activeStart && (event.end ?? event.start) <= activeEnd,
+    return events.filter(
+      (event) => event.start >= start && (event.end ?? event.start) <= end,
     );
-    this.hoursTargets.forEach((badge) => {
-      const total = shown
-        .filter((event) =>
-          event.extendedProps.assignedUsers?.some(
-            (user) => String(user.id) === badge.dataset.userId,
-          ),
-        )
-        .reduce((sum, event) => sum + event.extendedProps.hours, 0);
-      // in whole seconds first, so that the floating sum of 1.45 rounds up
-      const tenths = Math.round(Math.round(total * 3600) / 360);
-      const hours = (tenths / 10).toLocaleString(this.language);
-      badge.textContent = this.texts.hours.replace("{hours}", hours);
-    });
+  }
+
+  // A person's hours in these events, to a tenth of an hour in the page's
+  // language. An event's hours are its real length, as the feed sends it: its
+  // times on the calendar are clock faces, which skip or repeat an hour on the
+  // nights the clocks change.
+  hoursOf(events, userId) {
+    const total = events
+      .filter((event) =>
+        event.extendedProps.assignedUsers?.some(
+          (user) => String(user.id) === userId,
+        ),
+      )
+      .reduce((sum, event) => sum + event.extendedProps.hours, 0);
+    // in whole seconds first, so that the floating sum of 1.45 rounds up
+    const tenths = Math.round(Math.round(total * 3600) / 360);
+    const hours = (tenths / 10).toLocaleString(this.language);
+    return this.texts.hours.replace("{hours}", hours);
   }
 }
 

@@ -30,6 +30,7 @@
 <div id="admin_calendar" <%= tag.attributes(class: ("new-look" if @new_look), data: {
     controller: "admin-calendar",
     admin_calendar_new_look_value: (true if @new_look),
+    admin_calendar_staff_value: @staff_rows,
     admin_calendar_stay_value: (true if flash[:look_refused]),
     action: ("away-list:pick->admin-calendar#openAway" if @new_look),
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),

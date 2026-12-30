@@ -60,6 +60,10 @@ export function wallFromString(value) {
   return Date.parse(`${value.slice(0, 19).padEnd(19, ":00")}Z`);
 }
 
+/* A time of day of a calendar's options ("07:00:00"), in milliseconds after
+midnight. */
+export const sinceMidnight = (time) => wallFromString(`1970-01-01T${time}`);
+
 /* The wall time in a datetime-local form field; an empty field is now. */
 export function wallOfField(value) {
   return value ? wallFromString(value) : instantToWall(Date.now());

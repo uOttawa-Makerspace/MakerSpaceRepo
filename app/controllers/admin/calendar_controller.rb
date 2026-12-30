@@ -13,6 +13,7 @@ class Admin::CalendarController < AdminAreaController
     load_sidebar
     @look = NewLook.new(:calendar)
     @new_look = @look.on_for?(current_user)
+    @staff_rows = StaffSpace.staff_view_rows(@sidebar_staff.to_a) if @new_look
   end
 
   # Per staff member of the space: the occurrences of their unavailabilities in the window (CalendarWindow, required),

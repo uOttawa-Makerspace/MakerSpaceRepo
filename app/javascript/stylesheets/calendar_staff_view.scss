@@ -1,0 +1,459 @@
+// The staff view of the admin calendar's new look (staff_view.ts). It shares
+// the look of an event's edges and drafts with the week view
+// (calendar_new_look.scss), after which it is read.
+
+// The staff view's header stays in sight as the page scrolls. html and body both
+// hide sideways overflow (application.scss), which makes the body a box that
+// never scrolls, so nothing in it could stick. html alone still hides it.
+body:has(.staff-view) {
+  overflow-x: visible;
+}
+
+.new-look {
+  // The staff view (staff_view.ts): one row for each person. It has no phone
+  // layout, so its button is not offered in a narrow window.
+  @include media-breakpoint-down(md) {
+    .fc-staffWeek-button {
+      display: none;
+    }
+
+    // the month is then the last button of its group
+    .fc .fc-button-group > .fc-button.fc-dayGridMonth-button {
+      border-start-end-radius: 0.25em;
+      border-end-end-radius: 0.25em;
+    }
+  }
+
+  // The calendar is at least as tall as the rows, so that they scroll with the
+  // page and nothing lies over what follows. FullCalendar sizes its element from
+  // one option for every view, and lays a view out of the flow.
+  .fc:has(.staff-view) {
+    min-height: max-content;
+
+    .fc-view-harness-active > .fc-view {
+      position: static;
+    }
+  }
+
+  .staff-view {
+    --staff-name-width: 12rem;
+    --staff-day-width: 6rem;
+    --staff-mark-width: 0.7rem;
+    --staff-line: var(--mr-color-border);
+    // an event of nobody in particular
+    --staff-grey: color-mix(
+      in srgb,
+      var(--mr-color-text-muted) var(--mr-color-event-share),
+      var(--mr-color-surface)
+    );
+
+    // a box of its own only when the window is too narrow for the days: until
+    // then the header stays in sight as the page scrolls
+    &[data-scrolls] {
+      overflow-x: auto;
+    }
+  }
+
+  // Its borders are its own: a collapsed one does not move with a sticky cell.
+  .fc .staff-view .staff-table {
+    width: 100%;
+    min-width: calc(
+      var(--staff-name-width) + var(--days) * var(--staff-day-width)
+    );
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-top: 1px solid var(--mr-color-border-control);
+    border-left: 1px solid var(--mr-color-border-control);
+
+    th,
+    td {
+      border: 0;
+      border-right: 1px solid var(--mr-color-border-control);
+      border-bottom: 1px solid var(--mr-color-border-control);
+      background-color: var(--mr-color-surface);
+    }
+
+    td {
+      vertical-align: middle;
+      // a thin line every two hours
+      background-image: linear-gradient(
+        to right,
+        var(--staff-line) 1px,
+        transparent 1px
+      );
+      background-size: calc(100% * var(--step)) 100%;
+      background-origin: content-box;
+    }
+
+    // The room of a day's marks, beside its hours (keepEdgesFree,
+    // staff_table.ts).
+    :is(.staff-day, td) {
+      &[data-mark-before] {
+        padding-inline-start: var(--staff-mark-width);
+      }
+
+      &[data-mark-after] {
+        padding-inline-end: var(--staff-mark-width);
+      }
+    }
+
+    // the sticky cells stand over the blocks (1 to 3)
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    // the names stay at the left where it scrolls sideways
+    tbody th,
+    .staff-corner {
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      width: var(--staff-name-width);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    .staff-corner {
+      z-index: 6;
+    }
+  }
+
+  .staff-day > span {
+    display: block;
+  }
+
+  .staff-hours {
+    position: relative;
+    height: 1.2em;
+    color: var(--mr-color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 400;
+
+    span {
+      position: absolute;
+      left: calc(var(--from) * 100%);
+      padding-inline-start: 1px;
+    }
+  }
+
+  .staff-day[aria-current="date"] > span:first-child {
+    text-decoration: underline 2px var(--mr-color-action);
+    text-underline-offset: 3px;
+  }
+
+  // where the labels would run into each other (fit, staff_view.ts)
+  .staff-view[data-few-hours] .staff-hours span:nth-child(even) {
+    display: none;
+  }
+
+  .staff-person {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.5rem;
+    font-weight: 400;
+  }
+
+  // the name, and under it what a filter hides of them
+  .staff-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .staff-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+
+  .staff-hidden {
+    color: var(--mr-color-text-muted);
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .staff-total {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--mr-color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  // The row's height: what runs at once shares it.
+  .staff-track {
+    position: relative;
+    height: 2.75rem;
+    margin: 3px 0;
+  }
+
+  // What the drawing means, above the table. It stays in place where the table
+  // scrolls sideways.
+  .staff-legend {
+    position: sticky;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding-bottom: 0.5rem;
+    color: var(--mr-color-text-muted);
+    font-size: 0.8rem;
+  }
+
+  .staff-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    i {
+      color: var(--mr-color-danger-text);
+    }
+  }
+
+  .staff-sample {
+    width: 1.5rem;
+    height: 0.75rem;
+    border-radius: 2px;
+  }
+
+  // as a block of nobody in particular: muted, with the strong edge
+  .staff-key[data-key-of="assigned"] > .staff-sample {
+    border-inline-start: 4px solid var(--mr-color-text-muted);
+    background: var(--staff-grey);
+    box-shadow: 0 0 0 1px var(--mr-color-border);
+  }
+
+  // Away: hatched, with stripes that read against a free cell (3 to 1).
+  .staff-block[data-away],
+  .staff-out[data-away],
+  .staff-key[data-key-of="away"] > .staff-sample {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--mr-color-border-control) 0 3px,
+      var(--mr-color-surface) 3px 7px
+    );
+  }
+
+  // at the left, from where it can stand out into the free side of the day
+  .staff-clash {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 1px;
+    border-radius: 2px;
+    background: var(--mr-color-surface);
+    color: var(--mr-color-danger-text);
+    font-size: 0.65rem;
+  }
+
+  // Its words are cut inside it, not the block itself: the warning sign of a
+  // narrow one stands out over its edge.
+  .staff-block {
+    position: absolute;
+    top: calc(var(--lane) / var(--lanes) * 100%);
+    left: calc(var(--from) * 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: calc((var(--to) - var(--from)) * 100%);
+    min-width: 3px;
+    height: calc(100% / var(--lanes));
+    padding: 1px 2px;
+    border: 0 solid var(--mr-color-border-control);
+    border-radius: 3px;
+    color: var(--mr-color-event-text);
+    font-size: 0.7rem;
+    line-height: 1.15;
+    text-align: start;
+    cursor: pointer;
+
+    &[data-muted] {
+      z-index: 1;
+      // grey, unless it has the colour of its row (set on the element)
+      background: var(--staff-grey);
+    }
+
+    &[aria-disabled="true"] {
+      cursor: default;
+    }
+
+    &:has(.staff-clash) {
+      z-index: 2;
+    }
+
+    &:focus-visible {
+      z-index: 2;
+      outline: 2px solid var(--mr-color-focus);
+      outline-offset: 1px;
+    }
+
+    // whole words, the last line cut with an ellipsis
+    .staff-title {
+      display: -webkit-box;
+      overflow: hidden;
+      font-weight: 700;
+      // over the app's centred event titles
+      text-align: start;
+      text-overflow: ellipsis;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--title-lines);
+    }
+
+    .staff-more {
+      position: absolute;
+      right: 2px;
+      bottom: 0;
+      display: none;
+    }
+
+    &[data-wide] .staff-more {
+      display: block;
+    }
+
+    &[data-bare] {
+      padding: 0;
+
+      .staff-title {
+        display: none;
+      }
+    }
+
+    // The sign of a narrow block stands out over the next one, at the top so
+    // that it does not meet that one's own sign.
+    &[data-bare]:has(.staff-clash) {
+      z-index: 3;
+
+      .staff-clash {
+        top: 0;
+        bottom: auto;
+      }
+    }
+  }
+
+  // where the row is shared, the sign has room of its own beside the title
+  .staff-block[data-shared]:not([data-bare]):has(.staff-clash) .staff-title {
+    padding-inline-start: 0.9rem;
+  }
+
+  // and "+1" has its own at the end of it
+  .staff-block[data-shared][data-wide]:has(.staff-more) .staff-title {
+    padding-inline-end: 1rem;
+  }
+
+  // What the keyboard reaches is scrolled out from under the sticky header and
+  // names, which the browser does not count as covering it.
+  .staff-block,
+  .staff-out {
+    scroll-margin: 3.5rem 0 0 var(--staff-name-width);
+  }
+
+  // What lies before or after the hours drawn: a mark at that edge of the day.
+  .staff-out {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--lane) / var(--lanes) * 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--staff-mark-width);
+    height: calc(100% / var(--lanes));
+    padding: 0;
+    border: 1px solid var(--mr-color-border-control);
+    border-radius: 3px;
+    color: var(--mr-color-text);
+    font-size: 0.55rem;
+    cursor: pointer;
+
+    // outside the hours' own width, in the cell's room for it
+    &[data-edge="before"] {
+      right: 100%;
+    }
+
+    &[data-edge="after"] {
+      left: 100%;
+    }
+
+    &[data-muted] {
+      background: var(--mr-color-surface);
+    }
+
+    // the chevron stands on a clear ground, over the hatching
+    i {
+      padding: 1px;
+      border-radius: 2px;
+      background: var(--mr-color-surface);
+    }
+
+    &[data-clash] {
+      border-color: var(--mr-color-danger-text);
+      color: var(--mr-color-danger-text);
+    }
+
+    &[aria-disabled="true"] {
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mr-color-focus);
+      outline-offset: 1px;
+    }
+  }
+
+  // Another range is on its way: the rows held are not this one's.
+  .staff-view[data-stale] :is(.staff-block, .staff-out, .staff-total) {
+    visibility: hidden;
+  }
+
+  // The staff view's blocks never lie on one another by choice, so the button
+  // that would allow it does nothing there.
+  .fc:has(.staff-view) .fc-toggleEventOverlap-button {
+    display: none;
+  }
+
+  // Backgrounds are left out of a print unless told: an absence is one.
+  @media print {
+    .staff-block,
+    .staff-out,
+    .staff-sample,
+    .staff-swatch {
+      print-color-adjust: exact;
+    }
+
+    // the paper takes all the days, however narrow each gets
+    .fc .staff-view .staff-table {
+      min-width: 0;
+    }
+
+    // the screen's width chose the labels: the paper's takes every second one
+    .staff-hours span:nth-child(even) {
+      display: none;
+    }
+  }
+
+  // The colours of a Windows contrast theme take the fills and shadows away: a
+  // border shows where an event ends, and what a sample of the legend is.
+  @media (forced-colors: active) {
+    .staff-block,
+    .staff-block[data-muted] {
+      border-width: 1px 1px 1px 4px;
+    }
+
+    .staff-key > .staff-sample {
+      border: 1px solid;
+    }
+
+    .staff-key[data-key-of="assigned"] > .staff-sample {
+      border-inline-start-width: 4px;
+    }
+
+    .staff-block[data-away],
+    .staff-out[data-away],
+    .staff-key[data-key-of="away"] > .staff-sample {
+      border: 1px dashed;
+    }
+  }
+}

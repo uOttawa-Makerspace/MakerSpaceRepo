@@ -9,7 +9,7 @@ import type { PluralForms } from "./counted.js";
 import { ZONE, fieldValue, instantToWall } from "./wall_time.js";
 
 // The calendar_texts of config/locales/calendars.yml, keys in camelCase.
-interface CalendarTexts {
+export interface CalendarTexts {
   hints: CalendarOptions;
   daysButtonHints: CalendarOptions["buttonHints"];
   showMyShiftsOnly: string;
@@ -38,6 +38,27 @@ interface CalendarTexts {
     allDay: string;
   };
   nobodyAssigned: string;
+  staffView: {
+    button: string;
+    column: string;
+    nobody: string;
+    unlisted: string;
+    freeWeek: string;
+    freeDay: string;
+    freeWeekdays: string;
+    away: string;
+    awayThen: string;
+    draft: string;
+    assigned: string;
+    emptyFree: string;
+    emptyHidden: string;
+    loading: string;
+    incomplete: string;
+    clashKey: string;
+    absencesHidden: string;
+    eventsHidden: string;
+    unreadableRepeat: string;
+  };
   // by the feed
   loadFailed: Record<string, string>;
   hours: string;

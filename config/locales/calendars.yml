@@ -26,11 +26,15 @@ en:
       day_grid_month: "Publish This Month's Drafts"
       time_grid_day: "Publish This Day's Drafts"
       list_week: "Publish This Week's Drafts"
+      staff_week: "Publish This Week's Drafts"
+      staff_day: "Publish This Day's Drafts"
     delete_drafts:
       time_grid_week: "Delete This Week's Drafts"
       day_grid_month: "Delete This Month's Drafts"
       time_grid_day: "Delete This Day's Drafts"
       list_week: "Delete This Week's Drafts"
+      staff_week: "Delete This Week's Drafts"
+      staff_day: "Delete This Day's Drafts"
     # What a drafts button asks in its menu; "%{count}" is filled in by the script.
     draft_question:
       publish:
@@ -67,6 +71,27 @@ en:
         other: "Not counted: %{names}, who have linked calendars that cannot be read."
     # On an event of the new look, where the names of its staff would be.
     nobody_assigned: "Unassigned"
+    # The staff view of the new look: one row for each person.
+    staff_view:
+      button: "Staff"
+      column: "Staff member"
+      nobody: "Nobody assigned"
+      unlisted: "Not on the staff list"
+      free_week: "free all week"
+      free_day: "free all day"
+      free_weekdays: "free Monday to Friday"
+      away: "Away"
+      away_then: "away then"
+      draft: "draft"
+      assigned: "Assigned"
+      empty_free: "Empty means free"
+      empty_hidden: "Empty: nothing shown"
+      loading: "Loading…"
+      incomplete: "Some entries could not be loaded"
+      clash_key: "Away then"
+      absences_hidden: "absences hidden"
+      events_hidden: "events hidden"
+      unreadable_repeat: "A repeating entry cannot be read, so some may be missing."
     # The status line, when a feed of a calendar page could not be loaded.
     load_failed:
       events: "Events could not be loaded. Try reloading the page."
@@ -110,11 +135,15 @@ fr:
       day_grid_month: "Publier les brouillons de ce mois-ci"
       time_grid_day: "Publier les brouillons de cette journée"
       list_week: "Publier les brouillons de cette semaine"
+      staff_week: "Publier les brouillons de cette semaine"
+      staff_day: "Publier les brouillons de cette journée"
     delete_drafts:
       time_grid_week: "Supprimer les brouillons de cette semaine"
       day_grid_month: "Supprimer les brouillons de ce mois-ci"
       time_grid_day: "Supprimer les brouillons de cette journée"
       list_week: "Supprimer les brouillons de cette semaine"
+      staff_week: "Supprimer les brouillons de cette semaine"
+      staff_day: "Supprimer les brouillons de cette journée"
     draft_question:
       publish:
         ask:
@@ -147,6 +176,26 @@ fr:
         one: "Hors décompte : %{names}, dont un calendrier lié ne peut pas être lu."
         other: "Hors décompte : %{names}, dont des calendriers liés ne peuvent pas être lus."
     nobody_assigned: "Non assigné"
+    staff_view:
+      button: "Personnel"
+      column: "Membre du personnel"
+      nobody: "Personne d'assigné"
+      unlisted: "Hors de la liste du personnel"
+      free_week: "libre toute la semaine"
+      free_day: "libre toute la journée"
+      free_weekdays: "libre du lundi au vendredi"
+      away: "Absence"
+      away_then: "absence à ce moment"
+      draft: "brouillon"
+      assigned: "Assigné"
+      empty_free: "Vide veut dire libre"
+      empty_hidden: "Vide : rien d'affiché"
+      loading: "Chargement…"
+      incomplete: "Certaines entrées n'ont pas pu être chargées"
+      clash_key: "Absence à ce moment"
+      absences_hidden: "absences masquées"
+      events_hidden: "événements masqués"
+      unreadable_repeat: "Une entrée répétée est illisible : il peut en manquer."
     load_failed:
       events: "Les événements n'ont pas pu être chargés. Essayez de recharger la page."
       unavailabilities: "Les indisponibilités n'ont pas pu être chargées. Essayez de recharger la page."

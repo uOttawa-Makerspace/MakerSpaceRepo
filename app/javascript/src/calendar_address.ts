@@ -45,6 +45,8 @@ const VIEWS: Record<
 > = {
   timeGridWeek: { name: "week", on: "wide", other: PHONE_DAY },
   dayGridMonth: { name: "month", on: "wide", other: PHONE_DAY },
+  staffWeek: { name: "staff", on: "wide", other: "staffDay" },
+  staffDay: { name: "staffday", on: "phone", other: "staffWeek" },
   [PHONE_DAY]: { name: "day", on: "phone", other: "timeGridWeek" },
   [PHONE_LIST]: { name: "list", on: "phone", other: "timeGridWeek" },
 };

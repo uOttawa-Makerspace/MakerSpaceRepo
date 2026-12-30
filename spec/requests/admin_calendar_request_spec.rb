@@ -927,6 +927,21 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(marks).to eq(%w[new-look true])
     end
 
+    it "gives the staff view its rows by name, whoever has unavailabilities, only in the new look" do
+      zoe = create(:user, :staff, name: "Zoe", space_id: space.id)
+      create(:staff_space, user: zoe, space: space, color: "#111111")
+      create(:staff_unavailability, user: zoe)
+      rows = -> { calendar_element["data-admin-calendar-staff-value"] }
+      expect(rows.call).to be_nil
+
+      look.choose(admin, true)
+
+      expect(JSON.parse(rows.call)).to eq([
+        { "id" => admin.id, "name" => admin.name, "color" => "#000000" },
+        { "id" => zoe.id, "name" => "Zoe", "color" => "#111111" }
+      ].sort_by { |row| StaffSpace.name_order(row["name"]) })
+    end
+
     it "follows the setting for everyone over the admin's choice" do
       look.choose(admin, true)
       look.everyone = "off"

@@ -15,9 +15,10 @@ const WEEKDAY = { weekday: "long" };
 
 const isMidnight = (wall) => startOfDay(wall) === wall;
 
-// The times of one row: its own, however much of them the piece covers. Whole
-// days have no hours, and a row that runs past its first day says the days too.
-function rowTimes({ start, end, hasEnd }, { words, format }) {
+// The times of one row (also a block of the staff view): its own, however much
+// of them the piece covers. Whole days have no hours, and a row that runs past
+// its first day says the days too.
+export function rowTimes({ start, end, hasEnd }, { words, format }) {
   const last = end - 1;
   const isOneDay = startOfDay(last) === startOfDay(start);
   if (isMidnight(start) && isMidnight(end)) {
