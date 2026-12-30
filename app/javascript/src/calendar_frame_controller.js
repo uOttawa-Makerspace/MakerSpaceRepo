@@ -1,29 +1,23 @@
 import { Controller } from "@hotwired/stimulus";
+import listPlugin from "@fullcalendar/list";
 import { Tooltip } from "bootstrap";
 
 import { keptInAddress } from "./calendar_address.js";
 import { applyEventBackground } from "./calendar_background.js";
+import { element } from "./element.js";
 import { calendarTexts, pageCalendar } from "./page_calendar.js";
+import { pageLanguage } from "./page_locale.js";
+import { PhoneCalendar } from "./phone_calendar.js";
 import { readableText } from "./readable_text.js";
 
 // The title and description are free text, so they go in as text nodes and
 // never as markup.
 function tooltipContent(title, description) {
-  const content = document.createElement("span");
-  content.append(title);
-  if (description) {
-    const note = document.createElement("i");
-    note.textContent = description;
-    content.append(document.createElement("br"), note);
-  }
-  return content;
+  const note = [element("br", {}), element("i", {}, description)];
+  return element("span", {}, title, ...(description ? note : []));
 }
 
-function textLine(text) {
-  const line = document.createElement("div");
-  line.textContent = text;
-  return line;
-}
+const textLine = (text) => element("div", {}, text);
 
 // Stimulus defines the target accessors at runtime; this tells the type
 // checker.
@@ -33,33 +27,90 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   spinnerTarget: HTMLElement,
   failuresTarget: HTMLElement,
   loadingTarget: HTMLElement,
+  phoneHeadTarget: HTMLElement,
+  hasPhoneHeadTarget: boolean,
 }} */ (/** @type {unknown} */ (Controller));
 
 // What the calendar pages share: a FullCalendar drawn in the frame of
 // CalendarComponent and destroyed when the element leaves the page. A page's
 // controller extends this one and adds to plugins(), calendarOptions(),
-// setLoading() and decorate(); Stimulus merges its targets and values with
-// these.
+// setLoading(), showRange() and decorate(); Stimulus merges its targets and
+// values with these. A page with the head of a phone (the phoneHead target)
+// shows a day or a list on one (phone_calendar.ts).
 export default class CalendarFrameController extends TypedController {
-  static targets = ["calendar", "container", "spinner", "failures", "loading"];
+  static targets = [
+    "calendar",
+    "container",
+    "spinner",
+    "failures",
+    "loading",
+    "phoneHead",
+  ];
 
   connect() {
     // the lines of each feed that could not be loaded
     this.failedFeeds = new Map();
     this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      keptInAddress(this.calendarOptions()),
-      ...this.plugins(),
-    );
+    this.phone = this.phoneAllowed() ? new PhoneCalendar(this) : null;
+    this.calendar = this.drawCalendar();
     this.containerTarget.hidden = false;
     this.spinnerTarget.hidden = true;
+    this.phone?.start(this.calendar);
     this.calendar.render();
   }
 
+  drawCalendar() {
+    const options = this.calendarOptions();
+    return pageCalendar(
+      this.calendarTarget,
+      keptInAddress(
+        this.phone?.options(options) ?? options,
+        this.phone?.active,
+        () => Boolean(this.phone?.turning),
+      ),
+      ...this.plugins(),
+      ...(this.phone ? [listPlugin] : []),
+    );
+  }
+
   disconnect() {
+    this.phone?.stop();
     this.calendar?.destroy();
     this.calendar = null;
+  }
+
+  // The page's language, for what the browser writes in it (numbers, plurals); a
+  // page that names none is in the browser's.
+  get language() {
+    return pageLanguage(this.element) || undefined;
+  }
+
+  // Whether the page takes the phone's layout on a narrow window.
+  phoneAllowed() {
+    return this.hasPhoneHeadTarget;
+  }
+
+  // The toolbar left on a phone, if any: the head takes its place.
+  /** @returns {import("@fullcalendar/core").CalendarOptions["headerToolbar"]} */
+  phoneToolbar() {
+    return false;
+  }
+
+  // The main button of the phone's head, on a page whose calendar chooses
+  // times (and names the dialog they open, formElement).
+  addOnPhone() {
+    this.phone?.add();
+  }
+
+  // A day, a week or a view picked in the phone's head.
+  choose({ detail }) {
+    this.phone?.choose(detail);
+  }
+
+  // What a row of the phone's list says of an event, and whether a press on it
+  // opens anything.
+  listEntry(event) {
+    return { title: event.extendedProps.titleAlone ?? event.title };
   }
 
   // The FullCalendar plugins beside the time and day grids.
@@ -73,7 +124,20 @@ export default class CalendarFrameController extends TypedController {
       eventDidMount: (info) => this.decorate(info),
       eventWillUnmount: (info) => Tooltip.getInstance(info.el)?.dispose(),
       loading: (isLoading) => this.setLoading(isLoading),
+      // bound, so that a page's own is given FullCalendar's info
+      datesSet: this.showRange.bind(this),
     };
+  }
+
+  // Another view or range is shown. FullCalendar counts the range of a feed that
+  // failed as fetched, so it would not ask again for a week or view of it. Each
+  // feed whose request failed is asked; one that answered is redrawn from what
+  // it holds. A page's own takes FullCalendar's words for what is shown
+  // (datesSet).
+  showRange() {
+    this.failedFeeds.forEach((lines, feed) => {
+      if (lines.length) this.calendar.getEventSourceById(feed)?.refetch();
+    });
   }
 
   // Shows the sign over the calendar while a feed is on its way.

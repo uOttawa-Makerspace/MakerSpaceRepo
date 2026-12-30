@@ -1,5 +1,5 @@
 # Texts of the page widgets (DataTables, Tom Select, flatpickr), rendered on the layout's <html> element
-# for app/javascript/src/page_locale.js. The English texts are the libraries' own.
+# for app/javascript/src/page_locale.ts. The English texts are the libraries' own.
 en:
   widgets:
     datatables:

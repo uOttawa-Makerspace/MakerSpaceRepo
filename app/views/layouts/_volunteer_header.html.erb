@@ -9,60 +9,35 @@
       <li class="nav-item"><%= link_to t('volunteers.navbar.volunteer_tasks'), volunteer_tasks_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
       <li class="nav-item"><%= link_to t('volunteers.navbar.my_tasks'), my_tasks_volunteer_tasks_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
       <li class="nav-item"><%= link_to t('volunteers.navbar.requests'), volunteer_task_requests_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="volunteerCalendarDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('volunteers.navbar.calendar') %>
-        </a>
-        <div class="dropdown-menu dropdown-menu-end" aria-labelledby="volunteerCalendarDropdown">
-          <%= link_to t('volunteers.navbar.calendar'), calendar_volunteers_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.next_shadowing_shifts'), shadowing_shifts_volunteers_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'volunteerCalendarDropdown', label: t('volunteers.navbar.calendar'), align: :end, bar: :area) do |menu| %>
+        <% menu.with_link t('volunteers.navbar.calendar'), calendar_volunteers_path %>
+        <% menu.with_link t('volunteers.navbar.next_shadowing_shifts'), shadowing_shifts_volunteers_path %>
+      <% end %>
     </ul>
   <% elsif current_user.staff? %>
     <ul class="navbar-nav me-auto align-items-xl-center">
       <li class="nav-item"><%= link_to t('volunteers.navbar.getting_started'), volunteers_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
       <li class="nav-item"><%= link_to t('volunteers.navbar.my_stats'), my_stats_volunteers_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
       <li class="nav-item"><%= link_to t('volunteers.navbar.my_tasks'), my_tasks_volunteer_tasks_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="staffVolunteerCalDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('volunteers.navbar.calendar') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="staffVolunteerCalDropdown">
-          <%= link_to t('volunteers.navbar.calendar'), calendar_volunteers_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.next_shadowing_shifts'), shadowing_shifts_volunteers_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.add_shadowing_shifts'), new_event_volunteers_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'staffVolunteerCalDropdown', label: t('volunteers.navbar.calendar'), bar: :area) do |menu| %>
+        <% menu.with_link t('volunteers.navbar.calendar'), calendar_volunteers_path %>
+        <% menu.with_link t('volunteers.navbar.next_shadowing_shifts'), shadowing_shifts_volunteers_path %>
+        <% menu.with_link t('volunteers.navbar.add_shadowing_shifts'), new_event_volunteers_path %>
+      <% end %>
       <li class="nav-item"><%= link_to t('volunteers.navbar.requests'), volunteer_task_requests_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %></li>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="volunteerTasksDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('volunteers.navbar.tasks') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="volunteerTasksDropdown">
-          <%= link_to t('volunteers.navbar.new_task'), new_volunteer_task_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.tasks'), volunteer_tasks_path, class: 'dropdown-item' %>
-        </div>
-      </li>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="volunteerAnnounceDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('volunteers.navbar.announcements') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="volunteerAnnounceDropdown">
-          <%= link_to t('volunteers.navbar.new_announcement'), new_announcement_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.announcements'), announcements_path, class: 'dropdown-item' %>
-        </div>
-      </li>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="volunteerListsDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('volunteers.navbar.lists') %>
-        </a>
-        <div class="dropdown-menu dropdown-menu-end" aria-labelledby="volunteerListsDropdown">
-          <%= link_to t('volunteers.navbar.list_of_emails'), emails_volunteers_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.list_of_users'), volunteer_list_volunteers_path, class: 'dropdown-item' %>
-          <%= link_to t('volunteers.navbar.volunteer_hours'), volunteer_hour_per_user_volunteer_hours_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'volunteerTasksDropdown', label: t('volunteers.navbar.tasks'), bar: :area) do |menu| %>
+        <% menu.with_link t('volunteers.navbar.new_task'), new_volunteer_task_path %>
+        <% menu.with_link t('volunteers.navbar.tasks'), volunteer_tasks_path %>
+      <% end %>
+      <%= render NavMenuComponent.new(id: 'volunteerAnnounceDropdown', label: t('volunteers.navbar.announcements'), bar: :area) do |menu| %>
+        <% menu.with_link t('volunteers.navbar.new_announcement'), new_announcement_path %>
+        <% menu.with_link t('volunteers.navbar.announcements'), announcements_path %>
+      <% end %>
+      <%= render NavMenuComponent.new(id: 'volunteerListsDropdown', label: t('volunteers.navbar.lists'), align: :end, bar: :area) do |menu| %>
+        <% menu.with_link t('volunteers.navbar.list_of_emails'), emails_volunteers_path %>
+        <% menu.with_link t('volunteers.navbar.list_of_users'), volunteer_list_volunteers_path %>
+        <% menu.with_link t('volunteers.navbar.volunteer_hours'), volunteer_hour_per_user_volunteer_hours_path %>
+      <% end %>
     </ul>
   <% end %>
 <% end %>

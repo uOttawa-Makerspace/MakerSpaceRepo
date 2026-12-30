@@ -20,6 +20,54 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
                               utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" }.merge(overrides) }
   end
 
+  describe "the person of an unavailability that is there",
+    mutant_expression: "Staff::UnavailabilitiesController#refusal_of_change" do
+    let(:owner) { create(:user, :staff) }
+    let(:other) { create(:user, :staff) }
+    let!(:record) { create(:staff_unavailability, user: owner, title: "Old") }
+    let(:dialog) { { "Accept" => "text/vnd.turbo-stream.html" } }
+    let(:refusal) { "The person of an unavailability cannot be changed, so nothing was saved." }
+
+    before { sign_in_as(:admin) }
+
+    def save(user_id, **options)
+      patch staff_unavailability_path(record, **options), params: payload(title: "New", user_id: user_id),
+        headers: dialog
+    end
+
+    it "cannot be changed to somebody else" do
+      save(other.id)
+
+      expect(flash[:alert]).to eq(refusal)
+      expect(response.body).to include('target="calendar_dialog_alert"')
+      expect(record.reload).to have_attributes(user_id: owner.id, title: "Old")
+    end
+
+    it "is kept when the dialog names that person, or nobody at all" do
+      [{ user_id: owner.id }, {}].each do |person|
+        patch staff_unavailability_path(record), params: payload(title: "New #{person.size}", **person), headers: dialog
+
+        expect(record.reload).to have_attributes(user_id: owner.id, title: "New #{person.size}")
+      end
+    end
+
+    it "is refused in French on a French page" do
+      save(other.id, locale: "fr")
+
+      expect(flash[:alert]).to eq("La personne d'une indisponibilité ne peut pas être changée : " \
+                                  "rien n'a été enregistré.")
+    end
+
+    it "cannot be changed by its owner either" do
+      log_in!(owner)
+
+      save(other.id)
+
+      expect(flash[:alert]).to eq(refusal)
+      expect(record.reload.user_id).to eq(owner.id)
+    end
+  end
+
   describe "auth",
     mutant_expression: [
       "Staff::UnavailabilitiesController#index",
@@ -354,7 +402,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
         it "a missing scope on a recurring record is also invalid" do
           patch staff_unavailability_path(series), params: payload(title: "Zzz")
-          expect(flash[:alert]).to eq("Invalid update scope.")
+          expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
         end
       end
     end
@@ -390,7 +438,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
 
       it "following ends the series with the day before the chosen start" do
-        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
+        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T14:00:00Z" }
         expect(flash[:notice]).to eq("This and following deleted.")
         expect(series.reload.recurrence_rule)
           .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z")
@@ -398,7 +446,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       it "following replaces an existing UNTIL" do
         series.update!(recurrence_rule: "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20271201T000000Z")
-        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
+        delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T14:00:00Z" }
         expect(series.reload.recurrence_rule).to include("UNTIL=20270315T035959Z")
         expect(series.recurrence_rule).not_to include("20271201")
       end
@@ -430,10 +478,10 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
 
       it "refuses a start_date that is not a time like a missing one and leaves the series as it was" do
-        { "single" => "a single occurrence", "following" => "following occurrences" }.each do |scope, words|
+        %w[single following].each do |scope|
           delete delete_with_scope_staff_unavailability_path(series), params: { scope: scope, start_date: "not a date" }
           expect(response).to redirect_to(staff_unavailabilities_path), scope
-          expect(flash[:alert]).to eq("Start date is required for deleting #{words}."), scope
+          expect(flash[:alert]).to eq("Start date is required."), scope
         end
         expect(series.reload.recurrence_rule).to eq(RULE)
       end
@@ -450,9 +498,9 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
       it "requires start_date for single/following and rejects unknown scopes" do
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "single" }
-        expect(flash[:alert]).to eq("Start date is required for deleting a single occurrence.")
+        expect(flash[:alert]).to eq("Start date is required.")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following" }
-        expect(flash[:alert]).to eq("Start date is required for deleting following occurrences.")
+        expect(flash[:alert]).to eq("Start date is required.")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "bogus" }
         expect(response).to redirect_to(staff_unavailabilities_path)
         expect(flash[:alert]).to eq("Invalid delete scope: bogus")
@@ -562,8 +610,8 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         StaffExternalUnavailability.create!(user: staff, ics_url: url)
         stub_ics(url, body: ics_document(uid: "e1", summary: "Dentist", start: 3.days.from_now, end: 3.days.from_now + 1.hour))
         get_feed
-        titles = response.parsed_body.map { |r| r["title"] }
-        expect(titles).to eq(["External - Dentist"])
+        titles = response.parsed_body.map { |r| [r["title"], r["extendedProps"]["title"]] }
+        expect(titles).to eq([["External - Dentist", "Dentist"]])
         expect(response.parsed_body.first["extendedProps"]["name"]).to eq("#{staff.name} External Unavailability")
         expect(response.parsed_body.first["extendedProps"]).not_to have_key("eventType")
       end

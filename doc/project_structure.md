@@ -47,7 +47,7 @@
 - Model: `/app/models/sub_space_booking.rb`
 - Views: `/app/views/sub_space_booking`
 - Controller: `/app/controllers/sub_space_booking_controller.rb`
-- Javascript: `/app/javascript/entrypoints/sub_space_booking.js`
+- Javascript: `/app/javascript/entrypoints/sub_space_booking.ts`
 
 - Note: We use [FullCalendar](https://fullcalendar.io/) for MakerRoom, Shifts, and Unavailabilities
 

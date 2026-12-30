@@ -8,8 +8,8 @@
  */
 
 export const ZONE = "America/Toronto";
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
 
 const wallFields = new Intl.DateTimeFormat("en-CA", {
   timeZone: ZONE,
@@ -60,14 +60,23 @@ export function wallFromString(value) {
   return Date.parse(`${value.slice(0, 19).padEnd(19, ":00")}Z`);
 }
 
+/* A time of day of a calendar's options ("07:00:00"), in milliseconds after
+midnight. */
+export const sinceMidnight = (time) => wallFromString(`1970-01-01T${time}`);
+
 /* The wall time in a datetime-local form field; an empty field is now. */
 export function wallOfField(value) {
   return value ? wallFromString(value) : instantToWall(Date.now());
 }
 
+/* A wall time as the calendar takes it ("2026-03-30T09:30:00"). */
+export function calendarValue(wallMs) {
+  return new Date(wallMs).toISOString().slice(0, 19);
+}
+
 /* A wall time as a datetime-local field value ("2026-03-30T09:30"). */
 export function fieldValue(wallMs) {
-  return new Date(wallMs).toISOString().slice(0, 16);
+  return calendarValue(wallMs).slice(0, 16);
 }
 
 /* A wall time as a date field value ("2026-03-30"). */
@@ -87,6 +96,12 @@ export function wallEnd(endStr, startWall) {
 /* The wall time at midnight starting the day of a wall time. */
 export function startOfDay(wallMs) {
   return wallMs - (wallMs % DAY_MS);
+}
+
+// The Sunday midnight of the week of a wall time.
+export function weekStart(wallMs) {
+  const midnight = startOfDay(wallMs);
+  return midnight - new Date(midnight).getUTCDay() * DAY_MS;
 }
 
 const hasOffset = (value) => /(Z|[+-]\d{2}:\d{2})$/.test(value);

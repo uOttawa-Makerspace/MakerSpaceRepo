@@ -28,7 +28,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#view_range_action?
       Admin::EventsController#parse_event_times
       Admin::EventsController#create Admin::EventsController#dialog_fields Admin::EventsController#event_params
-      Admin::EventsController#staff_ids Admin::EventsController#refusing_invalid
+      Admin::EventsController#staff_ids CalendarDialog#save_or_refuse
     ] do
     it "stores every field the dialog sends" do
       training = create(:training)
@@ -66,7 +66,7 @@ RSpec.describe "Admin events outcomes", type: :request do
       Admin::EventsController#parse_event_times
       Admin::EventsController#save_edit
       Admin::EventsController#update_this_occurrence
-      Admin::EventsController#update Admin::EventsController#keep_dialog_times? Admin::EventsController#dialog_fields
+      Admin::EventsController#update CalendarDialog#keep_dialog_times? Admin::EventsController#dialog_fields
     ] do
     let(:event) { event_at("Plain", Time.utc(2027, 4, 5, 14)) }
     let(:series) do
@@ -114,7 +114,7 @@ RSpec.describe "Admin events outcomes", type: :request do
 
     it "asks for a scope before changing a series" do
       patch admin_event_path(series), params: { event: event_attrs }
-      expect(flash[:alert]).to eq("Invalid update scope.")
+      expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
       expect(series.reload.title).to eq("Series")
     end
 
@@ -307,6 +307,15 @@ RSpec.describe "Admin events outcomes", type: :request do
       event_at("Empty rule", Time.utc(2027, 4, 7, 14)).update_column(:recurrence_rule, "")
       post copy_admin_events_path, params: form
       expect(copies.pluck(:title)).to eq(["Empty rule"])
+    end
+
+    it "copies the people in the order they were assigned, without an account that is deleted" do
+      first, deleted, last = create_list(:user, 3, :staff)
+      source = event_at("Staffed", Time.utc(2027, 4, 7, 14))
+      [last, deleted, first].each { |user| create(:event_assignment, event: source, user: user) }
+      deleted.update_columns(deleted: true)
+      post copy_admin_events_path, params: form
+      expect(copies.sole.event_assignments.order(:id).pluck(:user_id)).to eq([last.id, first.id])
     end
 
     it "gives the copied assignments their own creation time" do

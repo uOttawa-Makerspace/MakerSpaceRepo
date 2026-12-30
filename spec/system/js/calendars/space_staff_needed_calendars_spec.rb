@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The "Imported Calendars // Staff Needed Calendar" rows on the space edit page
-# (entrypoints/space_staff_needed_calendar.js).
+# (entrypoints/space_staff_needed_calendar.ts).
 
 RSpec.describe "Space settings: staff needed calendars", type: :system do
   let!(:space) { create(:space, name: "Calendar Lab") }

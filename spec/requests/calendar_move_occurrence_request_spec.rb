@@ -125,11 +125,12 @@ RSpec.describe "Changing one occurrence of a series",
     end
 
     describe "refusals" do
-      let(:gone) do
-        "That day is no longer part of the series, so nothing was changed. Refresh the page to see the current days."
+      let(:changed) do
+        "This page is no longer up to date, so nothing was changed. " \
+          "Refresh it to see the entry as it is now."
       end
 
-      def expect_refused(message = gone)
+      def expect_refused(message = changed)
         expect(flash[:alert]).to eq(message)
         expect(flash[:notice]).to be_nil
       end
@@ -151,11 +152,11 @@ RSpec.describe "Changing one occurrence of a series",
         expect(enqueued_jobs).to be_empty
       end
 
-      it "says in French that the day is gone" do
+      it "says in French that the page is out of date" do
         save_this("2027-03-09T15:00:00Z", at(2027, 3, 9, 10), at(2027, 3, 9, 11), locale: "fr")
 
-        expect_refused("Ce jour ne fait plus partie de la série ; rien n'a été modifié. " \
-                       "Actualisez la page pour voir les jours actuels.")
+        expect_refused("Cette page n'est plus à jour : rien n'a été changé. " \
+                       "Actualisez-la pour voir l'entrée telle qu'elle est maintenant.")
       end
 
       it "changes nothing when the occurrence was deleted meanwhile" do
@@ -182,7 +183,7 @@ RSpec.describe "Changing one occurrence of a series",
         2.times { save_this(at(2027, 3, 8, 10), at(2027, 3, 9, 10), at(2027, 3, 9, 11)) }
 
         # the first save's notice is still there, its redirect not having been followed
-        expect(flash[:alert]).to eq(gone)
+        expect(flash[:alert]).to eq(changed)
         expect(one_offs.size).to eq(1)
         expect(series.reload.recurrence_rule.scan("EXDATE").size).to eq(1)
       end
@@ -207,7 +208,7 @@ RSpec.describe "Changing one occurrence of a series",
     let(:path) { admin_event_path(series) }
     let(:fields_key) { :event }
     let(:fields) { { event_type: "meeting", title: "Moved", space_id: space.id } }
-    let(:saved_notice) { "This event occurrence updated successfully." }
+    let(:saved_notice) { I18n.t("admin_events.occurrence_now_draft") }
 
     before { post login_authentication_path, params: { username_email: admin.username, password: "asa32A353#" } }
 

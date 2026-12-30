@@ -20,6 +20,11 @@ vi.mock("../../../app/javascript/src/tom_select.js", async (importOriginal) => {
   return { ...original, newTomSelect: vi.fn(original.newTomSelect) };
 });
 
+const toasts = [];
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message) => toasts.push(message),
+}));
+
 const RITA = { id: 1, name: "Rita Requester" };
 const BOB = { id: 2, name: "Bob Brown" };
 
@@ -42,7 +47,7 @@ function type(text) {
 
 // answers a pending fetch by its query
 function answer(query, people, { ok = true } = {}) {
-  pending[query]({ ok, json: async () => people });
+  pending[query]({ ok, text: async () => JSON.stringify(people) });
 }
 
 async function settle() {
@@ -52,6 +57,7 @@ async function settle() {
 beforeEach(async () => {
   vi.useFakeTimers();
   pending = {};
+  toasts.length = 0;
   global.fetch = vi.fn(
     (url) =>
       new Promise((resolve) => {
@@ -207,7 +213,7 @@ describe("admin user picker", () => {
     type("abc");
     await settle();
     global.fetch.mockRejectedValueOnce(new Error("offline"));
-    pending.abc({ ok: false, json: async () => [] });
+    pending.abc({ ok: false, text: async () => "" });
     await settle();
     type("ab");
     await settle();
@@ -216,12 +222,14 @@ describe("admin user picker", () => {
     expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("lists nothing from an error response", async () => {
+  it("lists nothing from an error response, and says so", async () => {
+    document.documentElement.dataset.requestFailed = "It failed";
     type("rit");
     await settle();
     answer("rit", [RITA], { ok: false });
     await settle();
     expect(names()).toEqual([]);
+    expect(toasts).toEqual(["It failed"]);
   });
 
   it("lists nothing under an emptied box after a selection and reopen", async () => {

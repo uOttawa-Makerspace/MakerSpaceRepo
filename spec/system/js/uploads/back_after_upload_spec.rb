@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# A form that uploads its files, shown again by Back (app/javascript/src/direct_uploads.js).
+# A form that uploads its files, shown again by Back (app/javascript/src/direct_uploads.ts).
 RSpec.describe "Back to a form that uploaded", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }
 

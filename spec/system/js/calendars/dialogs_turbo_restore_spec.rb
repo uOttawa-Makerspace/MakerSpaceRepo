@@ -31,6 +31,7 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
     wait_for_admin_calendar_scripts
     click_button "+ Add Event"
     expect(page).to have_css("#eventModal[data-shown='true']")
+    select "Unavailability", from: "event_type_select"
     type_title
 
     leave_and_restore(admin_calendar_index_path)
@@ -38,6 +39,8 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
     expect_closed_and_unlocked("#eventModal")
     expect(page).to have_no_css("#eventModal[data-shown]", visible: :all)
     expect(page).to have_no_css("#eventModal .ts-wrapper", visible: :all)
+    expect(page).to have_css("#staff_select[multiple]", visible: :all)
+    expect(page).to have_no_css("[name='shown_staff[]']", visible: :all)
     expect(find_by_id("title", visible: :all).value).to eq("")
   end
 

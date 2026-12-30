@@ -366,7 +366,7 @@ describe("the answer to a save", () => {
 });
 
 describe("each Turbo visit", () => {
-  // The shown format and the locale now come from the page's language (page_locale.js).
+  // The shown format and the locale now come from the page's language (page_locale.ts).
   const DATE_TIME = { enableTime: true, time_24hr: true, altInput: true };
 
   it("sets up the pickers with their options", async () => {

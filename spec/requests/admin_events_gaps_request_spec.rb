@@ -101,7 +101,7 @@ RSpec.describe "Admin events gaps",
       Admin::EventsController#dialog_fields
       Admin::EventsController#event_params
       Admin::EventsController#staff_ids
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#save_or_refuse
     ] do
     before { log_in!(admin) }
 
@@ -181,10 +181,10 @@ RSpec.describe "Admin events gaps",
       Admin::EventsController#update
       Admin::EventsController#dialog_fields
       Admin::EventsController#event_params
-      Admin::EventsController#keep_dialog_times?
-      Admin::EventsController#series_rule
+      CalendarDialog#keep_dialog_times?
+      CalendarDialog#series_repeat
       Admin::EventsController#update_this_occurrence
-      Admin::EventsController#refusing_invalid
+      CalendarDialog#save_or_refuse
       Admin::EventsController#staff_ids
     ] do
     before { log_in!(admin) }
@@ -228,16 +228,17 @@ RSpec.describe "Admin events gaps",
       expect(event.reload.title).to eq("Keep")
     end
 
-    it "replaces the assignments with the submitted staff_select list" do
+    it "changes the assignments to the submitted staff_select list" do
       old_staff = create(:user, :staff)
       new_staff = create(:user, :staff)
       event = create(:event, space: space)
       create(:event_assignment, event: event, user: old_staff)
 
-      patch admin_event_path(event), params: { event: event_attrs, staff_select: [new_staff.id] }
+      patch admin_event_path(event),
+            params: { event: event_attrs, staff_select: [new_staff.id], shown_staff: ["", old_staff.id] }
       expect(event.reload.event_assignments.pluck(:user_id)).to eq([new_staff.id])
 
-      patch admin_event_path(event), params: { event: event_attrs }
+      patch admin_event_path(event), params: { event: event_attrs, shown_staff: ["", new_staff.id] }
       expect(event.reload.event_assignments).to be_empty
     end
 
@@ -326,7 +327,7 @@ RSpec.describe "Admin events gaps",
                                              title: "Moved occurrence") }
         end.to change(Event, :count).by(1)
 
-        expect(flash[:notice]).to eq("This event occurrence updated successfully.")
+        expect(flash[:notice]).to eq(I18n.t("admin_events.occurrence_now_draft"))
         expect(series.reload.recurrence_rule).to eq("#{series_rule}\nEXDATE:20250512T150000Z")
         replacement = Event.order(:id).last
         expect(replacement.title).to eq("Moved occurrence")
@@ -417,7 +418,7 @@ RSpec.describe "Admin events gaps",
 
       following.call("2025-06-02T15:00:00Z")
 
-      expect(flash[:notice]).to eq("This and following deleted.")
+      expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
       expect(series.reload.recurrence_rule).to eq(cut)
     end
 
@@ -652,18 +653,40 @@ RSpec.describe "Admin events gaps",
       expect(flash[:alert]).to start_with("No events were copied.")
     end
 
-    it "asks for valid dates when the range cannot be read" do
+    # One example for each: the alert of an earlier request is still readable after a later one.
+    { "a range that names no date" => ["garbage to nonsense", "2027-05-03"],
+      "a range of three dates" => ["2027-04-05 to 2027-04-06 to 2027-04-07", "2027-05-03"],
+      "a target that is no date" => ["2027-04-05 to 2027-04-11", "2027-13-45"] }.each do |what, (range, target)|
+      it "copies nothing and asks for valid dates for #{what}" do
+        create(:event, space: space, start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
+        fields = { space_id: space.id, source_range: range, target_date: target }
+
+        expect { post copy_admin_events_path, params: fields }.not_to change(Event, :count)
+        expect(flash[:alert]).to start_with("The events were not copied. Choose the dates")
+      end
+    end
+
+    it "asks for valid dates in French on a French page" do
       post copy_admin_events_path,
-           params: { space_id: space.id, source_range: "garbage to nonsense", target_date: "2027-05-03" }
-      expect(flash[:alert]).to start_with("The events were not copied. Choose the dates")
-      post copy_admin_events_path, params: { space_id: space.id, source_range: "2027-04-05", target_date: "2027-05-03" }
-      expect(flash[:alert]).to start_with("The events were not copied. Choose the dates")
-      post copy_admin_events_path,
-           params: { space_id: space.id, source_range: "2027-04-05 to 2027-04-11", target_date: "2027-13-45" }
-      expect(flash[:alert]).to start_with("The events were not copied. Choose the dates")
-      post copy_admin_events_path,
-           params: { space_id: space.id, source_range: "2027-04-05", target_date: "2027-05-03", locale: "fr" }
+           params: { space_id: space.id, source_range: "rien", target_date: "2027-05-03", locale: "fr" }
       expect(flash[:alert]).to start_with("Les événements n'ont pas été copiés.")
+    end
+
+    # What the date picker writes: one date for one day, and its page's own word between two dates.
+    { "one day" => ["2027-04-05", ["First day"]],
+      "a range written on a French page" => ["2027-04-05 au 2027-04-11", ["First day", "Second day"]] }
+        .each do |what, (range, titles)|
+      it "copies #{what}" do
+        create(:event, space: space, title: "First day",
+          start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
+        create(:event, space: space, title: "Second day",
+          start_time: Time.utc(2027, 4, 6, 14), end_time: Time.utc(2027, 4, 6, 15))
+
+        fields = { space_id: space.id, source_range: range, target_date: "2027-05-03" }
+
+        expect { post copy_admin_events_path, params: fields }.to change(Event, :count).by(titles.size)
+        expect(Event.where(draft: true).order(:start_time).pluck(:title)).to eq(titles)
+      end
     end
   end
 end

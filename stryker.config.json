@@ -6,10 +6,11 @@
     "pool": "forks"
   },
   "mutate": [
-    "app/javascript/**/*.js",
+    "app/javascript/**/*.{js,ts}",
+    "!app/javascript/**/*.d.ts",
     "!app/javascript/**/*.min.js",
-    "!app/javascript/controllers/index.js",
-    "!app/javascript/entrypoints/application.js"
+    "!app/javascript/controllers/index.{js,ts}",
+    "!app/javascript/entrypoints/application.{js,ts}"
   ],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

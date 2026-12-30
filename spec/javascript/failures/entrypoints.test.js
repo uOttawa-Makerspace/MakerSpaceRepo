@@ -29,7 +29,7 @@ beforeEach(async () => {
   vi.resetModules();
 });
 
-describe("certification file upload (users.js)", () => {
+describe("certification file upload (users)", () => {
   async function upload() {
     document.body.innerHTML = `
       <form id="cert_form" action="/users/1"></form>
@@ -68,7 +68,7 @@ describe("certification file upload (users.js)", () => {
   });
 });
 
-describe("learning module reorder (learning_modules.js)", () => {
+describe("learning module reorder (learning_modules)", () => {
   async function reorder() {
     document.body.innerHTML = `
       <input type="checkbox" data-order="m">
@@ -102,7 +102,7 @@ describe("learning module reorder (learning_modules.js)", () => {
   });
 });
 
-describe("FAQ reorder (faqs.js)", () => {
+describe("FAQ reorder (faqs)", () => {
   async function reorder() {
     document.body.innerHTML = `
       <input type="checkbox" id="reorderSwitch">
@@ -133,7 +133,7 @@ describe("FAQ reorder (faqs.js)", () => {
   });
 });
 
-describe("acquired badge text (generate_acquired_badge.js)", () => {
+describe("acquired badge text (generate_acquired_badge)", () => {
   async function load(fetchMock) {
     global.fetch = fetchMock;
     document.body.innerHTML = `
@@ -162,7 +162,7 @@ describe("acquired badge text (generate_acquired_badge.js)", () => {
   });
 });
 
-describe("volunteer request search (volunteer_task_requests.js)", () => {
+describe("volunteer request search (volunteer_task_requests)", () => {
   async function search(fetchMock) {
     vi.useFakeTimers();
     global.fetch = fetchMock;
@@ -237,7 +237,7 @@ describe("staff picker search (the new-staff picker preset)", () => {
   });
 });
 
-describe("copy buttons (clipboard.js)", () => {
+describe("copy buttons (clipboard)", () => {
   const clipboard = (writeText) =>
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -286,7 +286,7 @@ describe("copy buttons (clipboard.js)", () => {
   });
 });
 
-describe("SCORM commits (scorm_commit_service.js)", () => {
+describe("SCORM commits (scorm_commit_service)", () => {
   async function commit(xhr) {
     globalThis.XMLHttpRequest = class {
       open() {}

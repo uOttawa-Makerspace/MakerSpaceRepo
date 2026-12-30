@@ -66,7 +66,11 @@ RSpec.describe CalendarHelper, type: :helper do
 
       expect(english["hints"]).to eq("closeHint" => "Close", "timeHint" => "Time", "eventHint" => "Event", "navLinkHint" => "Go to $0")
       expect(english["daysButtonHints"]).to eq("prev" => "Previous days", "next" => "Next days")
-      expect(english["publishDrafts"]).to eq("timeGridWeek" => "Publish This Week's Drafts", "dayGridMonth" => "Publish This Month's Drafts")
+      expect(english["publishDrafts"]).to eq(
+        "timeGridWeek" => "Publish This Week's Drafts", "dayGridMonth" => "Publish This Month's Drafts",
+        "timeGridDay" => "Publish This Day's Drafts", "listWeek" => "Publish This Week's Drafts",
+        "staffWeek" => "Publish This Week's Drafts", "staffDay" => "Publish This Day's Drafts"
+      )
       expect(english).to include("showMyShiftsOnly" => "Show My Shifts Only", "hours" => "{hours} hrs", "book" => "Book")
     end
 

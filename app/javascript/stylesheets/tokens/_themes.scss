@@ -25,6 +25,8 @@
   --mr-color-warning-surface: var(--mr-yellow-837);
   --mr-color-surface-sunken: var(--mr-grey-759);
   --mr-color-border-control: var(--mr-grey-513);
+  --mr-color-event-share: 34%;
+  --mr-color-event-text: var(--mr-white);
 
   // Utility feeds: read by Bootstrap's .text-*, .bg-* and .border-primary utilities
   // (tokens/_utilities.scss). They are not general colours: do not use them in a rule.

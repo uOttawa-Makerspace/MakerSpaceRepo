@@ -145,7 +145,7 @@ No CI job needs the credentials key: the test environment uses the made-up crede
 
 The accessibility reports and failure screenshots are uploaded per shard (`axe-report-shard-N`, `capybara-failures-shard-N`). To run one shard locally, use `SPEC_SHARD=2/4 bin/parallel_rspec`; without `SPEC_SHARD` the script runs the whole suite as before. The status checks are named `test (shard 1/4)` to `test (shard 4/4)` and `coverage`; a branch rule that requires a check named `test` has to list these instead.
 
-Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that), and `yarn dup:js` runs jscpd on `app/javascript` with the settings in `.jscpd.json`.
+`yarn dup:js` runs jscpd on the scripts in `app/javascript` and `app/components` with the settings in `.jscpd.json`, and the `js` CI job fails when it finds a copied block (at least 50 tokens and 5 lines). Share the block: a function in `app/javascript/src`, or a Stimulus controller. For two blocks that look alike and must stay apart, put `// jscpd:ignore-start` and `// jscpd:ignore-end` around one of them, with the reason. `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that); it is a local report, not a CI check.
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 
@@ -176,6 +176,19 @@ When a recorded case is fixed, stylelint itself still passes and leaves the file
 ### JavaScript coverage
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.
+
+### TypeScript
+
+The scripts under `app/javascript` are moving from JavaScript to TypeScript one file at a time; both load side by side. Vite, Vitest and Stryker read `.ts` themselves. The tests under `spec/javascript` stay JavaScript.
+
+- `yarn typecheck:js` checks every `.ts` file with `strict` on and allows no error there (`tsconfig.strict.json`). The JavaScript files are checked as before, against `config/js-typecheck-baseline.txt`. A file leaves the baseline when it is renamed: fix its errors, then run `bin/js-typecheck --update`.
+- ESLint cannot read types without a parser the app does not have, so `eslint.config.mjs` blanks them out with Node's `stripTypeScriptTypes` first (Node prints that the function is experimental). Lines and columns stay as written. Autofix does not work on `.ts` files. Syntax that needs compiling (`enum`, `namespace` with code, constructor parameter properties) is refused, by ESLint and by `tsc` (`erasableSyntaxOnly`).
+- Import a type with `import type`. A field with no value is written with `declare` (`declare readonly nameTarget: HTMLInputElement;`): without it the class makes its own field, which hides what Stimulus defines for a target or a value.
+- A `.ts` controller extends `Controller` and declares its targets and values.
+- The binder `oncePerElement` returns takes what its callback takes: give the callback's parameter its type, and type whatever is passed to the binder to match (`querySelector<HTMLInputElement>(…)`).
+- No `any`. A suppressed error is `// @ts-expect-error` followed by the reason (`spec/config/typescript_spec.rb`).
+- Names a script's tag or an inline view script puts on the page are declared in `app/javascript/types/globals.d.ts`, packages without types in `app/javascript/types/vendor.d.ts`, events and elements that a package's own types leave out in `app/javascript/types/library_events.d.ts`.
+- Views and layouts load an entrypoint with `entry_script_tag 'name'`, which finds `name.ts` or `name.js`. An `import` needs no change when the imported file is renamed: Vite and `tsc` find `name.ts` for `./name.js` too.
 
 ### A stopped migration
 

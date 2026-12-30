@@ -1,0 +1,29 @@
+<%= tag.div(**html_attributes(class: "calendar-phone-head", data: frame_data)) do %>
+  <div class="calendar-phone-top">
+    <div class="calendar-phone-month">
+      <button type="button" class="calendar-phone-arrow" aria-label="<%= word(:previous_week) %>" data-action="calendar-phone-head#step" data-calendar-phone-head-weeks-param="-1"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+      <h2 class="calendar-phone-title" data-calendar-phone-head-target="month"></h2>
+      <button type="button" class="calendar-phone-arrow" aria-label="<%= word(:next_week) %>" data-action="calendar-phone-head#step" data-calendar-phone-head-weeks-param="1"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+    </div>
+    <%# they wrap together, so that neither is alone on a row while the other has room beside it %>
+    <div class="calendar-phone-buttons">
+      <button type="button" class="btn calendar-phone-today" hidden data-calendar-phone-head-target="todayButton" data-action="calendar-phone-head#toToday"><%= word(:today_button) %></button>
+      <%= content %>
+    </div>
+  </div>
+  <div class="calendar-phone-views btn-group d-flex" role="group" aria-label="<%= word(:views) %>">
+    <% @views.each do |view, name| %>
+      <button type="button" class="btn" aria-pressed="false" data-calendar-phone-head-target="view" data-action="calendar-phone-head#view" data-calendar-phone-head-view-param="<%= view %>"><%= word(name) %></button>
+    <% end %>
+  </div>
+  <div class="calendar-phone-week" role="group" aria-label="<%= word(:days) %>">
+    <% 7.times do %>
+      <button type="button" data-calendar-phone-head-target="day" data-action="calendar-phone-head#day">
+        <span class="calendar-phone-letter" aria-hidden="true"></span>
+        <span class="calendar-phone-number" aria-hidden="true"></span>
+        <span class="visually-hidden"></span>
+      </button>
+    <% end %>
+  </div>
+  <div class="visually-hidden" role="status" data-calendar-phone-head-target="announcement"></div>
+<% end %>

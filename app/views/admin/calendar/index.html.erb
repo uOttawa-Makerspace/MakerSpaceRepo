@@ -1,5 +1,5 @@
 <% provide(:title, t('admin.calendar')) %>
-<%= vite_javascript_tag 'calendar' %>
+<%= entry_script_tag 'calendar' %>
 
 <div class="my-4">
     <h1><%= t('admin.calendar_page.heading') %></h1>
@@ -14,20 +14,58 @@
         </div>
     <% end %>
 </div>
-<div id="admin_calendar" <%= tag.attributes(data: {
+<% if flash[:look_refused] %>
+    <%# the focus brings the reason into the window, however short; the calendar then stays there (stay) %>
+    <div tabindex="-1" autofocus>
+        <%= render AlertComponent.new(kind: :danger, role: "alert", class: "mb-3 d-print-none", data: { new_look_refused: true }) do %>
+            <%= flash[:look_refused] %>
+        <% end %>
+    </div>
+<% end %>
+<%# no line without a space: there is no calendar to change then %>
+<% if @space_id && @look.choosable? %>
+    <%= render "new_look_line", on: @new_look, ends_on: @look.ends_on %>
+<% end %>
+<%# The new look, for those who have it on (NewLook); without it the element is as before. %>
+<div id="admin_calendar" <%= tag.attributes(class: ("new-look" if @new_look), data: {
     controller: "admin-calendar",
+    admin_calendar_new_look_value: (true if @new_look),
+    admin_calendar_staff_value: @staff_rows,
+    admin_calendar_stay_value: (true if flash[:look_refused]),
+    action: ("away-list:pick->admin-calendar#openAway" if @new_look),
     admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
     admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
     admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id),
+    admin_calendar_elsewhere_url_value: (events_elsewhere_json_admin_calendar_index_path(id: @space_id) if @new_look),
     admin_calendar_drafts_url_value: drafts_admin_events_path(id: @space_id)
   }) if @space_id %>>
-<%= render CalendarComponent.new(controller: "admin-calendar", id: "calendar", drawable: @spaces.any?) do |frame| %>
+<%# the head of a phone is for those with the new look: the old one stays as it is at every width %>
+<% phone = @new_look && @space_id.present? %>
+<%= render CalendarComponent.new(controller: "admin-calendar", id: "calendar", drawable: @spaces.any?, phone_views: (CalendarPhoneHeadComponent::VIEWS.merge("staffDay" => :staff) if phone)) do |frame| %>
+    <% if phone %>
+        <% frame.with_phone_action do %>
+            <button type="button" class="btn calendar-phone-action" data-calendar-phone-action disabled aria-label="<%= t('admin.calendar_page.add_event') %>" data-action="admin-calendar#addOnPhone">
+                <%= t("calendar_phone_head.add") %>
+            </button>
+        <% end %>
+    <% end %>
     <% frame.with_sidebar do %>
         <div id="checkbox_container">
-            <button type="button" id="addEventButton" class="btn btn-outline-primary my-2 w-100" disabled data-bs-toggle="modal" data-bs-target="#eventModal">
+            <button type="button" id="addEventButton" class="btn btn-outline-primary my-2 w-100 calendar-wide-only" disabled data-bs-toggle="modal" data-bs-target="#eventModal">
                 <%= t("admin.calendar_page.add_event") %>
             </button>
             <div id="staff_load_error" class="alert alert-danger d-none" role="alert"><%= t("admin.calendar_staff_load_error") %></div>
+            <%# On a phone the filters and drafts are behind one button, closed as the page opens. %>
+            <% if phone %>
+                <button type="button" class="btn btn-outline-secondary w-100 d-md-none calendar-phone-filters" data-bs-toggle="collapse" data-bs-target="#calendar_filters" aria-expanded="false" aria-controls="calendar_filters">
+                    <%= t("admin.calendar_page.people_and_filters", count: @sidebar_staff.size + @event_types.size + @imported_calendars.size) %>
+                    <span class="calendar-phone-filters-sign text-warning-emphasis">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                        <span class="visually-hidden"><%= t("admin.calendar_page.unreadable_among_filters") %></span>
+                    </span>
+                </button>
+            <% end %>
+            <div <%= tag.attributes(id: "calendar_filters", class: ("collapse d-md-block" if phone)) %>>
             <%= render "sidebar" if @space_id %>
             <div class="my-4">
                 <%= form_with url: "/admin/events/publish", method: :patch, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
@@ -57,6 +95,7 @@
                 <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#copyEventsModal">
                     <%= t("admin.calendar_page.copy_events") %>
                 </button>
+            </div>
             </div>
         </div>
     <% end %>

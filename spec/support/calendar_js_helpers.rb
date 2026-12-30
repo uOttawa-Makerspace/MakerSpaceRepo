@@ -41,6 +41,36 @@ module CalendarJsHelpers
     page.find(".fc-event", text: title, visible: :all)
   end
 
+  # Opens the page again in a theme ("light" or "dark").
+  def reload_in_theme(theme)
+    page.driver.browser.manage.add_cookie(name: "theme", value: theme, path: "/")
+    page.refresh
+    expect(page).to have_css("html[data-bs-theme='#{theme}']")
+  end
+
+  # The contrast of a text with each colour of the fill behind it (WCAG 1.4.3): `filled` is the element with the
+  # fill, `text` the selector of the text in it.
+  def contrasts(filled, text)
+    filled.evaluate_script(<<~'JS', text)
+      (() => {
+        const channels = (text) => [...text.matchAll(/(rgb|color\(srgb)[( ]([^)]*)\)/g)].map(([, kind, parts]) =>
+          parts.split(/[ ,]+/).slice(0, 3).map((part) => Number(part) / (kind === "rgb" ? 255 : 1)));
+        const light = (colour) => {
+          const [r, g, b] = colour.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(this);
+        const fills = channels(style.backgroundImage === "none" ? style.backgroundColor : style.backgroundImage);
+        if (!fills.length) throw new Error(`no fill on ${this.className}`);
+        const [ink] = channels(getComputedStyle(this.querySelector(arguments[0])).color);
+        return fills.map((fill) => {
+          const [low, high] = [light(ink), light(fill)].sort((a, b) => a - b);
+          return (high + 0.05) / (low + 0.05);
+        });
+      })()
+    JS
+  end
+
   # The value a datetime-local field shows for an instant: its Toronto wall
   # clock, as YYYY-MM-DDTHH:MM.
   def toronto_field(time)

@@ -2,7 +2,13 @@ import { Controller } from "@hotwired/stimulus";
 import { Collapse, Modal } from "bootstrap";
 import { RRule } from "rrule";
 
-import { storedRule } from "../src/recurrence.js";
+import { markWrong, offerScope, sendOnce } from "../src/calendar_dialog.js";
+import {
+  newRepeatEndsBeforeStart,
+  repeatShown,
+  storedRule,
+  weeklyWithoutDay,
+} from "../src/recurrence.js";
 import {
   fieldValue,
   instantToWall,
@@ -26,6 +32,13 @@ function showIf(element, shown, display = "block") {
   element.style.display = shown ? display : "none";
 }
 
+// Whether a delete form is offered for the entry: "readable-series" only for a
+// repeat that can be read, "any-series" also for one that cannot.
+function isOffered({ dataset }, { series, unreadableSeries }) {
+  if (dataset.offeredFor === "readable-series") return Boolean(series);
+  return Boolean(series || unreadableSeries);
+}
+
 // Stimulus defines the target accessors at runtime; this tells the type checker.
 const TypedController = /** @type {new () => Controller<HTMLElement> & {
   exitMessageValue: string,
@@ -36,6 +49,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   frequencyTarget: HTMLSelectElement,
   optionsTarget: HTMLElement,
   untilTarget: HTMLInputElement,
+  untilErrorTarget: HTMLElement,
   weeklyOptionsTarget: HTMLElement,
   dayCheckboxTargets: HTMLInputElement[],
   dayFreqErrorTarget: HTMLElement,
@@ -56,6 +70,9 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   deleteFormTargets: HTMLFormElement[],
   occurrenceStartTargets: HTMLInputElement[],
   keepTimesTarget: HTMLInputElement,
+  keepRepeatTarget: HTMLInputElement,
+  scopeChoiceTargets: HTMLInputElement[],
+  refusalTarget: HTMLElement,
 }} */ (/** @type {unknown} */ (Controller));
 
 // The unavailability dialog (add and edit): opens in add, edit or range mode,
@@ -74,6 +91,7 @@ export default class extends TypedController {
     "frequency",
     "options",
     "until",
+    "untilError",
     "weeklyOptions",
     "dayCheckbox",
     "dayFreqError",
@@ -94,7 +112,14 @@ export default class extends TypedController {
     "deleteForm",
     "occurrenceStart",
     "keepTimes",
+    "keepRepeat",
+    "scopeChoice",
+    "refusal",
   ];
+
+  connect() {
+    sendOnce(this.element);
+  }
 
   // ---------------------------------------
   // Opening the dialog
@@ -104,6 +129,8 @@ export default class extends TypedController {
   openForAdd({ returnFocusTo = null } = {}) {
     this.returnFocusTo = returnFocusTo;
     this.filledTimes = null;
+    this.filledRepeat = null;
+    offerScope(this.scopeChoiceTargets, false);
     this.formTarget.action = COLLECTION_PATH;
     this.methodFieldTarget.disabled = true;
 
@@ -128,6 +155,7 @@ export default class extends TypedController {
   // sent of its repeat.
   openForEdit(entry) {
     const repeats = Boolean(entry.series);
+    this.filledRepeat = null;
 
     this.modal.show();
     this.pointFormAt(entry.id);
@@ -135,11 +163,19 @@ export default class extends TypedController {
     this.filledTimes = this.timesShown();
     this.titleFieldTarget.value = entry.title;
     this.descriptionFieldTarget.value = entry.description;
-    if (repeats) this.restoreSeries(entry.series);
+    if (repeats) {
+      this.restoreSeries(entry.series);
+      this.filledRepeat = repeatShown(this.repeatFields);
+    }
 
     this.labelTarget.textContent = "Edit Unavailability";
     this.saveButtonTarget.value = "Update";
     this.placeSaveButton(repeats);
+    // an unreadable repeat keeps its choice, and so the answer about its rule
+    offerScope(
+      this.scopeChoiceTargets,
+      Boolean(entry.series || entry.unreadableSeries),
+    );
     this.showDeleteChoices(entry);
   }
 
@@ -189,13 +225,12 @@ export default class extends TypedController {
   }
 
   showDeleteChoices(entry) {
-    const repeats = Boolean(entry.series);
     const id = encodeURIComponent(entry.id);
     const path = `${COLLECTION_PATH}/${id}/delete_with_scope`;
     this.deleteFormTargets.forEach((form) => {
       form.action = path;
-      // Only a repeating entry can be deleted from here on or as a series
-      if (form.dataset.repeatingOnly) showIf(form, repeats);
+      // the form for one day is offered for every entry
+      if (form.dataset.offeredFor) showIf(form, isOffered(form, entry));
     });
     showIf(this.deleteChoicesTarget, true, "flex");
 
@@ -210,12 +245,27 @@ export default class extends TypedController {
   // Form events
   // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
-  validateTimeRange() {
-    const valid =
+  validateSchedule() {
+    const timesValid =
       wallOfField(this.startTimeTarget.value) <
       wallOfField(this.endTimeTarget.value);
-    this.timeErrorTarget.classList.toggle("d-none", valid);
-    this.enableSave(valid);
+    this.timeErrorTarget.classList.toggle("d-none", timesValid);
+    const untilWrong = newRepeatEndsBeforeStart(
+      this.repeatFields,
+      wallOfField(this.startTimeTarget.value),
+      this.filledRepeat,
+    );
+    markWrong(this.untilTarget, this.untilErrorTarget, untilWrong);
+    this.enableSave(timesValid && !untilWrong);
+  }
+
+  // The repeat fields, as recurrence.js reads them.
+  get repeatFields() {
+    return {
+      frequency: this.frequencyTarget,
+      days: this.dayCheckboxTargets,
+      until: this.untilTarget,
+    };
   }
 
   enableSave(on) {
@@ -225,12 +275,14 @@ export default class extends TypedController {
 
   startChanged() {
     if (this.allDayTarget.checked) this.snapToAllDay();
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   snapToAllDay() {
     this.fillWholeDay(wallOfField(this.startTimeTarget.value));
-    if (this.weekly) this.tickOnly(this.startWeekday);
+    if (!this.weekly) return;
+    this.tickOnly(this.startWeekday);
+    this.dayFreqErrorTarget.classList.add("d-none");
   }
 
   // The whole Toronto day of a wall time, with the end locked.
@@ -249,7 +301,7 @@ export default class extends TypedController {
       const start = wallToInstant(wallOfField(this.startTimeTarget.value));
       this.endTimeTarget.value = fieldValue(instantToWall(start + HOUR_MS));
     }
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   frequencyChanged() {
@@ -258,6 +310,7 @@ export default class extends TypedController {
     this.dayFreqErrorTarget.classList.add("d-none");
     // A weekly repeat starts on the weekday of the start
     this.tickOnly(this.weekly ? this.startWeekday : null);
+    this.validateSchedule();
   }
 
   get weekly() {
@@ -276,9 +329,13 @@ export default class extends TypedController {
     });
   }
 
-  warnWithoutWeekday() {
-    const none = this.dayCheckboxTargets.every((checkbox) => !checkbox.checked);
-    this.dayFreqErrorTarget.classList.toggle("d-none", !none);
+  // After the repeat's end or days changed.
+  repeatChanged() {
+    this.dayFreqErrorTarget.classList.toggle(
+      "d-none",
+      !weeklyWithoutDay(this.repeatFields),
+    );
+    this.validateSchedule();
   }
 
   // A click inside the update menu must not close the dropdown.
@@ -297,10 +354,12 @@ export default class extends TypedController {
 
   reset() {
     this.formTarget.reset();
-    this.element.querySelector("#calendar_dialog_alert").replaceChildren();
+    this.refusalTarget.replaceChildren();
     this.allDayTarget.checked = false;
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");
+    markWrong(this.untilTarget, this.untilErrorTarget, false);
+    this.dayFreqErrorTarget.classList.add("d-none");
     this.enableSave(true);
     // close the recurrence options
     showIf(this.optionsTarget, false);
@@ -322,7 +381,7 @@ export default class extends TypedController {
       this.endTimeTarget.value = fieldValue(nextHour + HOUR_MS);
     }
 
-    this.validateTimeRange();
+    this.validateSchedule();
   }
 
   // Before form submission, send the instants of the Toronto times
@@ -331,6 +390,8 @@ export default class extends TypedController {
     // "update all" keeps the series' own times unless they were changed here:
     // the field ("1") is sent only while the times are as they were filled
     this.keepTimesTarget.disabled = this.timesShown() !== this.filledTimes;
+    this.keepRepeatTarget.disabled =
+      repeatShown(this.repeatFields) !== this.filledRepeat;
 
     this.utcStartTarget.value = isoOfField(this.startTimeTarget.value);
     this.utcEndTarget.value = isoOfField(this.endTimeTarget.value);

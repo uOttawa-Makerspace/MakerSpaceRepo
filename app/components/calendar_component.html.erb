@@ -1,5 +1,10 @@
 <%= tag.div(**html_attributes(class: "calendar-frame")) do %>
   <%= tag.div(id: "#{@id}_container", hidden: true, data: target("container")) do %>
+    <% if @phone_views %>
+      <%= render CalendarPhoneHeadComponent.new(controller: @controller, views: @phone_views) do %>
+        <%= phone_action %>
+      <% end %>
+    <% end %>
     <%= above %>
     <%= tag.div(class: ("row" if sidebar?)) do %>
       <% if sidebar? %>

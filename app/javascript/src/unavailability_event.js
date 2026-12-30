@@ -4,9 +4,10 @@
 // What the dialog needs to edit an occurrence: the record id, title,
 // description, all-day flag, the calendar's start and end strings (Toronto
 // time), the occurrence's start instant as the server sent it, and what the
-// server sent of the series' repeat (null for a single entry).
+// server sent of the series' repeat (null for a single entry, and for a repeat
+// that cannot be read, which `unreadableSeries` tells apart).
 export function editableUnavailability(event) {
-  const { recordId, description, occurrenceStart, series } =
+  const { recordId, description, occurrenceStart, series, unreadableSeries } =
     event.extendedProps;
   return {
     id: recordId,
@@ -17,5 +18,6 @@ export function editableUnavailability(event) {
     endStr: event.endStr,
     occurrenceStart,
     series: series || null,
+    unreadableSeries,
   };
 }

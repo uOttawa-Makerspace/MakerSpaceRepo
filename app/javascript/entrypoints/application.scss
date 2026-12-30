@@ -215,29 +215,9 @@ div.ts-control span.item {
   display: unset;
 }
 
-// The pointer that joins a header navbar dropdown to the expanded bar (from 1200px). Only the
-// header navbars: a dropdown on the page opens just under its button, and a pointer drawn 1rem
-// above its menu would cover the button's label.
-$dropdown-connection-size: 1rem;
-.navbar .dropdown-menu:before {
-  @extend .d-none;
-  @extend .d-xl-block;
-  content: "";
-  display: block;
-  border-left: $dropdown-connection-size solid transparent;
-  border-right: $dropdown-connection-size solid transparent;
-  border-bottom: $dropdown-connection-size solid;
-  border-bottom-color: var(--bs-dropdown-bg);
-  position: absolute;
-  top: -$dropdown-connection-size;
-  left: 10%;
-}
-
 .dropdown-menu {
-  border-top-color: var(--bs-dropdown-bg);
   border-radius: 4px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  padding-bottom: 0;
 }
 
 .nav-item.dropdown .dropdown-toggle-split {
@@ -652,6 +632,11 @@ trix-toolbar .trix-button-group--file-tools {
 // =============================================================================
 @import "../stylesheets/calendar_frame";
 @import "../stylesheets/calendar_pages";
+@import "../stylesheets/calendar_new_look";
+@import "../stylesheets/calendar_staff_view";
+@import "../stylesheets/calendar_phone";
+@import "../stylesheets/new_look_switch";
+@import "../stylesheets/switch";
 @import "../stylesheets/carousel";
 @import "../stylesheets/header";
 @import "../stylesheets/footer";

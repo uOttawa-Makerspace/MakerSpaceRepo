@@ -7,7 +7,7 @@
     <%# Vite Core %>
     <%= vite_client_tag %>
     <%= render 'layouts/head_assets' %>
-    <%= vite_javascript_tag controller_name if Rails.root.join("app/javascript/entrypoints/#{controller_name}.js").exist? %>
+    <%= entry_script_tag controller_name if entry_script(controller_name) %>
 
     <%= csrf_meta_tags %>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">

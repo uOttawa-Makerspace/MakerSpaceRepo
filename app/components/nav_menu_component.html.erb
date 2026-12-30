@@ -1,0 +1,10 @@
+<%= tag.li(**html_attributes(class: "nav-item dropdown")) do %>
+  <%= tag.a(**toggle_attributes) do %>
+    <%= picture? ? picture : label %>
+  <% end %>
+  <div class="<%= menu_classes %>" aria-labelledby="<%= id %>">
+    <% items.each do |item| %>
+      <%= item %>
+    <% end %>
+  </div>
+<% end %>

@@ -1,6 +1,7 @@
 import { RRule } from "rrule";
 
 import {
+  dateValue,
   endOfDateInstant,
   instantToWall,
   wallToInstant,
@@ -16,6 +17,49 @@ import {
 function stampOf(wallMs) {
   return new Date(wallMs).toISOString().replace(/[-:]|\.\d+Z/g, "");
 }
+
+/*
+ * The repeat fields of a dialog as they stand; saving compares them with how
+ * they were filled, so "update all" keeps the stored repeat unless they were
+ * changed. `fields` are the dialog's own: the frequency, the weekday boxes and
+ * the end date.
+ */
+export const repeatShown = ({ frequency, days, until }) =>
+  [
+    frequency.value,
+    days.filter((day) => day.checked).map((day) => day.value),
+    until.value,
+  ].join("|");
+
+// A weekly repeat needs a day.
+export const weeklyWithoutDay = ({ frequency, days }) =>
+  frequency.value === "WEEKLY" && days.every((day) => !day.checked);
+
+// Whether a date field is empty or its year is whole: typing one passes through
+// 0002, 0020 and 0202.
+export const yearWritten = (date) => date === "" || date >= "1000";
+
+// A year still being typed is not judged; the same year in a field that was left
+// is.
+const beingTyped = (field) =>
+  field.matches(":focus") && !yearWritten(field.value);
+
+/*
+ * Whether a new repeat ends before its first day, the day of the start. A
+ * series being edited (`filled`) may end before the day opened: only the
+ * server knows its first day. A year still being typed is not judged yet: the
+ * dialog asks again when the field is left.
+ */
+export const newRepeatEndsBeforeStart = (
+  { frequency, until },
+  startWall,
+  filled,
+) =>
+  !filled &&
+  frequency.value !== "" &&
+  until.value !== "" &&
+  !beingTyped(until) &&
+  until.value < dateValue(startWall);
 
 /*
  * A repeat rule as it is stored: the start as Toronto wall-clock time

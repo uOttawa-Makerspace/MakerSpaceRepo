@@ -1,4 +1,6 @@
-.fc-timegrid-col-events {
+// Room beside the events of a day, to choose a time there. The new look of a
+// calendar gives its events the whole day.
+.fc-timegrid-col-events:not(:where(.new-look *)) {
   width: 75%;
   margin-left: auto !important;
   margin-right: auto !important;

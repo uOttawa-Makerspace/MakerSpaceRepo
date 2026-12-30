@@ -33,6 +33,19 @@ RSpec.describe "Calendar times whatever the server process zone",
   let(:series_rule_as_written) { "DTSTART;TZID=America/Toronto:20270303T100000\nRRULE:FREQ=WEEKLY;BYDAY=WE" }
   let(:series_start) { Time.utc(2027, 3, 3, 15) }
 
+  # A weekly series with an occurrence at the instant's Toronto wall time, begun the week before: its start, its rule as
+  # the dialog writes it and as the series edits write it again, and the occurrence the instant names (the first of the
+  # two 1:30s when the clocks go back). A cut is taken only at a day the series has.
+  def series_through(instant)
+    wall = Time.iso8601(instant).in_time_zone("America/Toronto")
+    occurrence = wall.time_zone.parse(wall.strftime("%F %T"))
+    start = occurrence - 1.week
+    repeat = "RRULE:FREQ=WEEKLY;BYDAY=#{start.strftime('%a').upcase[0, 2]}"
+    { start: start, rule: "DTSTART:#{start.utc.strftime('%Y%m%dT%H%M%SZ')}\n#{repeat}",
+      written: "DTSTART;TZID=America/Toronto:#{start.in_time_zone('America/Toronto').strftime('%Y%m%dT%H%M%S')}\n#{repeat}",
+      occurrence: occurrence.utc.iso8601 }
+  end
+
   zones.each do |zone, offset_on_17_march|
     context "with the server process in #{zone}" do
       around do |example|
@@ -66,19 +79,21 @@ RSpec.describe "Calendar times whatever the server process zone",
 
         cases["calendarStrings"].each do |c|
           it "excludes #{c['label']} by the instant the modal sends" do
-            series = create(:event, space: space, start_time: series_start, end_time: series_start + 1.hour,
-                                    recurrence_rule: series_rule)
+            weekly = series_through(c["instant"])
+            series = create(:event, space: space, start_time: weekly[:start], end_time: weekly[:start] + 1.hour,
+                                    recurrence_rule: weekly[:rule])
             delete delete_with_scope_admin_event_path(series), params: { scope: "single", start_date: c["instant"] }
-            expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written}\nEXDATE:#{stamp(c['instant'])}")
+            expect(series.reload.recurrence_rule).to eq("#{weekly[:written]}\nEXDATE:#{stamp(weekly[:occurrence])}")
           end
 
           it "ends the series with the day before #{c['label']}" do
-            series = create(:event, space: space, start_time: series_start, end_time: series_start + 1.hour,
-                                    recurrence_rule: series_rule)
+            weekly = series_through(c["instant"])
+            series = create(:event, space: space, start_time: weekly[:start], end_time: weekly[:start] + 1.hour,
+                                    recurrence_rule: weekly[:rule])
             delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: c["instant"] }
             day = Time.iso8601(c["instant"]).in_time_zone("America/Toronto").beginning_of_day
             until_stamp = (day - 1.second).utc.strftime("%Y%m%dT%H%M%SZ")
-            expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written};UNTIL=#{until_stamp}")
+            expect(series.reload.recurrence_rule).to eq("#{weekly[:written]};UNTIL=#{until_stamp}")
           end
         end
       end
@@ -101,19 +116,21 @@ RSpec.describe "Calendar times whatever the server process zone",
 
         cases["calendarStrings"].each do |c|
           it "excludes #{c['label']} by the instant the modal sends" do
-            series = create(:staff_unavailability, user: staff, start_time: series_start, end_time: series_start + 1.hour,
-                                                   recurrence_rule: series_rule)
+            weekly = series_through(c["instant"])
+            series = create(:staff_unavailability, user: staff, start_time: weekly[:start], end_time: weekly[:start] + 1.hour,
+                                                   recurrence_rule: weekly[:rule])
             delete delete_with_scope_staff_unavailability_path(series), params: { scope: "single", start_date: c["instant"] }
-            expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written}\nEXDATE:#{stamp(c['instant'])}")
+            expect(series.reload.recurrence_rule).to eq("#{weekly[:written]}\nEXDATE:#{stamp(weekly[:occurrence])}")
           end
 
           it "ends the series with the day before #{c['label']}" do
-            series = create(:staff_unavailability, user: staff, start_time: series_start, end_time: series_start + 1.hour,
-                                                   recurrence_rule: series_rule)
+            weekly = series_through(c["instant"])
+            series = create(:staff_unavailability, user: staff, start_time: weekly[:start], end_time: weekly[:start] + 1.hour,
+                                                   recurrence_rule: weekly[:rule])
             delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: c["instant"] }
             day = Time.iso8601(c["instant"]).in_time_zone("America/Toronto").beginning_of_day
             until_stamp = (day - 1.second).utc.strftime("%Y%m%dT%H%M%SZ")
-            expect(series.reload.recurrence_rule).to eq("#{series_rule_as_written};UNTIL=#{until_stamp}")
+            expect(series.reload.recurrence_rule).to eq("#{weekly[:written]};UNTIL=#{until_stamp}")
           end
         end
       end

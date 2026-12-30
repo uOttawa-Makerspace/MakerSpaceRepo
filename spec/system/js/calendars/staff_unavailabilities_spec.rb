@@ -49,6 +49,153 @@ RSpec.describe "Staff unavailabilities page", type: :system do
                                   recurrence_rule: "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T235959Z")
   end
 
+  describe "a second press on Save while the saved dialog fades" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+
+      sent = press_again_while_closing(find("#unavailabilityModal #save_button"), "#unavailabilityModal")
+
+      expect([sent, StaffUnavailability.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a second press on Save before the answer is drawn" do
+    it "sends nothing", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+
+      sent = press_again_before_the_answer_is_drawn(find("#unavailabilityModal #save_button"), "#unavailabilityModal")
+
+      expect([sent, StaffUnavailability.count]).to eq([1, 1])
+    end
+  end
+
+  describe "a repeat that ends before it starts" do
+    it "says so at the end date, holds Save back, and saves once the date is right", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+
+      find_field("Ends (Leave blank for never)").set(Date.new(2027, 3, 16))
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save", disabled: true)
+
+      find("#recurrence_until").set(Date.new(2027, 3, 17))
+      expect(page).to have_no_css("#until_error")
+      within("#unavailabilityModal") { click_button "Save" }
+      expect_flash("Unavailability created.")
+      expect(StaffUnavailability.sole.recurrence_rule).to include("UNTIL=20270318T035959Z")
+    end
+  end
+
+  describe "an entry opened as a single one, made a series before it was saved" do
+    it "refuses the save and leaves the series as it is", js: true, skip_bullet: true do
+      once = create(:staff_unavailability, user: staff, title: "Once", start_time: eastern.local(2027, 3, 17, 13),
+                                           end_time: eastern.local(2027, 3, 17, 15))
+      open_page
+      open_entry("Once")
+      rule = "DTSTART:20270317T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE"
+      once.update!(recurrence_rule: rule)
+
+      within("#unavailabilityModal") { click_button "Update" }
+
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger", text: I18n.t("calendar_dialog.entry_changed"))
+      expect(StaffUnavailability.sole.recurrence_rule).to eq(rule)
+    end
+  end
+
+  # The refusal takes room above the fields: the click that follows must still reach Save.
+  describe "the first press on Save after a refusal" do
+    it "saves", js: true, skip_bullet: true do
+      times = { start_time: eastern.local(2027, 3, 17, 13), end_time: eastern.local(2027, 3, 17, 15) }
+      once = create(:staff_unavailability, user: staff, title: "Once", **times)
+      open_page
+      open_entry("Once")
+      once.update_columns(times.transform_values { |time| time + 1.hour })
+      within("#unavailabilityModal") { click_button "Update" }
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      once.update_columns(times)
+      within("#unavailabilityModal") { click_button "Custom Values (Optional)" }
+      expect(page).to have_css("#customFieldsCollapse.show")
+
+      # typed without clearing the field, so that it changes only when the field is left
+      find("#title").send_keys(" more")
+      within("#unavailabilityModal") { click_button "Update" }
+
+      expect_saved_in_place
+      expect(once.reload.title).to eq("Once more")
+    end
+  end
+
+  # Both clicks of a double press land where Update was: nothing may move it in between.
+  describe "a double press on Update after a refusal" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "saves once and asks nothing at #{width} pixels", js: true, skip_bullet: true do
+        times = { start_time: eastern.local(2027, 3, 17, 13), end_time: eastern.local(2027, 3, 17, 15) }
+        once = create(:staff_unavailability, user: staff, title: "Once", **times)
+        open_page
+        open_entry("Once")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          once.update_columns(times.transform_values { |time| time + 1.hour })
+          within("#unavailabilityModal") { click_button "Update" }
+          expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+          once.update_columns(times)
+
+          asked, saves = double_press(find("#unavailabilityModal input[value='Update']"), "#unavailabilityModal")
+
+          expect([asked, saves]).to eq([0, 1])
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
+  describe "a repeat that is typed" do
+    it "is not called wrong before its year is whole", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+
+      ends.send_keys("03", "24", "2")
+      expect(ends.value).to start_with("0002")
+      expect(page).to have_no_css("#until_error")
+      ends.send_keys("0", "2", "7")
+
+      expect(ends.value).to eq("2027-03-24")
+      expect(page).to have_no_css("#until_error")
+    end
+
+    it "says so once the end date is left with a two-digit year", js: true, skip_bullet: true do
+      open_page
+      open_add_modal
+      fill_datetime("start_time_field", "2027-03-17T09:00")
+      fill_datetime("end_time_field", "2027-03-17T10:00")
+      select "Daily", from: "Repeats"
+      ends = find("#recurrence_until")
+      ends.send_keys("03", "24", "27")
+      expect(ends.value).to eq("0027-03-24")
+
+      find("#unavailabilityModal .modal-header").click
+
+      expect(page).to have_css("#until_error", text: "\"Ends\" is before the start.")
+      expect(page).to have_button("Save", disabled: true)
+    end
+  end
+
   describe "the calendar" do
     it "shows only the signed-in staff member's unavailabilities", js: true, skip_bullet: true do
       create(:staff_unavailability, user: staff, title: "Lecture",
@@ -355,6 +502,18 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_checked_field("all_day_checkbox")
       expect(page).to have_field("end_time_field", disabled: true)
     end
+
+    it "deletes an all-day entry: the day it names is the entry's own", js: true, skip_bullet: true do
+      lecture.update!(title: "Away", start_time: eastern.local(2027, 3, 17, 0), end_time: eastern.local(2027, 3, 18, 0))
+      open_page
+      find(".fc-daygrid-event", text: "Away", visible: :all).click
+
+      click_button "Delete"
+      click_button "This event"
+
+      expect_flash("Unavailability deleted.")
+      expect(StaffUnavailability.exists?(lecture.id)).to be(false)
+    end
   end
 
   describe "a repeating entry" do
@@ -405,6 +564,22 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(series.reload.title).to eq("Class (renamed)")
     end
 
+    it "keeps a day taken out after the dialog was opened, with 'Update all events'", js: true, skip_bullet: true do
+      series = create_series
+      open_page
+      open_entry("Class")
+      series.update!(recurrence_rule: "#{series.recurrence_rule}\nEXDATE:20270317T140000Z")
+      cut = series.recurrence_rule
+      open_custom_values
+      fill_in "title", with: "Class (renamed)"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      wait_until("the series to be renamed") { series.reload.title == "Class (renamed)" }
+      expect(series.recurrence_rule).to eq(cut)
+    end
+
     it "keeps a deleted day deleted when 'Update all events' renames a cut series", js: true, skip_bullet: true do
       series = create_series
       rule = ->(text) { RecurrenceRule.new(text, series.start_time) }
@@ -425,11 +600,12 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
     end
 
-    it "keeps a deleted day deleted when a series cut the old way is renamed", js: true, skip_bullet: true do
+    it "keeps the stored repeat of a series cut the old way when it is renamed", js: true, skip_bullet: true do
       series = create_series
       rule = RecurrenceRule.new(series.recurrence_rule, series.start_time)
       deleted = rule.without_occurrence(eastern.local(2027, 3, 17, 10))
       series.update!(recurrence_rule: deleted.sub(/UNTIL=[\dTZ]+/, "UNTIL=20270321T140000Z"))
+      cut = series.recurrence_rule
       open_page
       open_entry("Class")
       open_custom_values
@@ -439,7 +615,8 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Update"
 
       wait_until("expected: series.reload.title == \"Class (renamed)\"") { series.reload.title == "Class (renamed)" }
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(series.reload.recurrence_rule).to eq(cut)
+      expect(cut).to include("UNTIL=20270321T140000Z", "EXDATE:20270317T140000Z")
       expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
     end
 

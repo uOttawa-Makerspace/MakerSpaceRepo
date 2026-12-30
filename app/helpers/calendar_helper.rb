@@ -41,7 +41,7 @@ module CalendarHelper
   end
 
   # The data attribute of a calendar element: the calendar's words in the page's language, as JSON keyed by the
-  # names app/javascript/src/page_calendar.js reads.
+  # names app/javascript/src/page_calendar.ts reads.
   def calendar_texts_data
     { calendar_texts: t("calendar_texts").deep_transform_keys { |key| key.to_s.camelize(:lower) }.to_json }
   end

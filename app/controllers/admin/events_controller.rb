@@ -5,12 +5,14 @@ class Admin::EventsController < AdminAreaController
 
   # What destroying an event raises when it is refused or something else still refers to it.
   UNDELETABLE = [ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey].freeze
+  # A date as the pickers of the copy dialog write it, in every language.
+  ISO_DATE = /(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/
 
   before_action :parse_event_times, only: %i[create update]
   before_action :parse_view_range, if: :view_range_action?
 
   def create
-    created = refusing_invalid("failed_saves.event_create") do
+    created = save_or_refuse("failed_saves.event_create") do
       @event = Event.create_with_staff!(
         { **dialog_fields, space_id: event_params[:space_id], recurrence_rule: event_params[:recurrence_rule].presence,
           start_time: @start_time, end_time: @end_time, created_by_id: current_user.id }, staff_ids
@@ -24,25 +26,14 @@ class Admin::EventsController < AdminAreaController
 
   def update
     @event = Event.find(params[:id])
-    update_scope = @event.recurrence_rule.present? ? params[:update_scope] : "non-recurring"
-
-    case update_scope
-    when "non-recurring"
-      start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
-      save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
-                              recurrence_rule: event_params[:recurrence_rule].presence)
-    when "all"
-      start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
-      save_edit(start_time: start_time, end_time: end_time,
-                              recurrence_rule: series_rule.with_time_from(event_params[:recurrence_rule], at: start_time))
-    when "this" then update_this_occurrence
-    else dialog_done(alert: "Invalid update scope.")
-    end
+    update_by_scope(@event)
   end
 
   def delete_with_scope
     @event = Event.find(params[:id])
-    return remove_event("Event deleted.") if @event.recurrence_rule.blank?
+    if @event.recurrence_rule.blank?
+      return removing_opened_day { |opened| remove_event("Event deleted.", opened: opened) }
+    end
 
     case params[:scope]
     when "single" then shorten_event_series("This occurrence deleted.", :without_occurrence)
@@ -50,10 +41,6 @@ class Admin::EventsController < AdminAreaController
     when "all" then remove_event("Event series deleted.")
     else dialog_done(alert: "Invalid delete scope: #{params[:scope]}")
     end
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, "failed_saves.event_update"))
-  rescue *RecurringSeries::UNREADABLE_RULE
-    refuse_unreadable_series(@event, "failed_saves.event_update")
   end
 
   def json
@@ -98,7 +85,7 @@ class Admin::EventsController < AdminAreaController
   end
 
   def copy
-    source_range = params[:source_range]&.split(" to ")
+    source_range = params[:source_range]
     target_date = params[:target_date]
     space_id = params[:space_id]
 
@@ -168,9 +155,13 @@ class Admin::EventsController < AdminAreaController
     copied_count
   end
 
-  # The range start, range end and target date the user picked, or nil when one is not a date.
+  # The range start, range end and target date the user picked, or nil when one is not a date. The range is read for
+  # its dates, not for the word between them, which is the page's language's; a single date is a range of one day.
   def copy_dates(source_range, target_date)
-    dates = [source_range[0], source_range[1], target_date].map { |value| parse_copy_date(value) }
+    from, to, extra = source_range.to_s.scan(ISO_DATE)
+    return if extra
+
+    dates = [from, to || from, target_date].map { |value| parse_copy_date(value) }
     dates unless dates.any?(&:nil?)
   end
 
@@ -216,8 +207,22 @@ class Admin::EventsController < AdminAreaController
     nil
   end
 
-  def series_rule
-    RecurrenceRule.new(@event.recurrence_rule, @event.start_time)
+  def update_single_entry
+    return refuse_unreadable_start if unreadable_occurrence_start?
+    return refuse_changed_entry if series_page_repeat?(event_params[:recurrence_rule])
+
+    start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
+    save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
+              opened: opened_occurrence_start,
+              **series_repeat(@event, event_params[:recurrence_rule].presence, start_time))
+  end
+
+  def update_series
+    return refuse_unreadable_start if unreadable_occurrence_start?
+
+    start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
+    save_edit(start_time: start_time, end_time: end_time, opened: day_of_changed_times, series: true,
+              **series_repeat(@event, event_params[:recurrence_rule], start_time))
   end
 
   # Excludes the occurrence the dialog was opened on from the series and creates it as its own event.
@@ -226,7 +231,7 @@ class Admin::EventsController < AdminAreaController
 
     opened = opened_occurrence_start
     excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?, opened: opened)
-    return refuse_gone_occurrence unless excluded
+    return refuse_changed_entry unless excluded
 
     replacement = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
                             recurrence_rule: nil, created_by_id: current_user.id)
@@ -238,16 +243,19 @@ class Admin::EventsController < AdminAreaController
   # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
   def split_off(replacement, excluded, opened)
     replacement.validate!
-    split = nil
-    saved = refusing_invalid("failed_saves.event_update") do
-      split = @event.split_occurrence!(excluded, replacement, staff_ids, by: current_user, opened: opened)
+    return unless save_or_refuse("failed_saves.event_update") do
+      @event.split_occurrence!(excluded, replacement, staff_choice, by: current_user, opened: opened)
     end
-    return unless saved
-    return refuse_gone_occurrence unless split
 
-    @event.push_to_google_later
+    @event.sync_to_google_later
     replacement.push_to_google_later
-    dialog_done(notice: "This event occurrence updated successfully.")
+    dialog_done(notice: occurrence_saved_notice, reveal: !@event.draft)
+  end
+
+  # A day changed alone becomes an entry of its own, a draft. Taken from a published series it is gone for everyone
+  # else until it is published, which the answer says.
+  def occurrence_saved_notice
+    @event.draft ? "This event occurrence updated successfully." : t("admin_events.occurrence_now_draft")
   end
 
   # Copies one event (and its assignments) as a draft on the matching day of the target week, at the same wall
@@ -267,33 +275,26 @@ class Admin::EventsController < AdminAreaController
     new_event.google_calendar_id = nil
     new_event.updated_by = nil
     new_event.save!
-
-    event.event_assignments.each do |assignment|
-      new_event.event_assignments.create!(
-        assignment.attributes.except("id", "event_id", "created_at", "updated_at")
-      )
-    end
+    # `users` leaves out deleted accounts, who cannot be planned any more
+    new_event.assign_staff!(event.users.order("event_assignments.id").ids)
   end
 
   def shorten_event_series(notice, change)
-    unless shorten_series(@event, change, updated_by: current_user)
-      return dialog_done(alert: t("admin_events.start_date_required"))
+    shorten_series(@event, change, failed: "failed_saves.event_update", updated_by: current_user) do
+      @event.sync_to_google_later
+      dialog_done(notice: @event.destroyed? ? "Event series deleted." : notice)
     end
-
-    @event.push_to_google_later
-    dialog_done(notice: notice)
-  end
-
-  def remove_event(notice)
-    Event.remove_from_google_later(@event.destroy_for_google_removal!)
-    dialog_done(notice: notice)
   rescue *UNDELETABLE
     dialog_done(alert: t("errors.admin.events.not_deleted"))
   end
 
-  # Whether the dialog sent its time fields as it filled them from the clicked entry.
-  def keep_dialog_times?
-    params[:keep_series_times] == "1"
+  def remove_event(notice, opened: nil)
+    return refuse_changed_entry unless @event.destroy_from_dialog!(opened: opened)
+
+    @event.sync_to_google_later
+    dialog_done(notice: notice)
+  rescue *UNDELETABLE
+    dialog_done(alert: t("errors.admin.events.not_deleted"))
   end
 
   # The fields every save of the dialog writes; a blank title becomes the capitalized event type.
@@ -303,30 +304,28 @@ class Admin::EventsController < AdminAreaController
       course_name_id: event_params[:course_name] }
   end
 
-  # Updates the event with the dialog's fields and `changes`, then replaces its staff and pushes it to Google.
-  def save_edit(**changes)
-    saved = refusing_invalid("failed_saves.event_update") do
-      @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_ids)
+  # Updates the event with the dialog's fields and `changes`, and its staff, then pushes it to Google. `opened` and
+  # `series` as in Reschedulable#update_from_dialog!.
+  def save_edit(opened: nil, series: false, **changes)
+    attributes = { **dialog_fields, **changes, updated_by: current_user }
+    return unless save_or_refuse("failed_saves.event_update") do
+      @event.update_with_staff!(attributes, staff_choice, opened: opened, series: series)
     end
-    return unless saved
 
-    @event.push_to_google_later
+    @event.sync_to_google_later
     dialog_done(notice: "Event updated successfully.")
   end
 
-  def staff_ids
-    Array.wrap(params[:staff_select].presence)
+  def staff_ids = posted_ids(:staff_select)
+
+  # The staff picked, and whom the dialog showed as assigned (nil from a page that does not send it).
+  def staff_choice
+    Event::StaffChoice.new(chosen: staff_ids, shown: (posted_ids(:shown_staff) if params.key?(:shown_staff)))
   end
 
-  # Runs the write and returns true; when a record in it is refused, answers with the refusal (the text at `key`
-  # and the record's messages) and returns false. The write is all or none, so nothing was kept.
-  def refusing_invalid(key)
-    yield
-    true
-  rescue ActiveRecord::RecordInvalid => e
-    dialog_done(alert: validation_message(e.record, key))
-    false
-  end
+  # The user ids a field of the dialog posted. A blank one only says that the field was there. What does not start
+  # with a number becomes 0, nobody, whom a save refuses.
+  def posted_ids(field) = Array.wrap(params[field]).compact_blank.map { |id| id.to_s.to_i }
 
   def event_params
     params.require(:event).permit(

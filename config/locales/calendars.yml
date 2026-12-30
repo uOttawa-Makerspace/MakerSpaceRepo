@@ -1,4 +1,4 @@
-# The words of the calendars drawn by app/javascript/src/page_calendar.js, given to each calendar element as JSON
+# The words of the calendars drawn by app/javascript/src/page_calendar.ts, given to each calendar element as JSON
 # (CalendarHelper#calendar_texts_data, which turns the keys into the camelCase names the script reads).
 # "$0" is filled in by FullCalendar, "{hours}" by the admin calendar.
 en:
@@ -24,9 +24,17 @@ en:
     publish_drafts:
       time_grid_week: "Publish This Week's Drafts"
       day_grid_month: "Publish This Month's Drafts"
+      time_grid_day: "Publish This Day's Drafts"
+      list_week: "Publish This Week's Drafts"
+      staff_week: "Publish This Week's Drafts"
+      staff_day: "Publish This Day's Drafts"
     delete_drafts:
       time_grid_week: "Delete This Week's Drafts"
       day_grid_month: "Delete This Month's Drafts"
+      time_grid_day: "Delete This Day's Drafts"
+      list_week: "Delete This Week's Drafts"
+      staff_week: "Delete This Week's Drafts"
+      staff_day: "Delete This Day's Drafts"
     # What a drafts button asks in its menu; "%{count}" is filled in by the script.
     draft_question:
       publish:
@@ -44,15 +52,73 @@ en:
         other: "%{count} drafts are not on screen and are included."
       counting: "Counting drafts…"
       failed: "The drafts could not be counted. Close this menu and try again."
+    # The away bar of the admin calendar's week view; "%{...}" are filled in by the script.
+    away:
+      people:
+        one: "%{count} person away"
+        other: "%{count} people away"
+      count:
+        one: "%{count} away"
+        other: "%{count} away"
+      name: "%{people} on %{day}, %{start} to %{end}"
+      all_day_name: "%{count} on %{day}, all day"
+      heading: "Away, %{start} to %{end}"
+      heading_all_day: "Away all day"
+      all_day: "All day"
+      # The last line of a list; "%{names}" are those whose linked calendar could not be read.
+      not_counted:
+        one: "Not counted: %{names}, who has a linked calendar that cannot be read."
+        other: "Not counted: %{names}, who have linked calendars that cannot be read."
+    # On an event of the new look, where the names of its staff would be.
+    nobody_assigned: "Unassigned"
+    # The staff view of the new look: one row for each person.
+    staff_view:
+      button: "Staff"
+      column: "Staff member"
+      nobody: "Nobody assigned"
+      unlisted: "Not on the staff list"
+      free_week: "free all week"
+      free_day: "free all day"
+      free_weekdays: "free Monday to Friday"
+      away: "Away"
+      away_then: "away then"
+      draft: "draft"
+      assigned: "Assigned"
+      empty_free: "Empty means free"
+      empty_hidden: "Empty: nothing shown"
+      loading: "Loading…"
+      incomplete: "Some entries could not be loaded"
+      clash_key: "Away or in another space then"
+      empty_weekend: "Saturday and Sunday are empty and not shown."
+      elsewhere: "In another space"
+      elsewhere_then: "in another space then"
+      absences_hidden: "absences hidden"
+      events_hidden: "events hidden"
+      unreadable_repeat: "A repeating entry cannot be read, so some may be missing."
     # The status line, when a feed of a calendar page could not be loaded.
     load_failed:
       events: "Events could not be loaded. Try reloading the page."
       unavailabilities: "Unavailabilities could not be loaded. Try reloading the page."
       imported: "Imported calendars could not be loaded. Try reloading the page."
+      elsewhere: "Events in other spaces could not be loaded. Try reloading the page."
       shifts: "Your work schedule could not be loaded. Try reloading the page."
       calendar: "Your calendar could not be loaded. Try reloading the page."
     hours: "{hours} hrs"
     book: "Book"
+    away_entry: "Away"
+  # The head of a calendar on a phone (CalendarPhoneHeadComponent).
+  calendar_phone_head:
+    day: "Day"
+    list: "List"
+    staff: "Staff"
+    views: "View"
+    days: "Day of the week"
+    previous_week: "Previous week"
+    next_week: "Next week"
+    today: "today"
+    today_button: "Today"
+    add: "+ Add"
+    add_unavailability: "+ Add Unavailability"
 fr:
   calendar_texts:
     hints:
@@ -72,9 +138,17 @@ fr:
     publish_drafts:
       time_grid_week: "Publier les brouillons de cette semaine"
       day_grid_month: "Publier les brouillons de ce mois-ci"
+      time_grid_day: "Publier les brouillons de cette journée"
+      list_week: "Publier les brouillons de cette semaine"
+      staff_week: "Publier les brouillons de cette semaine"
+      staff_day: "Publier les brouillons de cette journée"
     delete_drafts:
       time_grid_week: "Supprimer les brouillons de cette semaine"
       day_grid_month: "Supprimer les brouillons de ce mois-ci"
+      time_grid_day: "Supprimer les brouillons de cette journée"
+      list_week: "Supprimer les brouillons de cette semaine"
+      staff_week: "Supprimer les brouillons de cette semaine"
+      staff_day: "Supprimer les brouillons de cette journée"
     draft_question:
       publish:
         ask:
@@ -91,11 +165,64 @@ fr:
         other: "%{count} brouillons ne sont pas à l'écran et seront inclus."
       counting: "Décompte des brouillons…"
       failed: "Impossible de compter les brouillons. Fermez ce menu et réessayez."
+    away:
+      people:
+        one: "%{count} personne absente"
+        other: "%{count} personnes absentes"
+      count:
+        one: "%{count} absence"
+        other: "%{count} absences"
+      name: "%{people} %{day}, de %{start} à %{end}"
+      all_day_name: "%{count} %{day}, toute la journée"
+      heading: "Absences, de %{start} à %{end}"
+      heading_all_day: "Absences toute la journée"
+      all_day: "Toute la journée"
+      not_counted:
+        one: "Hors décompte : %{names}, dont un calendrier lié ne peut pas être lu."
+        other: "Hors décompte : %{names}, dont des calendriers liés ne peuvent pas être lus."
+    nobody_assigned: "Non assigné"
+    staff_view:
+      button: "Personnel"
+      column: "Membre du personnel"
+      nobody: "Personne d'assigné"
+      unlisted: "Hors de la liste du personnel"
+      free_week: "libre toute la semaine"
+      free_day: "libre toute la journée"
+      free_weekdays: "libre du lundi au vendredi"
+      away: "Absence"
+      away_then: "absence à ce moment"
+      draft: "brouillon"
+      assigned: "Assigné"
+      empty_free: "Vide veut dire libre"
+      empty_hidden: "Vide : rien d'affiché"
+      loading: "Chargement…"
+      incomplete: "Certaines entrées n'ont pas pu être chargées"
+      clash_key: "Absence ou autre espace à ce moment"
+      empty_weekend: "Samedi et dimanche sont vides et ne sont pas affichés."
+      elsewhere: "Dans un autre espace"
+      elsewhere_then: "dans un autre espace à ce moment"
+      absences_hidden: "absences masquées"
+      events_hidden: "événements masqués"
+      unreadable_repeat: "Une entrée répétée est illisible : il peut en manquer."
     load_failed:
       events: "Les événements n'ont pas pu être chargés. Essayez de recharger la page."
       unavailabilities: "Les indisponibilités n'ont pas pu être chargées. Essayez de recharger la page."
       imported: "Les calendriers importés n'ont pas pu être chargés. Essayez de recharger la page."
+      elsewhere: "Les événements dans d'autres espaces n'ont pas pu être chargés. Essayez de recharger la page."
       shifts: "Votre horaire de travail n'a pas pu être chargé. Essayez de recharger la page."
       calendar: "Votre calendrier n'a pas pu être chargé. Essayez de recharger la page."
     hours: "{hours} h"
     book: "Réserver"
+    away_entry: "Absence"
+  calendar_phone_head:
+    day: "Jour"
+    list: "Liste"
+    staff: "Personnel"
+    views: "Affichage"
+    days: "Jour de la semaine"
+    previous_week: "Semaine précédente"
+    next_week: "Semaine suivante"
+    today: "aujourd'hui"
+    today_button: "Aujourd'hui"
+    add: "+ Ajouter"
+    add_unavailability: "+ Ajouter une absence"

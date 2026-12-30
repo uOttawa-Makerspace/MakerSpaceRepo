@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The volunteer "My Stats" page: picking a certification in the quick-jump
-# search brings the Skills tab to the front (volunteers.js). Real login, real
+# search brings the Skills tab to the front (volunteers.ts). Real login, real
 # page JS.
 RSpec.describe "Volunteer my stats quick jump", type: :system, skip_bullet: true do
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }

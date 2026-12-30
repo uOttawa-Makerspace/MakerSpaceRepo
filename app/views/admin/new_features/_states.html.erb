@@ -1,0 +1,14 @@
+<%# The three states for everyone. The one in force is pressed; "off" is asked about before it is stored. %>
+<%= form_with url: admin_new_feature_path(look.name), method: :patch, class: "mb-2" do %>
+  <%= tag.div class: "new-look-choices btn-group d-flex d-sm-inline-flex", role: "group",
+        aria: { label: t("new_features.looks.#{look.name}.who") } do %>
+    <% NewLook::STATES.each do |state| %>
+      <button type="submit" name="state" value="<%= state %>" aria-pressed="<%= state == everyone %>"
+              class="<%= class_names("btn btn-outline-secondary", active: state == everyone) %>"
+              <%= tag.attributes(autofocus: state == everyone && flash[:decided] == look.name) %>>
+        <span class="d-none d-sm-inline"><%= t("new_features.states.#{state}.name") %></span>
+        <span class="d-sm-none"><%= t("new_features.states.#{state}.short") %></span>
+      </button>
+    <% end %>
+  <% end %>
+<% end %>

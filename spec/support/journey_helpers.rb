@@ -49,7 +49,7 @@ module JourneyHelpers
   # right after the page appears can beat it. The entry sets appJsReady as its
   # last statement, once the controllers it bundles are registered. The calendar
   # and data table controllers are downloaded on demand
-  # (app/javascript/src/on_demand_controllers.js): the controllers the served
+  # (app/javascript/src/on_demand_controllers.ts): the controllers the served
   # page names start downloading before the flag is set, and <html> carries
   # data-controllers-loading until they are registered, so this waits for both.
   # The flag describes the current document only, so it is no wait across a

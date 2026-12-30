@@ -823,7 +823,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
     end
 
     # Happy path: what production serves to the opening-hours calendar of the home and hours pages
-    # (app/javascript/controllers/hours_calendar_controller.js): the occurrences of each calendar in the range the
+    # (app/javascript/controllers/hours_calendar_controller.ts): the occurrences of each calendar in the range the
     # calendar asks for, as Toronto times with their offset. Time is frozen because events (and modified instances)
     # that ended more than 2 months ago, and series whose last occurrence was, are left out. The examples run under
     # a UTC process zone (the Docker image sets no TZ); one example also runs under America/Toronto.

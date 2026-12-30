@@ -9,29 +9,37 @@ async function fetchRange(url, info, rowsOf) {
   return rowsOf(await response.json(), response);
 }
 
+// Whether the rows held for one range have all of another. The calendar writes
+// every date the same way, so they compare as text.
+const covers = (held, asked) =>
+  held && held.startStr <= asked.startStr && asked.endStr <= held.endStr;
+
 // A calendar source that asks the feed once per range and draws the rows
-// `visible` keeps, so a filter checkbox redraws without asking again. A failed
-// request is forgotten, so the next redraw asks again; `forget` drops the rows
-// too, for when the feed has changed.
+// `visible` makes of them, so a filter checkbox redraws without asking again,
+// and so does a week of the month it holds. `visible` is given the rows held,
+// which may run past the range asked for, and that range. `rowsOf` may give the
+// rows in an object, beside what else the body says (whose calendar could not
+// be read), which `visible` then takes apart at each draw. A failed request is
+// forgotten, so the next redraw asks again; `forget` drops the rows too, for
+// when the feed has changed.
 export function rangeSource(id, url, rowsOf, visible) {
   let fetched = { range: null, rows: Promise.resolve([]) };
   return {
     id,
     forget: () => (fetched.range = null),
     events: (info, success, failure) => {
-      const range = `${info.startStr}/${info.endStr}`;
-      if (fetched.range !== range) {
-        const asked = { range, rows: fetchRange(url, info, rowsOf) };
+      if (!covers(fetched.range, info)) {
+        const asked = { range: info, rows: fetchRange(url, info, rowsOf) };
         asked.rows.catch(() => (asked.range = null));
         fetched = asked;
       }
       // An answer for a range no longer asked for says nothing: the calendar
       // drops it, and a failure of it would be told as one of the range shown.
       const asked = fetched;
-      asked.rows.then(
-        (rows) => asked === fetched && success(visible(rows)),
-        (error) => asked === fetched && failure(error),
-      );
+      const ifAsked = (tell) => (result) => asked === fetched && tell(result);
+      asked.rows
+        .then(ifAsked((rows) => visible(rows, info)))
+        .then(ifAsked(success), ifAsked(failure));
     },
   };
 }

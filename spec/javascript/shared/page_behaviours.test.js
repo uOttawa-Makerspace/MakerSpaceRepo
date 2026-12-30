@@ -9,6 +9,10 @@ vi.mock("js-cookie", () => ({
   },
 }));
 const visits = vi.fn();
+const toasts = [];
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message) => toasts.push(message),
+}));
 vi.mock("@hotwired/turbo-rails", () => ({ Turbo: { visit: visits } }));
 
 const { default: Cookies } = await import("js-cookie");
@@ -16,7 +20,7 @@ const { toggleTheme } = await import("../../../app/javascript/src/theme.js");
 await import("../../../app/javascript/src/forms.js");
 await import("../../../app/javascript/src/accordion-load.js");
 await import("../../../app/javascript/src/header.js");
-await import("../../../app/javascript/src/effects.js");
+await import("../../../app/javascript/src/report_spinner.js");
 
 const load = () => document.dispatchEvent(new Event("turbo:load"));
 const $ = (id) => document.getElementById(id);
@@ -118,6 +122,65 @@ describe("form helpers", () => {
     expect(document.querySelector(".t").hidden).toBe(true);
   });
 
+  const radios = (...rules) =>
+    rules
+      .map(
+        ([id, rule, picked]) =>
+          `<input type="radio" name="g" id="${id}" ${rule} ${picked ? "checked" : ""}>`,
+      )
+      .join("");
+  const hidden = (selector) => document.querySelector(selector).hidden;
+  const pick = (id) => {
+    $(id).checked = true;
+    $(id).dispatchEvent(new Event("change"));
+  };
+
+  it("lets the picked radio decide over the unpicked ones of its group", () => {
+    document.body.innerHTML = `<form>${radios(
+      ["a", 'data-show=".t"'],
+      ["b", 'data-hide=".t"', true],
+      ["c", 'data-hide=".t"'],
+    )}</form><div class="t"></div>`;
+    load();
+    expect(hidden(".t")).toBe(true);
+    pick("a");
+    expect(hidden(".t")).toBe(false);
+    pick("c");
+    expect(hidden(".t")).toBe(true);
+  });
+
+  it("lets an unpicked radio hide the part that only it shows", () => {
+    document.body.innerHTML = `<form>${radios(
+      ["a", 'data-show=".t"', true],
+      ["b", 'data-show=".u"'],
+    )}</form><div class="t"></div><div class="u"></div>`;
+    load();
+    expect(hidden(".t")).toBe(false);
+    expect(hidden(".u")).toBe(true);
+    pick("b");
+    expect(hidden(".u")).toBe(false);
+  });
+
+  it("reads a group with nothing picked radio by radio", () => {
+    document.body.innerHTML = `${radios(
+      ["a", 'data-show=".t"'],
+      ["b", 'data-hide=".t"'],
+    )}<div class="t"></div>`;
+    load();
+    expect(hidden(".t")).toBe(false);
+  });
+
+  // A browser that restores a form sets the picked radio without a change event.
+  it("enables what the radio already picked at load enables, and disables what it disables", () => {
+    document.body.innerHTML = `${radios(
+      ["a", 'data-enable-on-select="#x" data-disable-on-select="#y"'],
+      ["b", 'data-enable-on-select="#y" data-disable-on-select="#x"', true],
+    )}<fieldset id="x"></fieldset><fieldset id="y" disabled></fieldset>`;
+    load();
+    expect($("x").disabled).toBe(true);
+    expect($("y").disabled).toBe(false);
+  });
+
   it("data-disable-on-select disables its targets while checked", () => {
     document.body.innerHTML = `${field('data-disable-on-select="#x"')}<input id="x">`;
     load();
@@ -138,15 +201,6 @@ describe("form helpers", () => {
     $("c").checked = false;
     $("c").dispatchEvent(new Event("change"));
     expect($("x").disabled).toBe(true);
-  });
-
-  it("data-toggles shows its targets while checked", () => {
-    document.body.innerHTML = `${field('data-toggles=".t"')}<div class="t"></div>`;
-    load();
-    expect(document.querySelector(".t").hidden).toBe(true);
-    $("c").checked = true;
-    $("c").dispatchEvent(new Event("change"));
-    expect(document.querySelector(".t").hidden).toBe(false);
   });
 });
 
@@ -207,7 +261,10 @@ describe("header login modal and quick access", () => {
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "My Space | MakerRepo";
     document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
-    const fetchMock = vi.fn(async () => ({}));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "",
+    }));
     vi.stubGlobal("fetch", fetchMock);
     load();
     $("add-new-quick-access").click();
@@ -230,7 +287,10 @@ describe("header login modal and quick access", () => {
     document.title = "New Job Type | MakerRepo";
     document.body.innerHTML = `<div id="site-header"></div>
       <button id="add-new-quick-access" data-path="/admin/job_types/new"></button>`;
-    const fetchMock = vi.fn(async () => ({}));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "",
+    }));
     vi.stubGlobal("fetch", fetchMock);
     load();
     $("add-new-quick-access").click();
@@ -241,9 +301,25 @@ describe("header login modal and quick access", () => {
     );
     expect(visits).toHaveBeenCalledWith("/admin/job_types/new");
   });
+
+  it("says why and stays on the page when the pin fails", async () => {
+    visits.mockClear();
+    document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        text: async () => '{"error":"Not saved"}',
+      })),
+    );
+    load();
+    $("add-new-quick-access").click();
+    await vi.waitFor(() => expect(toasts).toEqual(["Not saved"]));
+    expect(visits).not.toHaveBeenCalled();
+  });
 });
 
-describe("effects", () => {
+describe("report spinner", () => {
   it("shows the spinner once the report form is submitted", () => {
     document.body.innerHTML = `<form><button class="repository_report"></button></form>
       <span class="spinner" style="display:none"></span>`;

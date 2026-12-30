@@ -73,7 +73,7 @@ module JsErrorCheck
     # the Bootstrap tooltip of a locker row note throws when the
     # row's hover text is rewritten after an inline save.
     { id: "js-error-12", path: %r{\A/lockers\z}, message: script_error("bootstrap\\.esm-[\\w-]+\\.js", "Uncaught TypeError: Cannot convert undefined or null to object") },
-    # a refused inline locker save answers 422 and lockers.js logs the failure.
+    # a refused inline locker save answers 422 and lockers.ts logs the failure.
     { id: "js-error-13", path: %r{\A/lockers\z}, message: request_failed("/lockers/\\d+", 422) },
     { id: "js-error-13", path: %r{\A/lockers\z}, message: script_error("lockers-[\\w-]+\\.js", "Error: Failed to update (size|note/details)") },
     # the size dropdown of the single locker modal is built from options that

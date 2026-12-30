@@ -24,12 +24,21 @@ const $ = (id) => document.getElementById(id);
 // turbo:load, as Turbo does when it adds the script on a visit after that
 // visit's turbo:load. The listeners of the import are removed afterwards.
 const documentListeners = [];
+// Found by name, whichever ending the script has.
+const entrypoints = import.meta.glob(
+  "../../../app/javascript/entrypoints/*.{js,ts}",
+);
+const importEntrypoint = (name) =>
+  Object.entries(entrypoints).find(
+    ([path]) => path.replace(/^.*\/|\.[jt]s$/g, "") === name,
+  )[1]();
+
 async function importOver(html, entrypoint) {
   document.body.innerHTML = html;
   sortables.length = 0;
   vi.resetModules();
   const listen = vi.spyOn(document, "addEventListener");
-  await import(`../../../app/javascript/entrypoints/${entrypoint}.js`);
+  await importEntrypoint(entrypoint);
   documentListeners.push(...listen.mock.calls.map(([type, fn]) => [type, fn]));
   listen.mockRestore();
 }

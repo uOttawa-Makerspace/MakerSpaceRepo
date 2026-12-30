@@ -61,6 +61,23 @@ RSpec.describe CalendarComponent, type: :component do
     expect(page.css(".col-md-9 > [role=status] + .calendar-frame-area")).to be_present
   end
 
+  it "draws the head of a phone over the calendar for a page that asks for it, with its button" do
+    views = CalendarPhoneHeadComponent::VIEWS
+    expect(draw.css(".calendar-phone-head")).to be_empty
+    head = "#calendar_container > .calendar-phone-head:first-child"
+    expect(draw(phone_views: views).css(head)).to be_present
+
+    page = draw(phone_views: views) { |frame| frame.with_phone_action { "<button id=add>Add</button>".html_safe } }
+
+    expect(page.css("#{head} .calendar-phone-top > .calendar-phone-buttons > #add")).to be_present
+  end
+
+  it "gives the head the views of the page" do
+    page = draw(phone_views: { "listWeek" => :list })
+
+    expect(page.css(".calendar-phone-views button").map(&:text)).to eq(%w[List])
+  end
+
   it "takes the page's attributes on the frame, and no unknown option" do
     expect(draw(class: "mt-3").css(".calendar-frame.mt-3")).to be_present
     expect { draw(colour: "red") }.to raise_error(ArgumentError)

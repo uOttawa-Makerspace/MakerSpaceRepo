@@ -40,13 +40,15 @@ const optionNames = () =>
   [...$("staff_select").options].map((o) => o.textContent);
 const askedFor = () => new URL(fetch.mock.lastCall[0], "http://x").searchParams;
 
-async function load() {
+// The page with the dialog opened.
+async function open() {
   $("staff_select").dataset.staff = JSON.stringify(staffList);
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => answer(ranking)),
   );
   document.dispatchEvent(new Event("turbo:load"));
+  fire($("eventModal"), "show.bs.modal");
   await settle();
 }
 
@@ -78,7 +80,7 @@ describe("a ranking that fails after a later one was asked for", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    await load();
+    await open();
     let failFirst;
     const first = new Promise((_resolve, reject) => (failFirst = reject));
     fetch
@@ -101,7 +103,7 @@ describe("a ranking that fails after a later one was asked for", () => {
 
 describe("changing the start of an entry that is not all day", () => {
   it("keeps the end, checks the range and asks for a ranking", async () => {
-    await load();
+    await open();
     $("start_time_field").value = "2027-03-17T10:00";
     $("end_time_field").value = "2027-03-17T11:00";
     fire($("start_time_field"), "change");
@@ -115,7 +117,8 @@ describe("changing the start of an entry that is not all day", () => {
   });
 
   it("disables saving for a start moved after the end, and asks for nothing", async () => {
-    await load();
+    await open();
+    fetch.mockClear();
     $("start_time_field").value = "2027-03-17T12:00";
     $("end_time_field").value = "2027-03-17T11:00";
     fire($("start_time_field"), "change");
@@ -127,7 +130,7 @@ describe("changing the start of an entry that is not all day", () => {
   });
 
   it("asks for a start in the hour the clocks skip with the offset from before the change, after its end", async () => {
-    await load();
+    await open();
     $("start_time_field").value = "2027-03-14T02:30";
     $("end_time_field").value = "2027-03-14T03:00";
     fire($("start_time_field"), "change");
@@ -139,7 +142,7 @@ describe("changing the start of an entry that is not all day", () => {
   });
 
   it("asks for the first 1:30 of the night the clocks go back", async () => {
-    await load();
+    await open();
     $("start_time_field").value = "2027-11-07T01:30";
     $("end_time_field").value = "2027-11-07T02:00";
     fire($("start_time_field"), "change");
@@ -152,7 +155,7 @@ describe("changing the start of an entry that is not all day", () => {
 
 describe("choosing weekly for a start on the day the clocks change", () => {
   it("ticks the Toronto weekday of the start", async () => {
-    await load();
+    await open();
     $("start_time_field").value = "2027-11-07T23:30";
     $("end_time_field").value = "2027-11-08T00:30";
     $("recurrence_frequency").value = "WEEKLY";

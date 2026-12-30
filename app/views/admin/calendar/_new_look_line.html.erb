@@ -1,0 +1,37 @@
+<%# The one line that turns the new look of this calendar on or off for the person (NewLook), shown while people
+    choose. Plain forms, so it also works when the calendar's script failed; return-to-here sends the address as it is
+    when pressed (week, view and filters). %>
+<%= render AlertComponent.new(kind: :info, class: "mb-3 d-print-none", data: { new_look_line: true }) do %>
+  <div class="new-look-line d-flex flex-wrap align-items-center gap-2 column-gap-3">
+    <%# A browser without popovers keeps the old calendar (canShowNewLook); the stylesheet picks the sentence. %>
+    <% if on %>
+      <span class="new-look-line-text new-look-too-old"><%= t("new_look.calendar.too_old") %></span>
+    <% end %>
+    <span class="new-look-line-text new-look-says">
+      <strong class="me-2"><%= t(on ? "new_look.calendar.using" : "new_look.calendar.offer") %></strong>
+      <span class="d-none d-sm-inline">
+        <%= on ? t("new_look.calendar.old_until", date: new_look_day(ends_on)) : t("new_look.calendar.offer_more") %>
+      </span>
+    </span>
+    <details class="new-look-difference d-none d-sm-block">
+      <summary class="alert-link text-decoration-underline"><%= t("new_look.calendar.difference") %></summary>
+      <p class="mb-1 mt-2"><%= t("new_look.calendar.differences.in_week") %></p>
+      <ul class="mb-0">
+        <li><%= t("new_look.calendar.differences.away") %></li>
+        <li><%= t("new_look.calendar.differences.width") %></li>
+        <li><%= t("new_look.calendar.differences.drafts") %></li>
+      </ul>
+    </details>
+    <%= button_to admin_calendar_look_path, method: :patch, params: { on: on ? 0 : 1, return_to: request.fullpath },
+          class: ["btn btn-sm w-100", on ? "btn-outline-secondary" : "btn-primary"],
+          form: { class: ["mb-0", ("col-12 col-sm-auto" unless on)],
+                  data: { controller: "return-to-here", action: "return-to-here#keep" } } do %>
+      <% if on %>
+        <span class="d-sm-none"><%= t("new_look.calendar.back_short") %></span>
+        <span class="d-none d-sm-inline"><%= t("new_look.calendar.back") %></span>
+      <% else %>
+        <%= t("new_look.calendar.try") %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

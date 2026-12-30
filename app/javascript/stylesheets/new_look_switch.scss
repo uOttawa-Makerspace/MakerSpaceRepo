@@ -1,0 +1,69 @@
+// The switch between the old and the new look of a page (NewLook): the line on the page and the search of "New
+// features". Delete this file when one of the two looks goes.
+
+// The line that offers the new look of a calendar, or the way back (_new_look_line.html.erb).
+.new-look-line {
+  // takes the room beside the button, and wraps its own words before the button moves
+  .new-look-line-text {
+    flex: 1 1 12rem;
+  }
+
+  .new-look-too-old {
+    display: none;
+  }
+
+  @supports not selector(:popover-open) {
+    .new-look-too-old {
+      display: inline;
+    }
+
+    .new-look-too-old + .new-look-says {
+      display: none;
+    }
+  }
+
+  // a link in the line, without the box a details has elsewhere
+  .new-look-difference {
+    border: 0;
+    padding: 0;
+
+    summary {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      font-weight: normal;
+      list-style: none;
+    }
+
+    // the list takes a line of its own, under the others
+    &[open] {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
+
+  // the outlined button's own grey does not read on the line's fill
+  .btn-outline-secondary {
+    --bs-btn-color: var(--mr-color-text);
+  }
+}
+
+// The search of the "New features" page (admin/new_features/_people.html.erb): the whole line on a phone.
+.new-look-search {
+  flex: 0 1 20rem;
+
+  @media (width < 576px) {
+    flex-basis: 100%;
+  }
+}
+
+// The state in force and the filter on (both .active). Forced colours replace the fills that tell them from the other
+// buttons, so they take the system's colours for what is selected.
+@media (forced-colors: active) {
+  .new-look-choices .btn.active {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+}

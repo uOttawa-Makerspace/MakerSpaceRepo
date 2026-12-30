@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/repositories.js: the owner search on
+# Page script app/javascript/entrypoints/repositories.ts: the owner search on
 # the new repository form asks /repositories/populate_users as the user types.
 RSpec.describe "Repository owner search", type: :system, skip_bullet: true do
   let(:author) { create(:user, :regular_user) }

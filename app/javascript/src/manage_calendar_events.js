@@ -1,11 +1,17 @@
 import { Collapse } from "bootstrap";
 import { RRule } from "rrule";
-import { newTomSelect } from "./tom_select.js";
 
-import { isHexColour } from "./calendar_background";
-import { timesShown } from "./calendar_helper";
+import { markWrong, sendOnce } from "./calendar_dialog.js";
+import { addEventClick, repeatFields, timesShown } from "./calendar_helper";
+import { EventStaff } from "./event_staff";
 import { onPageLoad } from "./on_page";
-import { storedRule } from "./recurrence";
+import {
+  newRepeatEndsBeforeStart,
+  repeatShown,
+  storedRule,
+  weeklyWithoutDay,
+  yearWritten,
+} from "./recurrence";
 import {
   fieldValue,
   instantToWall,
@@ -13,18 +19,23 @@ import {
   wallFromString,
   wallOfField,
   wallToInstant,
+  DAY_MS,
+  HOUR_MS,
 } from "./wall_time";
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-function showStaffLoadError() {
-  document.getElementById("staff_load_error").classList.remove("d-none");
-}
 
 function addEventButton() {
   return /** @type {HTMLButtonElement} */ (
     document.getElementById("addEventButton")
+  );
+}
+
+// The button that opens the form, and that of the head of a phone.
+function offerAdding(offered) {
+  const heads = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll("[data-calendar-phone-action]")
+  );
+  [addEventButton(), ...heads].forEach(
+    (button) => (button.disabled = !offered),
   );
 }
 
@@ -33,7 +44,7 @@ function addEventButton() {
 // handlers below are attached again.
 function resetReadyState() {
   document.getElementById("eventModal").removeAttribute("data-ready");
-  addEventButton().disabled = true;
+  offerAdding(false);
   document.getElementById("staff_load_error").classList.add("d-none");
 }
 
@@ -47,40 +58,50 @@ onPageLoad("#eventModal", () => {
   const container = document.querySelector("#content");
 
   // Recurrence rule
-  const frequency = container.querySelector("#recurrence_frequency");
+  const fields = repeatFields();
+  const { frequency, days: dayCheckboxes, until: untilInput } = fields;
   const options = container.querySelector("#recurrence_options");
   const weeklyOptions = container.querySelector("#weekly_options");
-  const untilInput = container.querySelector("#recurrence_until");
   const ruleField = container.querySelector("#recurrence_rule_field");
-  const dayCheckboxes = [...container.querySelectorAll(".dayCheckbox")];
+  // Sent with a series, to keep its stored repeat while the fields are as filled
+  const keepRepeat = /** @type {HTMLInputElement} */ (
+    document.getElementById("keep_series_repeat")
+  );
 
   // Time selection
   const allDayCheckbox = document.getElementById("all_day_checkbox");
-  const startTimeField = document.getElementById("start_time_field");
+  const startTimeField = /** @type {HTMLInputElement} */ (
+    document.getElementById("start_time_field")
+  );
   const endTimeField = document.getElementById("end_time_field");
 
   // Other stuffs
   const timeError = document.getElementById("time_error");
+  const untilError = document.getElementById("until_error");
   const dayFreqError = document.getElementById("day_freq_error");
   const saveButton = document.getElementById("save_button");
   const radios = document.querySelectorAll("#update_dropdown_items *");
 
-  // Staff select: the space's staff as the page lists them, then ranked by
-  // the server for the event in the form (rankStaff).
-  const staffSelect = document.getElementById("staff_select");
-  const staffList = JSON.parse(staffSelect.dataset.staff || "[]");
-  let rankedStaff = staffList;
-  let rankings = 0;
-  let tomSelect;
+  const eventForm = document.getElementById("eventForm");
+  // The staff field of the present opening, from "show" to "hidden" (which also
+  // comes when the page is left with the dialog open)
+  let staff = null;
 
   // Helper functions
   // The form fields hold Toronto wall-clock times, like the calendar.
   const endsAfterStart = () =>
     wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
 
-  function validateTimeRange() {
-    const valid = endsAfterStart();
-    timeError.classList.toggle("d-none", valid);
+  function validateSchedule() {
+    const timesValid = endsAfterStart();
+    timeError.classList.toggle("d-none", timesValid);
+    const untilWrong = newRepeatEndsBeforeStart(
+      fields,
+      wallOfField(startTimeField.value),
+      keepRepeat.dataset.filled,
+    );
+    markWrong(untilInput, untilError, untilWrong);
+    const valid = timesValid && !untilWrong;
     saveButton.disabled = !valid;
     saveButton.classList.toggle("disabled", !valid);
   }
@@ -89,7 +110,6 @@ onPageLoad("#eventModal", () => {
   function buildRule() {
     if (frequency.value === "") {
       ruleField.value = "";
-      refreshTomSelect();
       return;
     }
 
@@ -103,7 +123,6 @@ onPageLoad("#eventModal", () => {
       wallOfField(startTimeField.value),
       untilInput.value,
     );
-    refreshTomSelect();
   }
 
   function snapToAllDay() {
@@ -116,6 +135,7 @@ onPageLoad("#eventModal", () => {
     if (frequency.value === "WEEKLY") {
       clearWeekdays();
       tickWeekday(startDate);
+      dayFreqError.classList.add("d-none");
     }
   }
 
@@ -131,133 +151,29 @@ onPageLoad("#eventModal", () => {
   const instantOfField = (field) => instantStamp(wallFromString(field.value));
 
   // Asks the server which staff are unavailable for the event in the form
-  // (its occurrences over four weeks) and redraws the list with the answer;
-  // only the latest answer is drawn. Without one the list stays as it was
-  // and the admin is told.
-  async function rankStaff() {
-    const ranking = ++rankings;
-    delete staffSelect.dataset.ranked;
+  // (its occurrences over four weeks), in the space the form names. The admin
+  // is told when there is no answer. An event that ends before it starts has
+  // nothing to rank, nor has a repeat whose end is still being typed.
+  function rankStaff() {
+    if (!endsAfterStart() || !yearWritten(untilInput.value)) return;
+    const space = /** @type {HTMLInputElement} */ (
+      eventForm.querySelector('[name$="[space_id]"]')
+    );
     const query = new URLSearchParams({
-      space_id: document.getElementById("space_id").value,
+      space_id: space.value,
       start: instantOfField(startTimeField),
       end: instantOfField(endTimeField),
       recurrence_rule: ruleField.value,
     });
-    try {
-      const response = await fetch(`/admin/calendar/staff_conflicts?${query}`, {
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) throw new Error(`staff ranking ${response.status}`);
-      const ranked = await response.json();
-      if (ranking !== rankings) return;
-      rankedStaff = ranked;
-      document.getElementById("staff_load_error").classList.add("d-none");
-      redrawStaff();
-      // the list shows the latest answer; the value names what it was asked
-      staffSelect.dataset.ranked = query.toString();
-    } catch (error) {
-      console.error(error);
-      if (ranking !== rankings) return;
-      // the list must not keep the labels of an earlier answer
-      rankedStaff = staffList;
-      redrawStaff();
-      showStaffLoadError();
-    }
+    const { classList } = document.getElementById("staff_load_error");
+    staff.rank(query, (answered) => classList.toggle("d-none", answered));
   }
 
-  // An event that ends before it starts has nothing to rank.
-  function rankWhenTimed() {
-    if (endsAfterStart()) rankStaff();
-  }
-
-  function refreshTomSelect() {
-    redrawStaff();
-    rankWhenTimed();
-  }
-
-  function redrawStaff() {
-    createTomSelectOptions();
-
-    if (tomSelect) {
-      tomSelect.sync();
-      tomSelect.clearOptions();
-      tomSelect.addOption(
-        Array.from(staffSelect.options).map((option) => ({
-          value: option.value,
-          text: option.textContent,
-          color: option.dataset.color,
-          unavailableDates: option.dataset.unavailableDates,
-        })),
-      );
-      // an answer can arrive while the list is open: draw it again
-      tomSelect.refreshOptions(false);
-    } else {
-      initTomSelect();
-    }
-  }
-
-  function createTomSelectOptions() {
-    const previouslySelected = Array.from(staffSelect.selectedOptions).map(
-      (option) => option.value,
-    );
-
-    // Clear existing options
-    staffSelect.innerHTML = "";
-
-    if (rankedStaff.length === 0) {
-      staffSelect.innerHTML = '<option value="">No staff yet</option>';
-      return;
-    }
-
-    // available staff first, each part by name (the server's order)
-    rankedStaff.forEach((staff) => {
-      const option = document.createElement("option");
-      option.value = staff.id;
-      option.textContent = staff.name;
-      option.dataset.color = staff.color;
-      option.dataset.unavailableDates = staff.unavailableStarts.toString();
-      option.selected = previouslySelected.includes(staff.id.toString());
-      staffSelect.add(option);
-    });
-  }
-
-  function initTomSelect() {
-    if (tomSelect) {
-      tomSelect.destroy();
-    }
-
-    tomSelect = newTomSelect(staffSelect, {
-      plugins: ["remove_button", "restore_on_backspace"],
-      render: {
-        option: (data, escape) => {
-          const color = isHexColour(data.color) ? data.color : "#000";
-          const unavailableDates = (data.unavailableDates || "")
-            .split(",")
-            .filter(Boolean);
-          const firstDate = unavailableDates[0]
-            ? new Date(unavailableDates[0]).toLocaleDateString(undefined, {
-                timeZone: "America/Toronto",
-              })
-            : null;
-          const moreDates =
-            unavailableDates.length > 1
-              ? `+${unavailableDates.length - 1}`
-              : "";
-
-          return `<div style="color: ${color}">
-                    ${escape(data.text)} 
-                    ${firstDate ? `<span style='color:red;'> (Unavailable ${firstDate}${moreDates})</span>` : ""}
-                  </div>`;
-        },
-      },
-      onItemAdd: function () {
-        this.setTextboxValue("");
-      },
-      valueField: "value",
-      labelField: "text",
-      searchField: ["text"],
-      create: false,
-    });
+  // The times or the repeat changed: the rule follows, and other staff may be free.
+  function scheduleChanged() {
+    validateSchedule();
+    buildRule();
+    rankStaff();
   }
 
   function isTitleAutogenerated(title, allStaffNames) {
@@ -286,7 +202,7 @@ onPageLoad("#eventModal", () => {
       const start = wallToInstant(wallOfField(startTimeField.value));
       endTimeField.value = fieldValue(instantToWall(start + HOUR_MS));
     }
-    validateTimeRange();
+    scheduleChanged();
   });
 
   // Auto-set end time when start time changes
@@ -294,15 +210,11 @@ onPageLoad("#eventModal", () => {
     if (allDayCheckbox.checked) {
       snapToAllDay();
     }
-    validateTimeRange();
-    refreshTomSelect();
+    scheduleChanged();
   });
 
   // Validate when end time changes manually
-  endTimeField.addEventListener("change", () => {
-    validateTimeRange();
-    refreshTomSelect();
-  });
+  endTimeField.addEventListener("change", scheduleChanged);
 
   // Manage when frequency changes
   frequency.addEventListener("change", () => {
@@ -314,17 +226,18 @@ onPageLoad("#eventModal", () => {
     // Only the start's weekday ticked for weekly, no day otherwise
     clearWeekdays();
     if (freq === "WEEKLY") tickWeekday(wallOfField(startTimeField.value));
-    buildRule(); // ranks the staff for the new repeat
+    scheduleChanged();
   });
 
   // Manage when the until date or checkboxes change
   [untilInput, ...dayCheckboxes].forEach((el) => {
     el.addEventListener("change", () => {
-      const noDay = dayCheckboxes.every((checkbox) => !checkbox.checked);
-      dayFreqError.classList.toggle("d-none", !noDay);
-      buildRule(); // ranks the staff for the new repeat
+      dayFreqError.classList.toggle("d-none", !weeklyWithoutDay(fields));
+      scheduleChanged();
     });
   });
+
+  untilInput.addEventListener("blur", validateSchedule);
 
   // "Update" radio buttons
   radios.forEach((radio) => {
@@ -333,52 +246,57 @@ onPageLoad("#eventModal", () => {
     });
   });
 
-  // Handle training options
-  const eventTypeSelect = document.getElementById("event_type_select");
-  const trainingFields = document.getElementById("training-fields");
-  eventTypeSelect.addEventListener("change", () => {
-    trainingFields.style.display =
-      eventTypeSelect.value === "training" ? "" : "none";
-  });
-
   // Confirm before modal exit
   const modal = document.getElementById("eventModal");
+  sendOnce(modal);
+  // Heard on the dialog: each opening replaces the type select, and its own
+  // listener (which switches the form) runs first.
+  modal.addEventListener("change", (e) => {
+    const { id } = /** @type {HTMLElement} */ (e.target);
+    if (id === "event_type_select") staff?.followType();
+  });
   modal.addEventListener("hide.bs.modal", (e) => {
     if (!modal.dataset.saved && !confirm(modal.dataset.exitMessage)) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
-    delete modal.dataset.shown;
+    // until "hidden": Bootstrap would open it again while the layer behind it
+    // still fades
+    modal.dataset.shown = "closing";
   });
   // Ready signal: set once the open transition has finished, since a modal
   // still fading in ignores a close request
   modal.addEventListener("shown.bs.modal", () => {
     modal.dataset.shown = "true";
   });
-  // Reset the form
+  // The opening is over: its staff field ends, and the form is left as for a
+  // new event, which "+ Add Event" opens before it resets anything
   modal.addEventListener("hidden.bs.modal", () => {
     delete modal.dataset.shown;
+    staff?.end();
+    staff = null;
     modal.querySelector("form").reset();
+    addEventClick();
     modal.querySelector("#calendar_dialog_alert").replaceChildren();
-    allDayCheckbox.checked = false;
-    endTimeField.disabled = false;
     timeError.classList.add("d-none");
+    markWrong(untilInput, untilError, false);
+    dayFreqError.classList.add("d-none");
     saveButton.disabled = false;
     saveButton.classList.remove("disabled");
-    // close the recurrence options
-    options.style.display = "none";
-    weeklyOptions.style.display = "none";
     // close accordion
     new Collapse(document.querySelector("#accordion .collapse"), {
       toggle: false,
     }).hide();
-    // Reset TomSelect
-    tomSelect?.destroy();
-    tomSelect = null;
   });
   // Set values on modal open
-  modal.addEventListener("show.bs.modal", () => {
+  modal.addEventListener("show.bs.modal", (e) => {
+    if (modal.dataset.shown) {
+      e.preventDefault();
+      return;
+    }
+    // until "shown": nothing else may be opened in it
+    modal.dataset.shown = "opening";
     if (!startTimeField.value) {
       const now = wallOfField("");
       const nextHour = now - (now % HOUR_MS) + HOUR_MS;
@@ -387,18 +305,18 @@ onPageLoad("#eventModal", () => {
       endTimeField.value = fieldValue(nextHour + HOUR_MS);
     }
 
-    validateTimeRange();
-    createTomSelectOptions();
-    initTomSelect();
-    rankWhenTimed();
+    validateSchedule();
+    staff = new EventStaff(document.getElementById("staff_select"));
+    rankStaff();
   });
 
   // Before form submission, send the instants of the Toronto times
-  document.getElementById("eventForm").addEventListener("submit", () => {
+  eventForm.addEventListener("submit", () => {
     buildRule();
     const keepTimes = document.getElementById("keep_series_times");
     // sent ("1") only while the times are as the dialog filled them
     keepTimes.disabled = keepTimes.dataset.filled !== timesShown();
+    keepRepeat.disabled = keepRepeat.dataset.filled !== repeatShown(fields);
 
     document.getElementById("utc_start_time").value = instantStamp(
       wallOfField(startTimeField.value),
@@ -407,17 +325,14 @@ onPageLoad("#eventModal", () => {
       wallOfField(endTimeField.value),
     );
 
-    tomSelect.sync();
-
     // Autogenerate title if not customized
     const title = document.getElementById("title");
     if (title.value.trim()) {
-      const allStaffNames = staffList.map((staff) => staff.name);
-      if (isTitleAutogenerated(title.value, allStaffNames)) title.value = "";
+      if (isTitleAutogenerated(title.value, staff.names)) title.value = "";
     }
   });
 
   // Every modal handler above is attached: the page may now open the modal.
   modal.dataset.ready = "true";
-  addEventButton().disabled = false;
+  offerAdding(true);
 });

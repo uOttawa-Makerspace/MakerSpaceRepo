@@ -1,7 +1,9 @@
 {
-  "path": ["app/javascript"],
+  "path": ["app/javascript", "app/components"],
   "format": ["javascript"],
+  "formatsExts": { "javascript": ["js", "ts"] },
   "minTokens": 50,
+  "minLines": 5,
   "ignore": [
     "**/node_modules/**",
     "**/vendor/**",

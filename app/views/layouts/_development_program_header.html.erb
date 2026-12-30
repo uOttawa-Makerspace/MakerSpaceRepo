@@ -6,17 +6,11 @@
 
     <%# Learning %>
     <% if current_user.admin? %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-learning"
-           role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('layouts.development_program_header.learning_area') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="dropdown-learning">
-          <%= link_to t('layouts.development_program_header.new_learning_module'), new_learning_area_path, class: 'dropdown-item' %>
-          <div class="dropdown-divider"></div>
-          <%= link_to t('layouts.development_program_header.all_learning_modules'), learning_area_index_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'dropdown-learning', label: t('layouts.development_program_header.learning_area'), bar: :area) do |menu| %>
+        <% menu.with_link t('layouts.development_program_header.new_learning_module'), new_learning_area_path %>
+        <% menu.with_divider %>
+        <% menu.with_link t('layouts.development_program_header.all_learning_modules'), learning_area_index_path %>
+      <% end %>
     <% else %>
       <li class="nav-item">
         <%= link_to t('layouts.development_program_header.learning_area'), learning_area_index_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
@@ -25,21 +19,15 @@
 
     <%# Proficient Projects %>
     <% if current_user.staff? %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-projects"
-           role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('layouts.development_program_header.proficient_projects') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="dropdown-projects">
-          <%= link_to t('layouts.development_program_header.all_proficient_projects'), proficient_projects_path, class: 'dropdown-item' %>
-          <div class="dropdown-divider"></div>
-          <%= link_to t('layouts.development_program_header.requests'), requests_proficient_projects_path, class: 'dropdown-item' %>
-          <% if current_user.admin? %>
-            <%= link_to t('layouts.development_program_header.new_proficient_project'), new_proficient_project_path, class: 'dropdown-item' %>
-            <%= link_to t('admin.drop_off_locations'), admin_drop_off_locations_path, class: 'dropdown-item' %>
-          <% end %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'dropdown-projects', label: t('layouts.development_program_header.proficient_projects'), bar: :area) do |menu| %>
+        <% menu.with_link t('layouts.development_program_header.all_proficient_projects'), proficient_projects_path %>
+        <% menu.with_divider %>
+        <% menu.with_link t('layouts.development_program_header.requests'), requests_proficient_projects_path %>
+        <% if current_user.admin? %>
+          <% menu.with_link t('layouts.development_program_header.new_proficient_project'), new_proficient_project_path %>
+          <% menu.with_link t('admin.drop_off_locations'), admin_drop_off_locations_path %>
+        <% end %>
+      <% end %>
     <% else %>
       <li class="nav-item">
         <%= link_to t('layouts.development_program_header.proficient_projects'), proficient_projects_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
@@ -52,17 +40,11 @@
         <%= link_to t('devprog.nav.badges_view'), all_badges_development_programs_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
       </li>
     <% else %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-badges"
-           role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('layouts.development_program_header.badges') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="dropdown-badges">
-          <%= link_to t('devprog.nav.badges_view'), all_badges_development_programs_path, class: 'dropdown-item' %>
-          <div class="dropdown-divider"></div>
-          <%= link_to t('devprog.nav.badges_search'), badges_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'dropdown-badges', label: t('layouts.development_program_header.badges'), bar: :area) do |menu| %>
+        <% menu.with_link t('devprog.nav.badges_view'), all_badges_development_programs_path %>
+        <% menu.with_divider %>
+        <% menu.with_link t('devprog.nav.badges_search'), badges_path %>
+      <% end %>
     <% end %>
 
     <%# Orders %>
@@ -72,16 +54,10 @@
 
     <%# Kits %>
     <% if current_user.admin? %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-kits"
-           role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('layouts.development_program_header.kits') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="dropdown-kits">
-          <%= link_to t('layouts.development_program_header.kits'), project_kits_path, class: 'dropdown-item' %>
-          <%= link_to t('layouts.development_program_header.new_kit'), new_project_kit_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'dropdown-kits', label: t('layouts.development_program_header.kits'), bar: :area) do |menu| %>
+        <% menu.with_link t('layouts.development_program_header.kits'), project_kits_path %>
+        <% menu.with_link t('layouts.development_program_header.new_kit'), new_project_kit_path %>
+      <% end %>
     <% else %>
       <li class="nav-item">
         <%= link_to t('layouts.development_program_header.kits'), project_kits_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
@@ -89,33 +65,21 @@
     <% end %>
 
     <%# Coupons %>
-    <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-coupons"
-         role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <%= t('layouts.development_program_header.coupons') %>
-      </a>
-      <div class="dropdown-menu" aria-labelledby="dropdown-coupons">
-        <%= link_to t('layouts.development_program_header.redeem'), new_discount_code_path, class: 'dropdown-item' %>
-        <%= link_to t('layouts.development_program_header.my_coupons'), discount_codes_path, class: 'dropdown-item' %>
-        <% if current_user.admin? %>
-          <div class="dropdown-divider"></div>
-          <%= link_to t('layouts.development_program_header.manage_coupons'), coupon_codes_path, class: 'dropdown-item' %>
-        <% end %>
-      </div>
-    </li>
+    <%= render NavMenuComponent.new(id: 'dropdown-coupons', label: t('layouts.development_program_header.coupons'), bar: :area) do |menu| %>
+      <% menu.with_link t('layouts.development_program_header.redeem'), new_discount_code_path %>
+      <% menu.with_link t('layouts.development_program_header.my_coupons'), discount_codes_path %>
+      <% if current_user.admin? %>
+        <% menu.with_divider %>
+        <% menu.with_link t('layouts.development_program_header.manage_coupons'), coupon_codes_path %>
+      <% end %>
+    <% end %>
 
     <%# Videos - admin only %>
     <% if current_user.admin? %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="dropdown-videos"
-           role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-          <%= t('layouts.development_program_header.videos') %>
-        </a>
-        <div class="dropdown-menu" aria-labelledby="dropdown-videos">
-          <%= link_to t('layouts.development_program_header.new_video'), new_video_path, class: 'dropdown-item' %>
-          <%= link_to t('layouts.development_program_header.all_videos'), videos_path, class: 'dropdown-item' %>
-        </div>
-      </li>
+      <%= render NavMenuComponent.new(id: 'dropdown-videos', label: t('layouts.development_program_header.videos'), bar: :area) do |menu| %>
+        <% menu.with_link t('layouts.development_program_header.new_video'), new_video_path %>
+        <% menu.with_link t('layouts.development_program_header.all_videos'), videos_path %>
+      <% end %>
     <% end %>
 
   </ul>

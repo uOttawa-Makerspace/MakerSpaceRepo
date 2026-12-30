@@ -69,16 +69,24 @@ class StaffSpace < ApplicationRecord
   end
 
   # The calendar staff of a space for an event proposed at `occurrences`, each with the starts of those they are
-  # unavailable for (StaffUnavailability.clashes): available first, each part by name.
+  # unavailable for (StaffUnavailability::Absences#clashing) and the number of their linked calendars that could not
+  # be read: available first, each part by name.
   def self.conflicts(space_id, occurrences)
     colors = colors_in(space_id)
     staff = calendar_staff(space_id).to_a
-    clashes = StaffUnavailability.clashes(staff, occurrences)
+    absences_by_user = StaffUnavailability.absences_during(staff, occurrences)
     rows = staff.map do |member|
-      starts = clashes.fetch(member.id, []).map { |clash| clash.starts_at.utc.iso8601 }
-      { id: member.id, name: member.name, color: colors[member.id], unavailableStarts: starts }
+      absences = absences_by_user.fetch(member.id, StaffUnavailability::NO_ABSENCES)
+      starts = absences.clashing(occurrences).map { |clash| clash.starts_at.utc.iso8601 }
+      { id: member.id, name: member.name, color: colors[member.id], unavailableStarts: starts,
+        unreadableCalendars: absences.unreadable_calendars }
     end
     rows.sort_by { |row| name_order(row[:name]) }.partition { |row| row[:unavailableStarts].empty? }.flatten(1)
+  end
+
+  # The sidebar's members by name alone (id, name, colour): the rows of the admin calendar's staff view.
+  def self.staff_view_rows(sidebar)
+    sidebar.sort_by { |member| name_order(member.fetch(:name)) }.map { |member| member.slice(:id, :name, :color) }
   end
 
   # How the staff lists order names: whatever the case, an accented letter as its letter. A letter the table does not

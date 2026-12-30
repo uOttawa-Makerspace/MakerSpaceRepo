@@ -135,7 +135,9 @@ RSpec.describe StaffSpace, "the colour when the palette is used up",
 end
 
 RSpec.describe StaffSpace, "names in the sidebar",
-               type: :model, mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.name_order"] do
+               type: :model,
+                mutant_expression: %w[StaffSpace.calendar_sidebar StaffSpace.staff_view_rows
+                                    StaffSpace.name_order] do
   it "are ordered whatever their case" do
     space = create(:space)
     %w[Bob adam Cleo].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
@@ -148,6 +150,13 @@ RSpec.describe StaffSpace, "names in the sidebar",
     %w[Ab a_b].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
 
     expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[a_b Ab])
+  end
+
+  it "order the staff view's rows by name alone, without the busy mark" do
+    members = [{ id: 1, name: "zed", color: "#111111", busy: true }, { id: 2, name: "Émile", color: nil, busy: false }]
+
+    rows = [{ id: 2, name: "Émile", color: nil }, { id: 1, name: "zed", color: "#111111" }]
+    expect(described_class.staff_view_rows(members)).to eq(rows)
   end
 
   it "read an accented name as its letter, as the event dialog's staff do" do
@@ -230,10 +239,12 @@ RSpec.describe StaffSpace, ".conflicts_for",
     busy(amy, [2027, 3, 1, 9], [2027, 3, 1, 12])
 
     expect(ranking([2027, 3, 1, 10], [2027, 3, 1, 11])).to eq([
-      { id: fay.id, name: "Fay", color: "#444444", unavailableStarts: [] },
-      { id: zed.id, name: "zed", color: "#111111", unavailableStarts: [] },
-      { id: amy.id, name: "amy", color: "#333333", unavailableStarts: ["2027-03-01T15:00:00Z"] },
-      { id: emile.id, name: "Émile", color: "#222222", unavailableStarts: ["2027-03-01T15:00:00Z"] }
+      { id: fay.id, name: "Fay", color: "#444444", unavailableStarts: [], unreadableCalendars: 0 },
+      { id: zed.id, name: "zed", color: "#111111", unavailableStarts: [], unreadableCalendars: 0 },
+      { id: amy.id, name: "amy", color: "#333333", unavailableStarts: ["2027-03-01T15:00:00Z"],
+        unreadableCalendars: 0 },
+      { id: emile.id, name: "Émile", color: "#222222", unavailableStarts: ["2027-03-01T15:00:00Z"],
+        unreadableCalendars: 0 }
     ])
   end
 

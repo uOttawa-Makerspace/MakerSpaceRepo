@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Files dropped on the repository edit form outside its drop zones
-# (app/javascript/controllers/repository_drop_controller.js).
+# (app/javascript/controllers/repository_drop_controller.ts).
 RSpec.describe "Repository edit form drops", type: :system, skip_bullet: true do
   let(:owner) { create(:user, :regular_user) }
   let!(:repo) { create(:repository, owner: owner, users: [owner]) }

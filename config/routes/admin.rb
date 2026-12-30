@@ -185,11 +185,14 @@ namespace :admin do
 
   namespace :calendar do
     resources :staff_conflicts, only: :index
+    # One's own choice of the calendar's look (NewLook).
+    resource :look, only: :update
   end
   resources :calendar, only: :index do
     collection do
       get 'unavailabilities_json/:id', to: 'calendar#unavailabilities_json', as: :unavailabilities_json
       get 'imported_calendars_json/:id', to: 'calendar#imported_calendars_json', as: :imported_calendars_json
+      get 'events_elsewhere_json/:id', to: 'calendar#events_elsewhere_json', as: :events_elsewhere_json
       post :update_color
     end
   end
@@ -212,6 +215,11 @@ namespace :admin do
   resources :memberships, only: [:index, :update]
 
   resource :integration_health, only: :show
+
+  # Redesigned pages people can try (NewLook): who has each, and what is decided for everyone.
+  resources :new_features, only: %i[index update] do
+    resources :people, only: :update, module: :new_features
+  end
   
 end
 # For singular routes

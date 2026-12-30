@@ -88,7 +88,7 @@
             <%= f.label :photos, t('learning_area.form.gallery'), class: 'form-label' %>
             <div class="input-group">
                 <%= f.file_field :photos, multiple: true, class: 'form-control image-upload', aria: { label: t('common.names.select_pictures') } %>
-                <button class="btn btn-success" type="button" id="new-photo-input" data-action="learning-module-form#addPhoto" aria-label="<%= t('common.names.add_image_input') %>">
+                <button class="btn btn-success" type="button" id="new-photo-input" aria-label="<%= t('common.names.add_image_input') %>" data-remove-label="<%= t('common.remove') %>">
                     <i class="fa-solid fa-plus"></i>
                 </button>
             </div>

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The "Find by" box above the admin announcements table (src/sorting.js
+# The "Find by" box above the admin announcements table (src/sorting.ts
 # findSession): typing hides the rows that do not contain the text. Real login,
 # real page JS.
 RSpec.describe "Table search box", type: :system do

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/keys.js on the admin key pages (new,
+# Page script app/javascript/entrypoints/keys.ts on the admin key pages (new,
 # edit, assign, revoke, show). Real login, real page JS.
 RSpec.describe "Admin key pages", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }

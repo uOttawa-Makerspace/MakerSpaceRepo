@@ -69,9 +69,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def shift_row
       { id: "event-#{shift.id}", title: "Shift for Alice Shift, Bruno Shift",
         start: "2027-03-13T22:00:00-05:00", end: "2027-03-14T04:00:00-04:00", allDay: false,
-        extendedProps: { name: "Shift", draft: false, description: "Front desk", eventType: "shift", hours: 5.0,
-                         trainingId: nil,
-                         language: nil, course_name: nil,
+        extendedProps: { name: "Shift", draft: false, description: "Front desk", eventType: "shift",
+                         titleAlone: "Shift", hours: 5.0, trainingId: nil, language: nil, course_name: nil,
                          assignedUsers: [{ id: alice.id, name: "Alice Shift" }, { id: bruno.id, name: "Bruno Shift" }],
                          background: "linear-gradient(to right, #ff0000 0.0%, #ff0000 50.0%, #00aa00 50.0%, #00aa00 100.0%);" } }
     end
@@ -79,7 +78,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def lesson_row
       { id: "event-#{lesson.id}", title: "✎ Laser Cutting (MCG 1101 - English) for Cara Train",
         start: "2027-03-16T09:00:00-04:00", end: "2027-03-16T11:00:00-04:00", allDay: false,
-        extendedProps: { name: "Training", draft: true, description: "Bring goggles", eventType: "training", hours: 2.0,
+        extendedProps: { name: "Training", draft: true, description: "Bring goggles", eventType: "training",
+                         titleAlone: "✎ Laser Cutting (MCG 1101 - English)", hours: 2.0,
                          trainingId: training.id, language: "English", course_name: CourseName.find(course.id).as_json,
                          assignedUsers: [{ id: cara.id, name: "Cara Train" }],
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%); opacity: 0.8;" } }
@@ -90,8 +90,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
       { id: "event-#{sync.id}", title: "Weekly sync", start: format("2027-03-%<day>02dT09:00:00%<offset>s", day: day, offset: offset),
         end: format("2027-03-%<day>02dT10:30:00%<offset>s", day: day, offset: offset),
         allDay: false,
-        extendedProps: { name: "Meeting", draft: false, description: "Agenda", eventType: "meeting", hours: 1.5,
-                         trainingId: nil,
+        extendedProps: { name: "Meeting", draft: false, description: "Agenda", eventType: "meeting",
+                         titleAlone: "Weekly sync", hours: 1.5, trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);",
                          series: { frequency: "WEEKLY", weekdays: ["MO"], until: nil },
@@ -103,7 +103,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def open_hours_row(day, offset)
       { id: "event-#{open_hours.id}", title: "✎ Open hours", start: "2027-03-#{day}T10:00:00#{offset}",
         end: "2027-03-#{day}T12:00:00#{offset}", allDay: false,
-        extendedProps: { name: "Other", draft: true, description: nil, eventType: "other", hours: 2.0, trainingId: nil,
+        extendedProps: { name: "Other", draft: true, description: nil, eventType: "other",
+                         titleAlone: "✎ Open hours", hours: 2.0, trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%); opacity: 0.8;",
                          series: { frequency: "DAILY", weekdays: [], until: nil },
@@ -115,8 +116,8 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     def holiday_row
       { id: "event-#{holiday.id}", title: "Holiday", start: "2027-03-17T00:00:00-04:00", end: "2027-03-18T00:00:00-04:00",
         allDay: true,
-        extendedProps: { name: "Other", draft: false, description: nil, eventType: "other", hours: 24.0,
-                         trainingId: nil,
+        extendedProps: { name: "Other", draft: false, description: nil, eventType: "other",
+                         titleAlone: "Holiday", hours: 24.0, trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: unassigned,
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);" } }
     end
@@ -211,7 +212,7 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     expect(response.body).to eq(
       '[{"id":"meeting","events":[{"id":"event-' + event.id.to_s + '","title":"Board","start":"2027-04-01T10:00:00-04:00",' \
       '"end":"2027-04-01T11:00:00-04:00","allDay":false,"extendedProps":{"name":"Meeting","draft":false,"description":"Q2",' \
-      '"eventType":"meeting","hours":1.0,"trainingId":null,"language":null,"course_name":null,' \
+      '"eventType":"meeting","titleAlone":"Board","hours":1.0,"trainingId":null,"language":null,"course_name":null,' \
       '"assignedUsers":[{"id":0,"name":"Unassigned"}],"background":"linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);"}}]}]'
     )
   end

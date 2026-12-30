@@ -136,7 +136,7 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(body.size).to eq(1)
       staff_entry = body.first
       expect(staff_entry.keys)
-        .to eq(%w[id name color unavailabilities])
+        .to eq(%w[id name color unavailabilities unreadableCalendars])
       expect(staff_entry["id"]).to eq(staff.id)
       expect(staff_entry["color"]).to eq("#3788d8")
 
@@ -587,8 +587,8 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(entry["start"]).to eq("2099-01-01T10:00:00-05:00")
       expect(entry["end"]).to eq("2099-01-01T11:00:00-05:00")
       expect(entry["className"]).to eq("unavailability")
-      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "description" => nil,
-                                           "occurrenceStart" => "2099-01-01T15:00:00Z")
+      expect(entry["extendedProps"]).to eq("name" => "#{staff.name} External Unavailability", "title" => "Dentist",
+                                           "description" => nil, "occurrenceStart" => "2099-01-01T15:00:00Z")
     end
 
     it "serves the space's imported calendars from their ICS url (HTTP stubbed)" do
@@ -897,6 +897,59 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       options = page.css("select#space_id option")
       expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
       expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
+    end
+  end
+
+  describe "the new look on the page" do
+    let(:look) { NewLook.new(:calendar) }
+
+    def calendar_element
+      get admin_calendar_index_path
+      Nokogiri::HTML(response.body).at_css("#admin_calendar")
+    end
+
+    def marks = [calendar_element["class"], calendar_element["data-admin-calendar-new-look-value"]]
+
+    before do
+      StaffSpace.create!(user: admin, space: space, color: "#000000")
+      log_in!(admin)
+    end
+
+    it "leaves the page as it was for an admin who never chose it" do
+      expect(marks).to eq([nil, nil])
+    end
+
+    it "marks the page for an admin who turned it on, and not for another" do
+      look.choose(create(:user, :admin), true)
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, true)
+      expect(marks).to eq(%w[new-look true])
+    end
+
+    it "gives the staff view its rows by name, whoever has unavailabilities, only in the new look" do
+      zoe = create(:user, :staff, name: "Zoe", space_id: space.id)
+      create(:staff_space, user: zoe, space: space, color: "#111111")
+      create(:staff_unavailability, user: zoe)
+      rows = -> { calendar_element["data-admin-calendar-staff-value"] }
+      expect(rows.call).to be_nil
+
+      look.choose(admin, true)
+
+      expect(JSON.parse(rows.call)).to eq([
+        { "id" => admin.id, "name" => admin.name, "color" => "#000000" },
+        { "id" => zoe.id, "name" => "Zoe", "color" => "#111111" }
+      ].sort_by { |row| StaffSpace.name_order(row["name"]) })
+    end
+
+    it "follows the setting for everyone over the admin's choice" do
+      look.choose(admin, true)
+      look.everyone = "off"
+      expect(marks).to eq([nil, nil])
+
+      look.choose(admin, false)
+      look.everyone = "on"
+      expect(marks).to eq(%w[new-look true])
     end
   end
 end

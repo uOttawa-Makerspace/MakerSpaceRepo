@@ -1,0 +1,11 @@
+<%= form_with url: url, method: :patch, html: html_attributes do |form| %>
+  <div class="<%= classes %>">
+    <%= form.check_box name, id: nil, checked: checked, autocomplete: "off",
+          class: "form-check-input", **box, onchange: "this.form.requestSubmit()" %>
+  </div>
+  <% if without_script %>
+    <noscript>
+      <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="<%= without_script %>: <%= label %>"><%= without_script %></button>
+    </noscript>
+  <% end %>
+<% end %>

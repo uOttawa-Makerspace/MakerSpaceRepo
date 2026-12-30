@@ -6,11 +6,15 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t('common.close') %>"></button>
             </div>
             <div class="modal-body">
-                <div id="calendar_dialog_alert"></div>
+                <div id="calendar_dialog_alert" class="sticky-top"></div>
                 <%= form_with url: admin_events_path, scope: :event, local: false, html: { id: "eventForm", class: "useTurbo" } do |f| %>
                     <div id="staff_select_container" class="mb-3">
                         <label class="form-label" for="staff_select">Assigned Staff</label>
-                        <select name="staff_select[]" id="staff_select" class="form-select" multiple data-staff="<%= @modal_staff.to_json %>"></select>
+                        <%= select_tag "staff_select[]", nil, id: "staff_select", class: "form-select", multiple: true,
+                              data: { staff: @modal_staff, unlisted_staff: t("admin.calendar_dialog.unlisted_staff"),
+                                      select_person: t("admin.calendar_dialog.select_person"),
+                                      unreadable_calendar: t("admin.calendar_dialog.unreadable_calendar"),
+                                      person_locked: t("admin.calendar_dialog.person_locked") } %>
                     </div>
 
                     <div class="form-check mb-3">
@@ -47,6 +51,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="recurrence_until">Ends (Leave blank for never)</label>
                             <input type="date" id="recurrence_until" class="form-control">
+                            <%= render(AlertComponent.new(kind: :danger, role: "alert", id: "until_error", class: "d-none mt-2")) { t("calendar_dialog.ends_before_start") } %>
                         </div>
 
                         <div id="weekly_options" class="mb-3" style="display: none;">
@@ -73,6 +78,7 @@
                             {include_blank: 'Select an event type'},
                             class: 'form-select',
                             id: 'event_type_select',
+                            data: { type_locked: t("admin.calendar_dialog.type_locked") },
                             required: true %>
                     </div>
 
@@ -112,6 +118,7 @@
                     <%= f.hidden_field :utc_end_time, id: "utc_end_time" %>
                     <%= f.hidden_field :recurrence_rule, id: "recurrence_rule_field" %>
                     <%= hidden_field_tag :keep_series_times, "1", id: "keep_series_times", disabled: true %>
+                    <%= hidden_field_tag :keep_series_repeat, "1", id: "keep_series_repeat", disabled: true %>
                     <%= f.hidden_field :space_id, value: @space_id %>
                     <%# The occurrence the dialog was opened on, for "update this"; filled like the delete forms' %>
                     <%= hidden_field_tag :start_date, nil, id: nil, class: "occurrence_start" %>
@@ -220,11 +227,6 @@
     
     .modal-backdrop {
         opacity: 20% !important;
-    }
-
-    .modal-footer .dropdown-menu::before,
-    .modal-footer .dropdown-menu::after {
-        display: none !important;
     }
 
     .unavailability-locked select:disabled {

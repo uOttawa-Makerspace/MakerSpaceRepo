@@ -185,14 +185,13 @@ RSpec.describe "Explore filters", type: :system do
     end
 
     it "shows the panels and no button without JavaScript" do
-      page.driver.browser.execute_cdp("Emulation.setScriptExecutionDisabled", value: true)
-      visit explore_path
+      without_scripts do
+        visit explore_path
 
-      expect(page).to have_css("fieldset", count: 2)
-      expect(page).to have_css("fieldset .form-check", count: 14)
-      expect(page).to have_no_css("#explore-filters-toggle")
-    ensure
-      page.driver.browser.execute_cdp("Emulation.setScriptExecutionDisabled", value: false)
+        expect(page).to have_css("fieldset", count: 2)
+        expect(page).to have_css("fieldset .form-check", count: 14)
+        expect(page).to have_no_css("#explore-filters-toggle")
+      end
     end
 
     %w[light dark].each do |theme|

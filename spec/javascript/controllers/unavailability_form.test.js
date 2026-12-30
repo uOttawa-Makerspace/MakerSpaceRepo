@@ -137,6 +137,7 @@ describe("repeat options", () => {
   });
 
   it("warns when no weekday is ticked, and clears the warning when one is", () => {
+    $("recurrence_frequency").value = "WEEKLY";
     fire($("day_MO"), "change");
     expect($("day_freq_error").classList.contains("d-none")).toBe(false);
     $("day_MO").checked = true;
@@ -144,9 +145,33 @@ describe("repeat options", () => {
     expect($("day_freq_error").classList.contains("d-none")).toBe(true);
   });
 
+  it("takes the warning away when All Day ticks the start's weekday", () => {
+    $("recurrence_frequency").value = "WEEKLY";
+    fire($("day_MO"), "change");
+    $("start_time_field").value = "2027-03-17T10:30";
+    $("all_day_checkbox").checked = true;
+    fire($("all_day_checkbox"), "change");
+    expect($("day_WE").checked).toBe(true);
+    expect($("day_freq_error").classList.contains("d-none")).toBe(true);
+  });
+
   it("also checks the weekdays when the end date changes", () => {
+    $("recurrence_frequency").value = "WEEKLY";
     fire($("recurrence_until"), "change");
     expect($("day_freq_error").classList.contains("d-none")).toBe(false);
+  });
+
+  it("asks for a weekday only of a weekly repeat, and forgets it once closed", () => {
+    const hidden = () => $("day_freq_error").classList.contains("d-none");
+    $("recurrence_frequency").value = "DAILY";
+    fire($("recurrence_until"), "change");
+    expect(hidden()).toBe(true);
+
+    $("recurrence_frequency").value = "WEEKLY";
+    fire($("day_MO"), "change");
+    expect(hidden()).toBe(false);
+    fire($("unavailabilityModal"), "hidden.bs.modal");
+    expect(hidden()).toBe(true);
   });
 
   it("does not let a click on the scope radios close the menu", () => {
@@ -331,6 +356,94 @@ describe("keeping the series' own times", () => {
     controller().openForAdd();
     submit();
     expect($("keep_series_times").disabled).toBe(true);
+  });
+
+  it("asks to keep the stored repeat only while its fields are as filled", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    $("title").value = "Renamed";
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(false);
+
+    $("day_MO").checked = false;
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
+
+    controller().openForEdit(entry());
+    submit();
+    expect($("keep_series_repeat").disabled).toBe(true);
+  });
+});
+
+describe("the scope of a save", () => {
+  const offered = () =>
+    [...document.querySelectorAll('[name="update_scope"]')].map(
+      (radio) => !radio.disabled,
+    );
+
+  it("is sent only while the dialog shows a series", () => {
+    controller().openForEdit(entry());
+    expect(offered()).toEqual([false]);
+    controller().openForEdit(entry({ series: weekly() }));
+    expect(offered()).toEqual([true]);
+    controller().openForAdd();
+    expect(offered()).toEqual([false]);
+    // a repeat that cannot be read is still answered about its rule
+    controller().openForEdit(entry({ unreadableSeries: true }));
+    expect(offered()).toEqual([true]);
+  });
+});
+
+describe("the end of a repeat", () => {
+  const change = (id, value) => {
+    $(id).value = value;
+    fire($(id), "change", { bubbles: true });
+  };
+  const messageHidden = () => $("until_error").classList.contains("d-none");
+
+  it("may be set before the day opened of a series being edited", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect(messageHidden()).toBe(true);
+  });
+
+  it("keeps a refusal of the server until the next answer, through a change and a submit", () => {
+    controller().openForEdit(entry({ series: weekly() }));
+    $("calendar_dialog_alert").innerHTML = '<div class="alert">Failed</div>';
+    change("recurrence_until", "2027-04-30");
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+    fire($("unavailForm"), "submit", { cancelable: true });
+    expect($("calendar_dialog_alert").innerHTML).not.toBe("");
+  });
+
+  it("judges a two-digit year once its field is left, not while it is typed", () => {
+    controller().openForEdit(entry());
+    change("recurrence_frequency", "DAILY");
+    $("recurrence_until").focus();
+    change("recurrence_until", "0027-03-24");
+    expect(messageHidden()).toBe(true);
+
+    $("recurrence_until").blur();
+
+    expect(messageHidden()).toBe(false);
+    expect($("save_button").disabled).toBe(true);
+  });
+
+  it("holds Save back for a new repeat before its start, with the message tied to the field", () => {
+    controller().openForEdit(entry());
+    change("recurrence_frequency", "DAILY");
+    change("recurrence_until", "2027-01-01");
+    expect($("save_button").disabled).toBe(true);
+    expect(messageHidden()).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-describedby")).toBe(
+      "until_error",
+    );
+    expect($("recurrence_until").getAttribute("aria-invalid")).toBe("true");
+
+    change("recurrence_until", "2099-01-01");
+    expect($("save_button").disabled).toBe(false);
+    expect($("recurrence_until").hasAttribute("aria-describedby")).toBe(false);
+    expect($("recurrence_until").getAttribute("aria-invalid")).toBe("false");
   });
 });
 

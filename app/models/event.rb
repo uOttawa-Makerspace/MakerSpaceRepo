@@ -1,4 +1,5 @@
 class Event < ApplicationRecord
+  include ScheduleValidations
   include Reschedulable
   # Where an event's Google copy is, read before the event is destroyed or unpublished.
   GoogleCopy = Data.define(:google_event_id, :calendar_id, :event_id)
@@ -8,6 +9,18 @@ class Event < ApplicationRecord
   UNASSIGNED_COLOR = "#bbb"
   MY_CALENDAR_UNASSIGNED_COLOR = "#3788d8"
 
+  # The staff a dialog sends with a save: the user ids chosen in it, and those it showed as assigned when it opened.
+  # A page opened before the dialog sent them gives nil for `shown` (kept for one release).
+  class StaffChoice < Data.define(:chosen, :shown)
+    # Who the save assigns: those chosen whom the dialog did not show as assigned. One it showed, and somebody else has
+    # taken off since, stays off.
+    def added = chosen - shown.to_a
+
+    # Who the save takes off: those shown and no longer chosen. An earlier page listed only the space's present staff,
+    # so nobody else can have been taken off on it.
+    def taken_off(space_id) = (shown || StaffSpace.calendar_staff(space_id).ids) - chosen
+  end
+
   # Whether a feed range is longer than the limit. An hour of slack lets a range counted in local days across a
   # clock change (an hour longer in seconds) through.
   def self.feed_range_too_long?(from, to)
@@ -16,6 +29,16 @@ class Event < ApplicationRecord
 
   # The event types stored for a space, alphabetical.
   def self.types_in(space_id) = where(space_id: space_id).distinct.order(:event_type).pluck(:event_type)
+
+  # The rows of the events of other spaces in the window (a CalendarWindow) that somebody on this space's staff list is
+  # assigned to: one for each of them and each occurrence. No view draws them as events; the admin calendar's staff view
+  # shows who they keep, when and where.
+  def self.rows_elsewhere(space_id, window)
+    staff = StaffSpace.calendar_staff(space_id).ids
+    theirs = EventAssignment.where(user_id: staff).select(:event_id)
+    events = window.records(where.not(space_id: space_id).where(id: theirs)).includes(:space, :event_assignments)
+    events.flat_map { |event| event.rows_elsewhere(window, staff) }
+  end
 
   belongs_to :created_by, class_name: 'User'
   # Who last edited the event in the admin calendar; empty for an event nobody has edited since it was created.
@@ -39,6 +62,7 @@ class Event < ApplicationRecord
   validate :start_time_must_be_before_end_time
   validates :recurrence_rule, recurrence_rule: true, if: :check_recurrence_rule?
   validate :weekly_frequency_must_contain_days
+  validate :repeat_must_have_a_day, if: :will_save_change_to_recurrence_rule?
 
   # The repeat rule is checked when it changes and when a draft is published (not when an event goes back to draft), so a
   # stored rule that is no longer valid cannot go live but does not block other edits.
@@ -60,7 +84,8 @@ class Event < ApplicationRecord
     failed = []
     # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
     transaction(requires_new: true) do
-      drafts_in(space_id, range).find_each do |event|
+      # read with their row locks, so that one deleted, moved or published meanwhile is left out
+      drafts_in(space_id, range).lock.find_each do |event|
         (event.publish(by: by) ? published : failed) << event
       end
       next if failed.empty?
@@ -85,7 +110,8 @@ class Event < ApplicationRecord
   # The caller queues the removals with remove_from_google_later after this returns.
   def self.destroy_drafts!(space_id, range)
     transaction do
-      deletable_drafts_in(space_id, range).includes(:space).order(:id).map(&:destroy_for_google_removal!)
+      # read with their row locks: one published or deleted meanwhile is left out, and a save of one waits here
+      deletable_drafts_in(space_id, range).includes(:space).order(:id).lock.map(&:destroy_for_google_removal!)
     end
   end
 
@@ -107,6 +133,11 @@ class Event < ApplicationRecord
     "#{prefix}#{titled_by_assignees? ? assignees_title : title}"
   end
 
+  # display_title without the assignees it may name, for a page that lists them on a line of their own.
+  def title_alone
+    titled_by_assignees? ? "#{'✎ ' if draft}#{assignees_title_subject}" : display_title
+  end
+
   # The event as the admin calendar draws it in the window (a CalendarWindow): one row, or for a series one row for
   # each of its occurrences. staff_colors holds each staff member's colour in the space, by user id.
   def feed_rows(window, staff_colors)
@@ -114,13 +145,29 @@ class Event < ApplicationRecord
     recurrence_rule.blank? ? [row] : series_rows(window, row)
   end
 
+  # Its rows for those of `staff` (user ids) who are assigned to it, as Event.rows_elsewhere gives them.
+  def rows_elsewhere(window, staff)
+    rows = time_rows(window, "elsewhere-#{id}")
+    (event_assignments.map(&:user_id) & staff).flat_map do |user_id|
+      rows.map { |row| elsewhere_row(row, user_id) }
+    end
+  end
+
+  # One of time_rows as the row of one of those on it.
+  def elsewhere_row(row, user_id)
+    marks = row.fetch(:extendedProps).slice(:unreadableSeries)
+    row.merge(id: "#{row.fetch(:id)}-#{user_id}",
+              extendedProps: { elsewhere: { userId: user_id, space: space.name, draft: draft }, **marks })
+  end
+  private :elsewhere_row
+
   # The event's row with its own times: a one-off's, and what every row of a series starts from.
   def feed_row(staff_colors)
     { id: feed_id, title: display_title(include_draft_indicator: true),
       start: start_time.iso8601, end: end_time.iso8601,
       allDay: CalendarTime.all_day?(start_time, end_time),
       extendedProps: { name: event_type.capitalize, draft: draft, description: description, eventType: event_type,
-                       hours: hours_between(start_time, end_time),
+                       titleAlone: title_alone, hours: hours_between(start_time, end_time),
                        trainingId: training_id, language: language, course_name: course_name,
                        assignedUsers: feed_assignees, background: feed_background(staff_colors) } }
   end
@@ -140,56 +187,75 @@ class Event < ApplicationRecord
     GoogleCalendar::PendingChange.ask_push(id).enqueue
   end
 
+  # Tells Google of this event as it is stored: the removal of its copy once destroyed, else a push. It is read again,
+  # because it may have been published or unpublished since this copy was loaded. Call it after the commit.
+  def sync_to_google_later
+    if destroyed?
+      self.class.remove_from_google_later(google_copy)
+    else
+      self.class.uncached { self.class.find_by(id: id) }&.push_to_google_later
+    end
+  end
+
   # The Google calendar that holds this event's Google copy: the recorded one, else the calendar of its space.
   def google_calendar
     google_calendar_id.presence || GoogleCalendar::EventPublisher.calendar_id_for(space)
   end
 
-  # Makes the event a draft. The Google ids are cleared because Google does not let a removed event's id be
-  # created again; a later publish chooses a new one. Returns false when the event cannot be saved. The caller
-  # reads google_event_id and google_calendar first and, once this has committed, queues the removal of the
-  # Google copy with Event.remove_from_google_later.
+  # Makes the event a draft, under its row lock, so that a publish made since this copy was loaded is taken back
+  # too. The Google ids are cleared because Google does not let a removed event's id be created again; a later publish
+  # chooses a new one. Returns false when the event cannot be saved. The block is given where the Google copy is
+  # (google_copy), read under the lock; once this has committed, the caller queues its removal with
+  # Event.remove_from_google_later.
   def unpublish(by:)
-    update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    with_lock do
+      yield google_copy if block_given?
+      update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    end
   end
 
-  # Makes the event live, as `by`. Returns false when the event cannot be saved. The caller pushes it to Google once
-  # this has committed (push_to_google_later).
+  # Makes the event live, as `by`, under its row lock, so that what is checked is what is stored. Returns false when
+  # the event cannot be saved. The caller pushes it to Google once this has committed (push_to_google_later).
   def publish(by:)
-    update(draft: false, updated_by: by)
+    with_lock { update(draft: false, updated_by: by) }
   end
 
-  # Updates the event and replaces its staff with `staff_ids`, all or none: a refused change or staff member raises
-  # ActiveRecord::RecordInvalid and the event and its staff stay as they were. The caller pushes the event to
-  # Google after this returns.
-  def update_with_staff!(attributes, staff_ids)
-    transaction do
-      update!(attributes)
-      event_assignments.destroy_all
-      assign_staff!(staff_ids)
+  # Updates the event and its staff as a dialog left them, all or none: a refused change or staff member raises
+  # ActiveRecord::RecordInvalid and the event and its staff stay as they were. `choice` is the dialog's StaffChoice:
+  # only who was taken off loses their assignment, who stays keeps theirs and who is new gets one.
+  # The event's row is held (update_from_dialog!), so two saves at once cannot assign somebody twice. `opened`,
+  # `series` and a false answer are as there. The caller pushes the event to Google after this returns true.
+  def update_with_staff!(attributes, choice, opened: nil, series: false)
+    taken_off = choice.taken_off(space_id) # before the update, which may move the event to another space
+    update_from_dialog!(attributes, opened: opened, series: series) do
+      event_assignments.where(user_id: taken_off).destroy_all
+      assign_staff!(choice.added)
     end
   end
 
   # Takes one occurrence out of this series: the rule gets `excluded`, the instant that occurrence starts, and a new
-  # one-off `replacement` (a new, unsaved event) with `staff_ids` takes its place, all or none. A refused
-  # series, replacement or staff member raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes
-  # both events to Google after this returns true; false, and nothing kept, when the occurrence the dialog was opened on
-  # (`opened`) is gone.
-  def split_occurrence!(excluded, replacement, staff_ids, by:, opened: nil)
+  # one-off `replacement` (a new, unsaved event) takes its place, all or none, with the staff the dialog left on it
+  # (`choice`, as in update_with_staff!); the series keeps its own. A refused series, replacement or staff member
+  # raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes both events to Google after this returns
+  # true; a series that had no other day is destroyed by then. False, and nothing kept, when the occurrence the dialog
+  # was opened on (`opened`) is gone.
+  def split_occurrence!(excluded, replacement, choice, by:, opened: nil)
     with_lock do
-      return false if occurrence_gone?(opened)
+      return false unless repeats_on?(opened)
 
-      update!(recurrence_rule: rule_without(excluded), updated_by: by)
+      staying = assigned_ids - choice.taken_off(space_id)
+      shorten_or_destroy!(rule_without(excluded), updated_by: by)
       replacement.save!
-      replacement.assign_staff!(staff_ids)
+      replacement.carry_staff!(staying)
+      replacement.assign_staff!(choice.added)
       true
     end
   end
 
-  # Assigns each user id to the event. A user id that is not a user raises ActiveRecord::RecordInvalid, so call this
-  # inside the transaction of the write that owns it.
-  def assign_staff!(staff_ids)
-    staff_ids.each { |staff_id| event_assignments.create!(user_id: staff_id) }
+  # Assigns each of these users who is not assigned yet. An id that is no user's raises ActiveRecord::RecordInvalid, so
+  # call this inside the transaction of the write that owns it.
+  def assign_staff!(user_ids)
+    (user_ids.uniq - assigned_ids).each { |user_id| event_assignments.create!(user_id: user_id) }
   end
 
   # Destroys the event and returns its GoogleCopy, read before the row is gone, for the caller to pass to
@@ -220,7 +286,18 @@ class Event < ApplicationRecord
     feed_background(staff_colors, fallback: MY_CALENDAR_UNASSIGNED_COLOR)
   end
 
+  protected
+
+  # Gives this new event people another event has, deleted accounts too, whom assign_staff! refuses. It does not look
+  # at who is assigned already.
+  def carry_staff!(user_ids)
+    User.including_deleted.find(user_ids).each { |user| event_assignments.create!(user: user) }
+  end
+
   private
+
+  # Who is assigned as the database has it, in the order they were assigned. The column allows a row without a person.
+  def assigned_ids = EventAssignment.where(event_id: id).order(:id).pluck(:user_id).compact
 
   # Equal stripes in each assignee's colour (fallback for a missing one); a draft is faded.
   def feed_background(staff_colors, fallback: UNASSIGNED_COLOR)
@@ -262,6 +339,24 @@ class Event < ApplicationRecord
 
   def with_props(row, **props) = row.merge(extendedProps: row.fetch(:extendedProps).merge(props))
 
+  # When it runs in the window: its id, start, end and whether all day, once for each occurrence, each with an id of
+  # its own. A series whose rule cannot be expanded runs once, at its own start, marked in whatever window.
+  def time_rows(window, key)
+    return [own_time_row(key)] if recurrence_rule.blank?
+
+    occurrences = RecurringSeries.for_record(self).occurrences_in(window)
+    occurrences.map { |occurrence| occurrence.feed_row(key, { extendedProps: {} }, id_per_start: true) }
+  rescue *RecurringSeries::UNREADABLE_RULE => e
+    Rails.error.report(e, context: { event_id: id })
+    [with_props(own_time_row(key), unreadableSeries: true)]
+  end
+
+  # The row of time_rows with its own times.
+  def own_time_row(key)
+    { id: key, start: start_time.iso8601, end: end_time.iso8601,
+      allDay: CalendarTime.all_day?(start_time, end_time), extendedProps: {} }
+  end
+
   # The real length, which the staff hours add up: on a night the clocks change it is not what their faces say.
   def hours_between(from, to) = (to - from) / 1.hour
 
@@ -277,16 +372,5 @@ class Event < ApplicationRecord
     Event.where(id: id, google_event_id: [nil, ""]).update_all(google_event_id: SecureRandom.hex(16))
     self.google_event_id = Event.where(id: id).pick(:google_event_id)
     clear_attribute_changes([:google_event_id])
-  end
-
-  def start_time_must_be_before_end_time
-    return unless start_time.present? && end_time.present? && start_time >= end_time
-    errors.add(:start_time, :before_end_time)
-  end
-  
-  def weekly_frequency_must_contain_days
-    if recurrence_rule.present? && recurrence_rule.include?("FREQ=WEEKLY") && !recurrence_rule.include?("BYDAY")
-      errors.add(:recurrence_rule, :weekly_needs_days)
-    end
   end
 end

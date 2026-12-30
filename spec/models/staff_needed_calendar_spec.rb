@@ -153,6 +153,25 @@ RSpec.describe StaffNeededCalendar, "on the admin calendar", type: :model do
 
     expect(described_class.linked).to eq([linked])
   end
+
+  it "sends its source also when the calendar could not be read, without rows, and says so" do
+    url = "https://calendar.example/room.ics"
+    calendar = described_class.new(calendar_url: url, name: "Room")
+    window = CalendarWindow.week_of(RecurrenceRule::ZONE.local(2099, 1, 5))
+    allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(nil)
+
+    unreadable = { id: calendar.feed_id, color: calendar.display_color, events: [], unreadable: true }
+    expect(calendar.admin_feed_source(window)).to eq(unreadable)
+
+    event = ["BEGIN:VEVENT", "UID:a@ics.test", "DTSTART:20990105T150000Z", "DTEND:20990105T160000Z", "END:VEVENT"]
+    body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//spec//EN", *event, "END:VCALENDAR"].join("\r\n")
+    allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(body)
+    source = calendar.admin_feed_source(window)
+
+    drawn = { id: calendar.feed_id, color: calendar.display_color }
+    expect(source.slice(:id, :color, :unreadable)).to eq(**drawn, unreadable: false)
+    expect(source[:events].sole[:extendedProps]).to include(name: "Room")
+  end
 end
 
 RSpec.describe StaffNeededCalendar, "on the opening-hours calendar", type: :model do
@@ -184,11 +203,11 @@ RSpec.describe StaffNeededCalendar, "on the opening-hours calendar", type: :mode
 
   it "sends its feed's occurrences in the window as one source under the feed's id and its colour" do
     allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(ics)
-    sources = described_class.new(calendar_url: url, color: "#123456", name: "Hours").feed_sources(week)
+    source = described_class.new(calendar_url: url, color: "#123456", name: "Hours").hours_feed_source(week)
 
-    expect(sources.map { |source| source.slice(:id, :color) }).to eq([{ id: Digest::MD5.hexdigest(url), color: "#123456" }])
-    expect(sources.sole[:events].map { |row| row.values_at(:title, :start) }).to eq([["Open", "2099-01-05T10:00:00-05:00"]])
-    expect(sources.sole[:events].sole[:extendedProps]).to include(name: "Hours")
+    expect(source.slice(:id, :color)).to eq(id: Digest::MD5.hexdigest(url), color: "#123456")
+    expect(source[:events].map { |row| row.values_at(:title, :start) }).to eq([["Open", "2099-01-05T10:00:00-05:00"]])
+    expect(source[:events].sole[:extendedProps]).to include(name: "Hours")
   end
 
   it "gives each link of the calendars asked about once, leaving out those with none" do
@@ -200,14 +219,15 @@ RSpec.describe StaffNeededCalendar, "on the opening-hours calendar", type: :mode
     expect(described_class.links.size).to eq(3)
   end
 
-  it "names the rows as asked" do
+  it "names the rows after its space" do
     allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(ics)
-    rows = described_class.new(calendar_url: url).feed_sources(week, name: "Makerspace").sole[:events]
+    calendar = described_class.new(calendar_url: url, space: build(:space, name: "Makerspace"))
+    rows = calendar.hours_feed_source(week)[:events]
     expect(rows.sole[:extendedProps]).to include(name: "Makerspace")
   end
 
   it "sends no source when the server gives no body" do
     allow(IcsFetcher).to receive(:get).with(url, any_args).and_return(nil)
-    expect(described_class.new(calendar_url: url).feed_sources(week)).to eq([])
+    expect(described_class.new(calendar_url: url).hours_feed_source(week)).to be_nil
   end
 end

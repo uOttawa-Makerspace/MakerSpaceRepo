@@ -1,6 +1,6 @@
-# What an edit from a calendar dialog does to a record's times. The dialog's fields are Toronto wall-clock times, so
-# when they are as the dialog filled them (`keep`) the stored instants stay: a field cannot say which 01:30 of the
-# night the clocks go back it is, or how long an occurrence there lasts.
+# What a save or delete from a calendar dialog does to an entry; the methods that write hold its row lock. The dialog's
+# fields are Toronto wall-clock times, so when they are as the dialog filled them (`keep`) the stored instants stay: a
+# field cannot say which 01:30 of the night the clocks go back it is, or how long an occurrence there lasts.
 module Reschedulable
   # The start and end after an edit: its own when `keep`, else the posted ones; for "update all" on a `series`, its
   # own start date at the posted clock times.
@@ -26,7 +26,100 @@ module Reschedulable
     [on_date_at_clock_time(posted_start, start_time), posted_start, posted_end] unless opened
   end
 
+  # Saves what a dialog posted, under the row's lock, writing only what differs from this copy, so another save's
+  # changes stay. Without a :recurrence_rule the stored repeat stays. Yields inside the transaction; a refusal raises
+  # RecordInvalid. `opened` is the day the dialog was opened on; `series` is "Update all events". False, and nothing
+  # saved, when the entry is not what the dialog showed any more.
+  def update_from_dialog!(attributes, opened: nil, series: false, &block)
+    transaction do
+      held = self.class.lock.find(id)
+      takes = held.takes_save?(opened, attributes[:recurrence_rule], series: series)
+      takes ? write_over(held, attributes, &block) : false
+    end
+  end
+
+  # Takes one day, or it and all after it, out of the series (change: a RecurrenceRule edit, :without_occurrence or
+  # :ending_before) at the occurrence starting at `start`, saving `attributes` with it. The rule is read under the
+  # row's lock, so a cut made since this copy was loaded is not written over. False, and nothing saved, when the series
+  # has no such occurrence, or is no series any more. A cut that leaves no day destroys the series: ask `destroyed?`.
+  def cut_series!(change, start, **attributes)
+    with_lock do
+      occurrence = recurrence_rule.present? && occurrence_opened_at(start)
+      occurrence ? cut_at!(occurrence, change, **attributes) : false
+    end
+  end
+
+  # Destroys the entry under its row lock, so that what the caller reads of it afterwards is as it was stored. `opened`
+  # as in update_from_dialog!. False, and nothing deleted, when the entry is not on that day alone any more.
+  def destroy_from_dialog!(opened: nil)
+    with_lock do
+      single_on?(opened) ? destroy!.destroyed? : false
+    end
+  end
+
+  protected
+
+  # Whether the entry is still what the dialog showed, so that its save may be written. For "Update all events"
+  # (`series`), one made single since keeps to its own clock time, and `repeat`, a rule to store, does not make it a
+  # series again.
+  def takes_save?(day, repeat, series:)
+    return single_on?(day) unless series
+    return repeats_on?(day) if recurrence_rule.present?
+
+    repeat.blank? && (day.nil? || clock_time(start_time) == clock_time(day))
+  end
+
   private
+
+  # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
+  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurrence_opened_at(day))
+
+  # The write of update_from_dialog!, once the stored entry, `held`, was found to take the save.
+  def write_over(held, attributes)
+    # A publish or unpublish made since this copy was loaded decides what the save is checked as.
+    take_stored(held, :draft) if has_attribute?(:draft)
+    attributes = keeping_stored_repeat(held, attributes) unless attributes.key?(:recurrence_rule)
+    update!(attributes)
+    refuse_stored_times_out_of_order!
+    yield if block_given?
+    true
+  end
+
+  def cut_at!(occurrence, change, **attributes)
+    rule = RecurrenceRule.new(recurrence_rule, start_time).public_send(change, occurrence.starts_at)
+    shorten_or_destroy!(rule, **attributes)
+  end
+
+  # Reads a stored value into this copy, so that the save does not write it back.
+  def take_stored(held, name)
+    self[name] = held[name]
+    clear_attribute_changes([name])
+  end
+
+  # `attributes` for a save that leaves the repeat alone: the stored one stays, at the new clock time when the start
+  # moves.
+  def keeping_stored_repeat(held, attributes)
+    take_stored(held, :recurrence_rule)
+    start = attributes.fetch(:start_time, start_time)
+    return attributes if start == start_time
+
+    attributes.merge(recurrence_rule: RecurrenceRule.new(recurrence_rule, held.start_time).moved_to(start))
+  end
+
+  # A save writes only the times it changed, so with another save's the stored entry could end before it starts.
+  def refuse_stored_times_out_of_order!
+    from, to = self.class.where(id: id).pick(:start_time, :end_time)
+    return if from < to
+
+    errors.add(:base, I18n.t("errors.calendar.times_changed"))
+    raise ActiveRecord::RecordInvalid, self
+  end
+
+  # Writes a series' rule with fewer days. One that leaves no day takes the whole series with it, as "All events" does.
+  def shorten_or_destroy!(rule, **attributes)
+    leaves_a_day?(rule) ? update!(recurrence_rule: rule, **attributes) : destroy!
+    true
+  end
 
   # The end of a series that now starts at `start`: at the posted end's clock time. A start the series' first date
   # skips (2:15 on 14 March) has moved on an hour, so the end then keeps the posted length.
@@ -43,9 +136,9 @@ module Reschedulable
     [occurrence.starts_at, *times]
   end
 
-  # For the split, which asks under the row's lock: whether the occurrence the dialog was opened on has left the
-  # series. False for a page that named none.
-  def occurrence_gone?(opened) = opened && !occurrence_opened_at(opened)
+  # Asked under the row's lock: whether it is still a series with the day a dialog was opened on. A page that named
+  # none is taken at its word.
+  def repeats_on?(day) = recurrence_rule.present? && (day.nil? || occurrence_opened_at(day))
 
   # The series' repeat as the feeds send it for the dialog. It is read from the rule alone, so no start is given.
   def dialog_repeat = RecurrenceRule.new(recurrence_rule, nil).dialog_fields

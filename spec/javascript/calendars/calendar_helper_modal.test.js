@@ -5,6 +5,9 @@ import { EVENT_MODAL_HTML } from "./event_modal_fixture.js";
 const shown = [];
 vi.mock("bootstrap", () => ({
   Modal: class {
+    static getOrCreateInstance(el) {
+      return new this(el);
+    }
     constructor(el) {
       this.el = el;
     }
@@ -149,6 +152,19 @@ describe("eventClick", () => {
     expect(shown).toEqual([]);
     expect($("eventModalLabel").textContent).toBe("Add Event");
   });
+
+  // a key pressed twice reaches the entry again before the dialog has the focus
+  it.each(["opening", "true", "closing"])(
+    "leaves a dialog that is opening, open or closing alone (shown: %s)",
+    (state) => {
+      $("eventModal").dataset.shown = state;
+
+      eventClick(fcEvent());
+
+      expect(shown).toEqual([]);
+      expect($("eventModalLabel").textContent).toBe("Add Event");
+    },
+  );
 
   it("opens the modal in edit mode for an event", () => {
     eventClick(fcEvent({ props: { description: "Weekly" } }));
@@ -363,6 +379,14 @@ describe("eventClick", () => {
     expect($("keep_series_times").dataset.filled).toBeUndefined();
   });
 
+  // else a new event opened after a series would skip the check of its end
+  it("forgets the repeat it filled when the dialog opens for a new event", () => {
+    eventClick(repeating("DAILY"));
+    expect($("keep_series_repeat").dataset.filled).toBeDefined();
+    addEventClick();
+    expect($("keep_series_repeat").dataset.filled).toBeUndefined();
+  });
+
   it("sets the date every delete form sends", () => {
     eventClick(fcEvent());
     const values = [...document.querySelectorAll(".delete_start_date")].map(
@@ -400,9 +424,20 @@ describe("eventClick", () => {
     expect(form().action).toContain("/staff/unavailabilities/31");
     expect($("event_type_select").value).toBe("unavailability");
     expect($("event_type_select").disabled).toBe(true);
-    expect(document.querySelector(".lock-indicator").textContent).toContain(
-      "cannot be changed",
+    const note = (id) =>
+      $(id).parentElement.querySelector(".lock-indicator").textContent;
+    expect(note("event_type_select")).toContain(
+      "Unavailability type cannot be changed",
     );
+    expect(note("staff_select")).toBe("The person cannot be changed");
+    for (const id of ["event_type_select", "staff_select"]) {
+      const lock = $(id).parentElement.querySelector(".lock-indicator");
+      expect($(id).getAttribute("aria-describedby")).toBe(lock.id);
+      expect(lock.querySelector("i.fa-lock").getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+    }
+    expect($("staff_select").disabled).toBe(true);
     expect(
       form().querySelector('input[name="staff_unavailability[event_type]"]')
         .value,
@@ -475,10 +510,32 @@ describe("eventClick", () => {
     );
     addEventClick();
     expect($("event_type_select").disabled).toBe(false);
+    expect($("staff_select").disabled).toBe(false);
     expect(document.querySelector(".lock-indicator")).toBeNull();
+    expect(document.querySelector("[aria-describedby]")).toBeNull();
     expect(
       form().querySelector('input[name="staff_unavailability[event_type]"]'),
     ).toBeNull();
+  });
+});
+
+describe("the scope of a save", () => {
+  const offered = () =>
+    [...document.querySelectorAll('[name="update_scope"]')].map(
+      (radio) => !radio.disabled,
+    );
+  const series = { frequency: "DAILY", weekdays: [], until: null };
+
+  it("is sent only while the dialog shows a series", () => {
+    eventClick(fcEvent());
+    expect(offered()).toEqual([false, false]);
+    eventClick(fcEvent({ props: { series } }));
+    expect(offered()).toEqual([true, true]);
+    addEventClick();
+    expect(offered()).toEqual([false, false]);
+    // a repeat that cannot be read is still answered about its rule
+    eventClick(fcEvent({ props: { unreadableSeries: true } }));
+    expect(offered()).toEqual([true, true]);
   });
 });
 

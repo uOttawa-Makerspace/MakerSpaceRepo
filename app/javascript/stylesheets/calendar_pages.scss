@@ -5,12 +5,13 @@ body:has(#admin_calendar) .container {
   max-width: none;
 }
 
-#admin_calendar {
-  // Scrolling to the end of the calendar does not scroll the page on.
-  .fc-scroller {
-    overscroll-behavior: contain;
-  }
+// Scrolling to the end of the admin calendar does not scroll the page on; on a
+// phone, where it takes most of the window, it does.
+#admin_calendar:not(.calendar-phone) .fc-scroller {
+  overscroll-behavior: contain;
+}
 
+#admin_calendar {
   // An unavailability is a thin strip in a faded staff colour, with the name
   // only, so that shifts and events stand out.
   .unavailability {
@@ -47,9 +48,59 @@ body:has(#admin_calendar) .container {
     width: 20px;
     height: 20px;
   }
+
+  // A name in the sidebar takes what is left of its line, or a line of its own
+  // when its longest word does not fit there: a word is broken only when it is
+  // longer than the whole line. In a person's row the name and the hours are
+  // such a pair too, so the hours go under the name when there is no room.
+  .sidebar-name {
+    flex: 1 1 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  // a label is an inline block: without a limit of its own it stays as wide as
+  // its longest word
+  .sidebar-name label {
+    max-width: 100%;
+  }
 }
 
 // The description of an imported event keeps its line breaks.
 .imported-event-description {
   white-space: pre-wrap;
+}
+
+// On the filters button while the sidebar holds a warning (admin-calendar). Not
+// under .calendar-phone: the button is drawn before the script runs, and also
+// where it keeps the old calendar.
+.calendar-phone-filters-sign {
+  display: none;
+}
+
+#admin_calendar:has([data-admin-calendar-target^="unreadable"]:not([hidden]))
+  .calendar-phone-filters-sign {
+  display: inline;
+}
+
+// Paper narrower than 768px prints what a wider window shows, filters and all.
+@media print {
+  .calendar-phone-filters {
+    display: none;
+  }
+
+  #admin_calendar:not(.calendar-phone) #calendar_filters.collapse {
+    display: block;
+  }
+}
+
+// A locked person picker of the calendar dialog looks like a locked field, with
+// nothing to take out.
+#staff_select_container .ts-wrapper.disabled {
+  .ts-control {
+    background-color: var(--mr-color-surface-sunken);
+  }
+  .remove {
+    display: none;
+  }
 }

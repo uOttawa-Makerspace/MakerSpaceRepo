@@ -1,7 +1,10 @@
 import interactionPlugin from "@fullcalendar/interaction";
+import { Dropdown, Tooltip } from "bootstrap";
+import { canShowNewLook, newLook } from "../src/admin_calendar_new_look.js";
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { element } from "../src/element.js";
 import { replaceAddress } from "../src/calendar_address.js";
 import { draftQuestion } from "../src/draft_question.js";
 import { relabel } from "../src/page_calendar.js";
@@ -14,6 +17,8 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   dialogTarget: HTMLElement,
   publishDraftsTarget: HTMLElement,
   deleteDraftsTarget: HTMLElement,
+  publishDraftsTargets: HTMLElement[],
+  deleteDraftsTargets: HTMLElement[],
   allStaffTarget: HTMLInputElement,
   allStaffEventsTarget: HTMLInputElement,
   staffTargets: HTMLInputElement[],
@@ -23,10 +28,15 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   viewStartTargets: HTMLInputElement[],
   viewEndTargets: HTMLInputElement[],
   hoursTargets: HTMLElement[],
+  unreadableStaffTargets: HTMLElement[],
+  unreadableCalendarTargets: HTMLElement[],
   eventsUrlValue: string,
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
   draftsUrlValue: string,
+  newLookValue: boolean,
+  stayValue: boolean,
+  staffValue: { id: number, name: string, color: string | null }[],
 }} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -46,33 +56,80 @@ export default class extends TypedController {
     "viewStart",
     "viewEnd",
     "hours",
+    "unreadableStaff",
+    "unreadableCalendar",
   ];
   static values = {
     eventsUrl: String,
     unavailabilitiesUrl: String,
     importedUrl: String,
+    elsewhereUrl: String,
     draftsUrl: String,
+    newLook: Boolean,
+    stay: Boolean,
+    staff: Array,
   };
 
   connect() {
     // the open drafts menu, and whether a feed of the calendar is loading
     this.menu = null;
     this.loading = false;
+    this.hideConfirms();
     this.paintFilters();
+    // what the new look does in its own way, for those who have it
+    this.look = this.newLookValue && canShowNewLook() ? newLook(this) : null;
+    this.element.classList.toggle("new-look", Boolean(this.look));
+    // the rows each feed holds, those the filters hide too, and their range
+    this.rowsByFeed = {};
     // the feeds a saved dialog changes
-    this.edited = [this.eventsSource(), this.unavailabilitySource()];
+    this.edited = [
+      this.eventsSource(),
+      this.unavailabilitySource(),
+      ...(this.look?.feeds() ?? []),
+    ];
     super.connect();
-    // At once: the page asks for smooth scrolling, and a click aimed at the
-    // sidebar while the page is still moving lands on whatever passes under it.
+    this.bringIntoView();
+  }
+
+  // Not while a message above the calendar is to be read (stay). At once: the
+  // page asks for smooth scrolling, and a click aimed at the sidebar while the
+  // page is still moving lands on whatever passes under it.
+  bringIntoView() {
+    if (this.stayValue) return;
+    const [top, room] = this.phone?.active
+      ? [this.phoneHeadTarget, 8]
+      : [this.calendarTarget, 180];
     window.scrollTo({
-      top:
-        this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,
+      top: top.getBoundingClientRect().top + window.scrollY - room,
       behavior: "instant",
     });
   }
 
+  // Only the new look has the layout of a phone.
+  phoneAllowed() {
+    return Boolean(this.look) && super.phoneAllowed();
+  }
+
+  formElement() {
+    return this.dialogTarget;
+  }
+
+  listEntry(event, day) {
+    const { titleAlone, assignedUsers, eventType } = event.extendedProps;
+    const names = (assignedUsers ?? [])
+      .map(({ id, name }) => (id === 0 ? this.texts.nobodyAssigned : name))
+      .filter(Boolean)
+      .join(", ");
+    return {
+      title: titleAlone ?? event.title,
+      detail: names,
+      away: this.look.awayLabel(event, day),
+      opens: Boolean(eventType),
+    };
+  }
+
   plugins() {
-    return [interactionPlugin];
+    return [interactionPlugin, ...(this.look?.plugins ?? [])];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -90,7 +147,10 @@ export default class extends TypedController {
       "events",
       this.eventsUrlValue,
       (groups) => groups.flatMap((group) => group.events),
-      (rows) => this.visibleEvents(rows),
+      (rows, range) => {
+        this.rowsByFeed.events = { rows, range };
+        return this.visibleEvents(rows);
+      },
     );
   }
 
@@ -98,14 +158,26 @@ export default class extends TypedController {
     return rangeSource(
       "unavailabilities",
       this.unavailabilitiesUrlValue,
-      (staff) =>
-        staff.flatMap((member) =>
+      (staff) => ({
+        rows: staff.flatMap((member) =>
           member.unavailabilities.map((row) => unavailabilityRow(member, row)),
         ),
-      (rows) => {
+        // those with a linked calendar that could not be read
+        unreadable: staff
+          .filter((member) => member.unreadableCalendars)
+          .map(({ id, name }) => ({ id, name })),
+      }),
+      ({ rows, unreadable }, range) => {
+        showSigns(this.unreadableStaffTargets, unreadable);
+        this.rowsByFeed.unavailabilities = { rows, range };
         const hidden = unticked(this.staffTargets);
-        return rows.filter(
-          (row) => !hidden.has(String(row.extendedProps.userId)),
+        const ticked = (id) => !hidden.has(String(id));
+        const kept = rows.filter((row) => ticked(row.extendedProps.userId));
+        if (!this.look) return kept;
+        return this.look.shape(
+          kept,
+          range,
+          unreadable.filter(({ id }) => ticked(id)),
         );
       },
     );
@@ -115,11 +187,14 @@ export default class extends TypedController {
     return rangeSource(
       "imported",
       this.importedUrlValue,
-      (calendars) =>
-        calendars.flatMap((calendar) =>
+      (calendars) => ({
+        rows: calendars.flatMap((calendar) =>
           calendar.events.map((row) => ({ ...row, color: calendar.color })),
         ),
-      (rows) => {
+        unreadable: calendars.filter((calendar) => calendar.unreadable),
+      }),
+      ({ rows, unreadable }) => {
+        showSigns(this.unreadableCalendarTargets, unreadable);
         const hidden = unticked(this.importedCalendarTargets);
         return rows.filter((row) => !hidden.has(row.groupId));
       },
@@ -146,6 +221,31 @@ export default class extends TypedController {
     closeSaved(this.dialogTarget);
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
+    this.recount();
+  }
+
+  // A page restored from Turbo's cache holds the menus as they were left.
+  hideConfirms() {
+    [...this.publishDraftsTargets, ...this.deleteDraftsTargets].forEach(
+      (toggle) => {
+        const confirm = /** @type {HTMLElement | null | undefined} */ (
+          toggle.closest("form")?.querySelector("[type=submit]")
+        );
+        if (confirm) confirm.hidden = true;
+      },
+    );
+  }
+
+  // The day turned under a phone, which nobody did: a drafts menu left open
+  // closes, so that its question is asked again before anything is sent.
+  dayTurned() {
+    [...this.publishDraftsTargets, ...this.deleteDraftsTargets].forEach(
+      (toggle) => Dropdown.getInstance(toggle)?.hide(),
+    );
+  }
+
+  // Asks again for a menu that is open: what it would act on has changed.
+  recount() {
     if (!this.menu) return;
     const { toggle: target, kind } = this.menu;
     this.countDrafts({ target, params: { kind } });
@@ -163,12 +263,12 @@ export default class extends TypedController {
 
   toggleStaffEvents({ target }) {
     if (!target.checked) this.allStaffEventsTarget.checked = false;
-    this.redraw("events");
+    this.redrawStaffEvents();
   }
 
   toggleAllStaffEvents({ target }) {
     this.staffEventsTargets.forEach((box) => (box.checked = target.checked));
-    this.redraw("events");
+    this.redrawStaffEvents();
   }
 
   toggleEventType() {
@@ -177,6 +277,12 @@ export default class extends TypedController {
 
   toggleImportedCalendar() {
     this.redraw("imported");
+  }
+
+  // and the shifts elsewhere, for those who have the feed of them
+  redrawStaffEvents() {
+    this.redraw("events");
+    if (this.look) this.redraw("elsewhere");
   }
 
   redraw(sourceId) {
@@ -208,7 +314,7 @@ export default class extends TypedController {
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
-        right: "toggleWeekends timeGridWeek,dayGridMonth",
+        right: `toggleWeekends ${["timeGridWeek", "dayGridMonth", ...(this.look?.views ?? [])]}`,
       },
       slotMinTime: "07:00:00",
       slotMaxTime: "22:00:00",
@@ -224,12 +330,12 @@ export default class extends TypedController {
       },
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
-      datesSet: (info) => this.showRange(info),
       eventsSet: (events) => this.showHours(events),
       eventSources: [...this.edited, this.importedSource()].map((source) => ({
         ...source,
         ...this.failureHandlers(source.id),
       })),
+      ...this.look?.options,
     };
   }
 
@@ -282,7 +388,10 @@ export default class extends TypedController {
     super.setLoading(isLoading);
     this.loading = isLoading;
     // FullCalendar 6.1.20 calls this before it redraws, in the same call.
-    queueMicrotask(() => this.writeQuestion());
+    queueMicrotask(() => {
+      this.writeQuestion();
+      this.look?.settled();
+    });
   }
 
   // The sentence of the open menu. The button that acts is offered only with a
@@ -298,7 +407,7 @@ export default class extends TypedController {
           ids.length,
           this.offScreen(ids),
           { ...words[kind], hidden: words.hidden },
-          this.element.ownerDocument.documentElement.lang || undefined,
+          this.language,
         )
       : words.counting;
   }
@@ -344,6 +453,11 @@ export default class extends TypedController {
     }
   }
 
+  // A row picked in an away list, which only the new look has.
+  openAway({ detail: { id } }) {
+    this.look.open(id);
+  }
+
   // Names a draft on its element, which offScreen looks for. Only rows of the
   // events feed: an imported calendar picks its own ids.
   markDrawn({ el, event, isMirror }) {
@@ -358,41 +472,76 @@ export default class extends TypedController {
 
   // Gives the draft buttons the range shown.
   showRange(info) {
+    super.showRange();
     this.viewStartTargets.forEach((field) => (field.value = info.startStr));
     this.viewEndTargets.forEach((field) => (field.value = info.endStr));
     const { publishDrafts, deleteDrafts } = this.texts;
     this.publishDraftsTarget.innerText = publishDrafts[info.view.type];
     this.deleteDraftsTarget.innerText = deleteDrafts[info.view.type];
+    this.recount();
   }
 
-  // Each staff member's hours in the events shown that lie within the view, to
-  // a tenth of an hour in the page's language. An event's hours are its real
-  // length, as the feed sends it: its times on the calendar are clock faces,
-  // which skip or repeat an hour on the nights the clocks change.
-  showHours(events) {
+  // The range whose hours the sidebar's badges and the staff view's rows add up.
+  hoursRange() {
+    if (this.phone?.active) return this.phone.weekShown();
     const { activeStart, activeEnd } = this.calendar.view;
+    return { start: activeStart, end: activeEnd };
+  }
+
+  // Each staff member's hours in the events shown that lie within the view (on
+  // a phone, within its week, whichever of its views is on).
+  showHours(events) {
+    const shown = this.withinView(events);
+    this.hoursTargets.forEach((badge) => {
+      badge.textContent = this.hoursOf(shown, badge.dataset.userId);
+    });
+  }
+
+  // The same words for any one of them, of the events the calendar holds now
+  // (the rows of the staff view).
+  staffHours() {
+    const shown = this.withinView(this.calendar.getEvents());
+    return (userId) => this.hoursOf(shown, userId);
+  }
+
+  withinView(events) {
+    const { start, end } = this.hoursRange();
     // FullCalendar drops an end that is no later than the start on the Toronto
     // clock (an hour from the first 1:30 of the night the clocks go back): such
     // an event is within the view when its start is.
-    const shown = events.filter(
-      (event) =>
-        event.start >= activeStart && (event.end ?? event.start) <= activeEnd,
+    return events.filter(
+      (event) => event.start >= start && (event.end ?? event.start) <= end,
     );
-    const locale = this.element.ownerDocument.documentElement.lang || undefined;
-    this.hoursTargets.forEach((badge) => {
-      const total = shown
-        .filter((event) =>
-          event.extendedProps.assignedUsers?.some(
-            (user) => String(user.id) === badge.dataset.userId,
-          ),
-        )
-        .reduce((sum, event) => sum + event.extendedProps.hours, 0);
-      // in whole seconds first, so that the floating sum of 1.45 rounds up
-      const tenths = Math.round(Math.round(total * 3600) / 360);
-      const hours = (tenths / 10).toLocaleString(locale);
-      badge.textContent = this.texts.hours.replace("{hours}", hours);
-    });
   }
+
+  // A person's hours in these events, to a tenth of an hour in the page's
+  // language. An event's hours are its real length, as the feed sends it: its
+  // times on the calendar are clock faces, which skip or repeat an hour on the
+  // nights the clocks change.
+  hoursOf(events, userId) {
+    const total = events
+      .filter((event) =>
+        event.extendedProps.assignedUsers?.some(
+          (user) => String(user.id) === userId,
+        ),
+      )
+      .reduce((sum, event) => sum + event.extendedProps.hours, 0);
+    // in whole seconds first, so that the floating sum of 1.45 rounds up
+    const tenths = Math.round(Math.round(total * 3600) / 360);
+    const hours = (tenths / 10).toLocaleString(this.language);
+    return this.texts.hours.replace("{hours}", hours);
+  }
+}
+
+// Shows the warning sign of each of `unreadable` ({ id }) and hides the others,
+// closing a tooltip still open on one: its pointer and focus cannot leave a
+// sign that is no longer there.
+function showSigns(signs, unreadable) {
+  const ids = new Set(unreadable.map(({ id }) => String(id)));
+  signs.forEach((sign) => {
+    sign.hidden = !ids.has(sign.dataset.id);
+    if (sign.hidden) Tooltip.getInstance(sign)?.hide();
+  });
 }
 
 const isUnavailability = (event) => Boolean(event.extendedProps.staffName);
@@ -407,15 +556,15 @@ const withTime = (timeText, text) => [timeText, text].filter(Boolean).join(" ");
 function nameOnly({ event, timeText, view }) {
   if (!isUnavailability(event)) return true;
   const { staffName } = event.extendedProps;
-  const shown = document.createElement("div");
-  shown.className = "fc-event-title";
-  shown.setAttribute("aria-hidden", "true");
-  shown.textContent =
+  const shown =
     view.type === "dayGridMonth" ? withTime(timeText, staffName) : staffName;
-  const whole = document.createElement("span");
-  whole.className = "visually-hidden";
-  whole.textContent = withTime(timeText, event.title);
-  return { domNodes: [shown, whole] };
+  const whole = withTime(timeText, event.title);
+  return {
+    domNodes: [
+      element("div", { class: "fc-event-title", "aria-hidden": "true" }, shown),
+      element("span", { class: "visually-hidden" }, whole),
+    ],
+  };
 }
 
 // Fades an unavailability into the page, in either theme.

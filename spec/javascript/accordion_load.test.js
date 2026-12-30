@@ -51,6 +51,8 @@ describe("accordion state restore", () => {
     expect(load).not.toThrow();
     localStorage.setItem(location.pathname, "{not json");
     expect(load).not.toThrow();
+    localStorage.setItem(location.pathname, "null");
+    expect(load).not.toThrow();
     expect(
       document.getElementById("open-btn").getAttribute("aria-expanded"),
     ).toBe("false");
@@ -71,6 +73,33 @@ describe("accordion state restore", () => {
       .dispatchEvent(new Event("hide.bs.collapse"));
     expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
       "shut-panel": false,
+    });
+  });
+
+  it("remembers each panel's last change beside what was stored", () => {
+    localStorage.setItem(location.pathname, JSON.stringify({ gone: true }));
+    load();
+    const panel = document.getElementById("open-panel");
+    panel.dispatchEvent(new Event("show.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      gone: true,
+      "open-panel": true,
+    });
+    panel.dispatchEvent(new Event("hide.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      gone: true,
+      "open-panel": false,
+    });
+  });
+
+  it("starts afresh over an unparsable store when a panel is opened", () => {
+    localStorage.setItem(location.pathname, "{not json");
+    load();
+    document
+      .getElementById("open-panel")
+      .dispatchEvent(new Event("show.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      "open-panel": true,
     });
   });
 

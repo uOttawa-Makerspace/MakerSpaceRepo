@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# The texts the page's JavaScript shows when a request fails (src/request_error.js), while a form uploads its
-# files (src/direct_uploads.js), and the texts of the page widgets (src/page_locale.js), rendered on the <html>
+# The texts the page's JavaScript shows when a request fails (src/request_error.ts), while a form uploads its
+# files (src/direct_uploads.ts), and the texts of the page widgets (src/page_locale.ts), rendered on the <html>
 # element.
 RSpec.describe ApplicationHelper, "#request_text_attributes" do
   it "renders the translated texts as data attributes in English" do
@@ -19,6 +19,16 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
 
     expect(attributes[:data][:request_failed]).to eq(I18n.t("errors.generic.request_failed", locale: :fr))
     expect(attributes[:data][:request_failed]).not_to eq(I18n.t("errors.generic.request_failed", locale: :en))
+  end
+
+  it "gives each kind of failed request its own text, in the page's language" do
+    %i[en fr].each do |locale|
+      data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]
+
+      expect(data.values_at(:request_failed, :request_network, :request_copy_failed, :request_redirected)).to eq(
+        %w[request_failed network copy_failed redirected].map { |key| I18n.t("errors.generic.#{key}", locale: locale) }
+      )
+    end
   end
 
   it "renders the upload texts, leaving the place of the file's name for the script" do

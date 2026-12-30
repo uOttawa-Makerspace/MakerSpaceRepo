@@ -27,9 +27,9 @@ module ApplicationHelper
   end
 
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
-  # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
-  # pickers; see app/javascript/src/page_locale.js) and what a form says while its files upload and why
-  # the editor refuses a pasted file (see app/javascript/src/direct_uploads.js). Rendered as data
+  # (see app/javascript/src/request_error.ts), and the texts of the page widgets (tables, pickers, date
+  # pickers; see app/javascript/src/page_locale.ts) and what a form says while its files upload and why
+  # the editor refuses a pasted file (see app/javascript/src/direct_uploads.ts). Rendered as data
   # attributes of the layout's <html> element.
   def request_text_attributes
     {
@@ -37,6 +37,7 @@ module ApplicationHelper
         request_failed: t("errors.generic.request_failed"),
         request_network: t("errors.generic.network"),
         request_copy_failed: t("errors.generic.copy_failed"),
+        request_redirected: t("errors.generic.redirected"),
         upload_uploading: t("uploads.uploading"),
         upload_saving: t("uploads.saving"),
         upload_uploaded: t("uploads.uploaded"),

@@ -177,6 +177,18 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(single.recurrence_rule).to be_nil
     end
 
+    it "keeps the dialog open and says so when the event was deleted meanwhile", js: true, skip_bullet: true do
+      open_admin_calendar
+      open_event("Team sync")
+      open_custom_values
+      fill_in "title", with: "Team retro"
+      single.destroy!
+      click_button "Update"
+
+      expect(page).to have_css("#eventModal.show #calendar_dialog_alert", text: "That entry is no longer there")
+      expect(find("#title", visible: :all).value).to eq("Team retro")
+    end
+
     it "moves the event when the times are changed", js: true, skip_bullet: true do
       open_admin_calendar
       open_event("Team sync")
@@ -268,7 +280,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(page).to have_checked_field("update_this")
       click_button "Update"
 
-      expect_flash("This event occurrence updated successfully.")
+      expect_flash("This day was changed and is now a draft: staff, the public calendar and Google do not show it until it is published.")
       expect(Event.where(title: "Open lab (special)").count).to eq(1)
       expect(series.reload.title).to eq("Open lab")
       expect(series.recurrence_rule).to include("EXDATE")
@@ -311,11 +323,12 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Open lab (all)", count: 1, visible: :all)
     end
 
-    it "keeps a deleted day deleted when a series cut the old way is renamed", js: true, skip_bullet: true do
+    it "keeps the stored repeat of a series cut the old way when it is renamed", js: true, skip_bullet: true do
       series = create_series
       rule = RecurrenceRule.new(series.recurrence_rule, series.start_time)
       deleted = rule.without_occurrence(eastern.local(2027, 3, 17, 10))
       series.update!(recurrence_rule: deleted.sub(/UNTIL=[\dTZ]+/, "UNTIL=20270321T140000Z"))
+      stored = series.recurrence_rule
       open_admin_calendar
       open_event("Open lab")
       open_custom_values
@@ -325,7 +338,8 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       click_button "Update"
 
       expect_flash("Event updated successfully.")
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(series.reload.recurrence_rule).to eq(stored)
+      expect(stored).to include("UNTIL=20270321T140000Z", "EXDATE:20270317T140000Z")
       expect(page).to have_css(".fc-timegrid-event", text: "Open lab (all)", count: 1, visible: :all)
     end
 

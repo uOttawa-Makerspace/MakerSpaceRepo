@@ -181,12 +181,14 @@ class ImportedCalendar
   end
 
   # The occurrences of the calendar's entries in the window (a CalendarWindow), as the calendar pages draw them: each
-  # title after `prefix`, with the page's own `extra` properties and `props` in extendedProps.
-  def feed_rows(window, prefix: "", props: {}, **extra)
+  # title after `prefix`, with the page's own `extra` properties and `props` in extendedProps, where a title behind a
+  # prefix is also on its own.
+  def feed_rows(window, prefix: nil, props: {}, **extra)
     occurrences_in(window).map do |occurrence|
       entry = occurrence.entry
+      own_title = prefix ? { title: entry.summary } : {}
       row = { groupId: id, title: "#{prefix}#{entry.summary}", display: "auto", **extra,
-              extendedProps: { name: name, description: entry.description, **props } }
+              extendedProps: { name: name, **own_title, description: entry.description, **props } }
       occurrence.feed_row(entry.key, row, id_per_start: entry.series)
     end
   end

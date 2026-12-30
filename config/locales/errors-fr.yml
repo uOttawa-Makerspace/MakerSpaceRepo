@@ -8,6 +8,8 @@ fr:
       color_not_saved: "La couleur du personnel n'a pas pu être enregistrée."
       rule_one_line: "contient plus d'une ligne RRULE. Utilisez une seule règle de répétition."
       rule_never_repeats: "ne se répète jamais : aucune date ne correspond à cette règle (par exemple le 30 février). Modifiez les jours ou les mois."
+      rule_without_days: "La répétition ne contient aucun jour entre son début et sa date de fin. Choisissez une date plus tardive ou d'autres jours, ou laissez la date de fin vide."
+      times_changed: "Les heures ont été modifiées par quelqu'un d'autre pendant votre saisie et, avec les vôtres, l'entrée se terminerait avant de commencer. Actualisez la page pour voir les heures actuelles."
       window_invalid: "Les dates demandées pour le calendrier ne sont pas valides : indiquez un début et une fin, la fin après le début."
       window_too_long: "Le calendrier peut afficher au plus %{days} jours à la fois."
     generic:
@@ -18,6 +20,7 @@ fr:
       request_failed: "La requête a échoué et le serveur n'a donné aucune raison. Rechargez la page et réessayez. Si le problème persiste, communiquez avec le personnel du makerspace."
       copy_failed: "Le texte n'a pas pu être copié. Sélectionnez-le et copiez-le manuellement."
       network: "Le serveur est inaccessible. Vérifiez votre connexion et réessayez."
+      redirected: "Le serveur a répondu par une autre page. Vous avez peut-être été déconnecté : rechargez la page et réessayez."
       no_access: "Vous n'avez pas accès à cette page."
       stale_form: "Votre session a changé; veuillez réessayer."
     staff:

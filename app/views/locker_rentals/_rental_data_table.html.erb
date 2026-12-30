@@ -69,7 +69,7 @@
                         <td><%= rental.owned_until ? l(rental.owned_until.to_date, format: :rental_date) : t('lockers.indefinite') %></td>
                         <% if current_user.staff? %>
                             <td>
-                                <%= render LockerContactedSwitchComponent.new(rental: rental, label: t('common.names.contacted')) %>
+                                <%= render SwitchComponent.new(url: toggle_contacted_locker_rental_path(rental), name: :contacted, checked: rental.contacted_for_clearance, label: t('common.names.contacted')) %>
                             </td>
                         <% end %>
                         <td>

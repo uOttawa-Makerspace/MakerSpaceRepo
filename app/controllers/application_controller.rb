@@ -12,7 +12,7 @@ class ApplicationController < ActionController::Base
   rescue_from PostedBlobLookup::Refused, with: :unusable_upload
 
   # CSRF: every non-GET request must carry the session's token (Rails
-  # helpers and Turbo add it; fetch() calls use src/csrf.js). A GET answered
+  # helpers and Turbo add it; fetch() calls use src/csrf.ts). A GET answered
   # with JavaScript is only served to same-origin XHR (the cross-origin JS guard
   # that comes with this check).
   #
