@@ -438,6 +438,7 @@ RSpec.describe "Calendar dialog answers",
       change_one_day
 
       expect_stream(now_a_draft)
+      expect(response.body).to include('data-calendar-saved-reveal-value="true"')
       expect(Event.where.not(id: series.id).sole.draft).to be(true)
       expect(series.reload.draft).to be(false)
     end
@@ -455,6 +456,7 @@ RSpec.describe "Calendar dialog answers",
 
       expect_stream("This event occurrence updated successfully.")
       expect(response.body).not_to include("is now a draft")
+      expect(response.body).not_to include("calendar-saved-reveal")
     end
   end
 

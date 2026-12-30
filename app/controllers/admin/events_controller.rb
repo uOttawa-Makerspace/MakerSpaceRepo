@@ -249,7 +249,7 @@ class Admin::EventsController < AdminAreaController
 
     @event.sync_to_google_later
     replacement.push_to_google_later
-    dialog_done(notice: occurrence_saved_notice)
+    dialog_done(notice: occurrence_saved_notice, reveal: !@event.draft)
   end
 
   # A day changed alone becomes an entry of its own, a draft. Taken from a published series it is gone for everyone

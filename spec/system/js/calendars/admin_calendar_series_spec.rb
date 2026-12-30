@@ -420,6 +420,36 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "a day of a published series changed alone" do
+    [PhoneCheck::WIDTH, 1280].each do |width|
+      it "shows in the window that it is a draft now, at #{width} pixels", js: true, skip_bullet: true do
+        series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU")
+        desktop = page.current_window.size
+        begin
+          resize_to_width(width)
+          open_admin_calendar(drawn: "Weekly")
+          find("#calendar .fc-timegrid-event", text: "Weekly", visible: :all).click
+          expect(page).to have_css("#eventModal[data-shown='true']")
+          find("#update_dropdown > button").click
+          click_button "Update"
+
+          expect(page).to have_css("#flash .alert", text: "is now a draft")
+          expect(page).to have_no_css("#eventModal.show")
+          wait_until("the message inside the window") do
+            page.evaluate_script(<<~JS)
+              (() => {
+                const box = document.querySelector("#flash .alert").getBoundingClientRect();
+                return box.top >= 0 && box.bottom <= window.innerHeight;
+              })()
+            JS
+          end
+        ensure
+          page.current_window.resize_to(*desktop)
+        end
+      end
+    end
+  end
+
   describe "deleting from the first day on" do
     it "deletes the whole series and says so", js: true, skip_bullet: true do
       weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])

@@ -60,6 +60,27 @@ describe("the calendar-saved marker", () => {
     expect(document.getElementById("marker")).toBeNull();
   });
 
+  it("brings the message into the window only when the answer asks for it", async () => {
+    await boot(
+      '<div id="admin_calendar" data-controller="admin-calendar"></div>',
+    );
+    const flash = document.getElementById("flash");
+    flash.scrollIntoView = vi.fn();
+    flash.insertAdjacentHTML("beforeend", MARKER);
+    await settle();
+    expect(flash.scrollIntoView).not.toHaveBeenCalled();
+
+    flash.insertAdjacentHTML(
+      "beforeend",
+      MARKER.replace(
+        "<span ",
+        '<span data-calendar-saved-reveal-value="true" ',
+      ),
+    );
+    await settle();
+    expect(flash.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it("removes itself from a page without a calendar", async () => {
     await boot("");
     expect(adminSaved).not.toHaveBeenCalled();

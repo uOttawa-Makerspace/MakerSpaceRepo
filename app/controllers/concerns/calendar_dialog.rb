@@ -30,7 +30,9 @@ module CalendarDialog
   end
 
   # A redirect carries the messages to the next page; a stream shows them in this response only.
-  def dialog_done(notice: nil, alert: nil)
+  # `reveal` brings the message into the window of a page scrolled past it.
+  def dialog_done(notice: nil, alert: nil, reveal: false)
+    @reveal_flash = reveal
     respond_to do |format|
       format.html { redirect_to after_dialog_path, notice: notice, alert: alert }
       format.turbo_stream do

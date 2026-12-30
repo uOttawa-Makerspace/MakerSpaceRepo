@@ -10,9 +10,12 @@ interface SavingCalendar {
 // and fetches its events again), then removes itself. The calendar controllers
 // are downloaded on demand: Stimulus connects the outlet of a calendar whose
 // controller arrives after the marker, and the marker waits for it. A page
-// without a calendar has nothing to tell.
+// without a calendar has nothing to tell. With `reveal` the message the answer
+// came with is brought into the window.
 export default class extends Controller<HTMLElement> {
   static outlets = ["admin-calendar", "unavailabilities-calendar"];
+  static values = { reveal: Boolean };
+  declare readonly revealValue: boolean;
   declare readonly hasAdminCalendarOutlet: boolean;
   declare readonly hasUnavailabilitiesCalendarOutlet: boolean;
 
@@ -31,6 +34,12 @@ export default class extends Controller<HTMLElement> {
 
   tell(calendar: SavingCalendar) {
     calendar.saved();
+    // At once: the page asks for smooth scrolling.
+    if (this.revealValue)
+      this.element.parentElement?.scrollIntoView({
+        block: "center",
+        behavior: "instant",
+      });
     this.element.remove();
   }
 }
