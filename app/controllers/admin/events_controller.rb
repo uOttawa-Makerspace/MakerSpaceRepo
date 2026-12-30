@@ -159,7 +159,7 @@ class Admin::EventsController < AdminAreaController
   # its dates, not for the word between them, which is the page's language's; a single date is a range of one day.
   def copy_dates(source_range, target_date)
     from, to, extra = source_range.to_s.scan(ISO_DATE)
-    return if from.nil? || extra
+    return if extra
 
     dates = [from, to || from, target_date].map { |value| parse_copy_date(value) }
     dates unless dates.any?(&:nil?)
