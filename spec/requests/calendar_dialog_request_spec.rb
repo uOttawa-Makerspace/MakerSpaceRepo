@@ -244,7 +244,10 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
-  describe "deleting a day of an entry that does not repeat (any more)" do
+  describe "deleting a day of an entry that does not repeat (any more)",
+           mutant_expression: %w[Admin::EventsController* Admin::EventsController#delete_with_scope
+                                 Admin::EventsController#remove_event Staff::UnavailabilitiesController*
+                                 CalendarDialog*] do
     let(:changed) { I18n.t("calendar_dialog.entry_changed") }
     # Monday 5 April 2027, 10:00 Toronto time. A page still showing its old series offers 19 April.
     let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
