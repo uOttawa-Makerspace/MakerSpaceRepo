@@ -173,12 +173,16 @@ class Event < ApplicationRecord
     google_calendar_id.presence || GoogleCalendar::EventPublisher.calendar_id_for(space)
   end
 
-  # Makes the event a draft. The Google ids are cleared because Google does not let a removed event's id be
-  # created again; a later publish chooses a new one. Returns false when the event cannot be saved. The caller
-  # reads google_event_id and google_calendar first and, once this has committed, queues the removal of the
-  # Google copy with Event.remove_from_google_later.
+  # Makes the event a draft, under its row lock, so that a publish made since this copy was loaded is taken back
+  # too. The Google ids are cleared because Google does not let a removed event's id be created again; a later publish
+  # chooses a new one. Returns false when the event cannot be saved. The block is given where the Google copy is
+  # (google_copy), read under the lock; once this has committed, the caller queues its removal with
+  # Event.remove_from_google_later.
   def unpublish(by:)
-    update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    with_lock do
+      yield google_copy if block_given?
+      update(draft: true, updated_by: by, google_event_id: nil, google_calendar_id: nil)
+    end
   end
 
   # Makes the event live, as `by`, under its row lock, so that what is checked is what is stored. Returns false when

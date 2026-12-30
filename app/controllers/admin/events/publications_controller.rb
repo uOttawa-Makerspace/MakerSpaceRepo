@@ -6,9 +6,9 @@ class Admin::Events::PublicationsController < AdminAreaController
 
   def destroy
     event = Event.find(params[:event_id])
-    copy = event.google_copy
+    copy = nil
 
-    if event.unpublish(by: current_user)
+    if event.unpublish(by: current_user) { |held| copy = held }
       Event.remove_from_google_later(copy)
       dialog_done(notice: "Event unpublished successfully.")
     else

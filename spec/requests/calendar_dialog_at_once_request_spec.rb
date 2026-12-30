@@ -6,8 +6,8 @@ require "rails_helper"
 # save has read the entry as it was before, and must judge what it writes against what is stored once it has the row.
 RSpec.describe "Calendar dialog saves at the same moment as another",
                type: :request,
-               mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to", "Event.publish_drafts",
-                                   "Event#publish"] do
+               mutant_expression: ["Reschedulable*", "RecurrenceRule#moved_to", "Event.publish_drafts", "Event#publish",
+                                   "Event#unpublish", "Admin::Events::PublicationsController#destroy"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -174,6 +174,16 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
 
     expect([published, failed]).to eq([[kept], []])
     expect(Event.uncached { Event.find(kept.id) }.draft).to be(false)
+  end
+
+  it "takes back a publish made while the event was being unpublished, and asks Google to remove its copy" do
+    record = create(:event, space: space, created_by: admin, draft: true, **starts)
+    publish = -> { Event.where(id: record.id).update_all(draft: false, google_event_id: "abc123") }
+
+    while_another_writes(publish) { delete admin_event_publication_path(record), headers: turbo }
+
+    expect(Event.uncached { Event.find(record.id) }).to have_attributes(draft: true, google_event_id: nil)
+    expect(GoogleCalendar::PendingChange.where(action: "remove", google_event_id: "abc123")).to exist
   end
 
   it "sends the event to Google when it was published while the save ran" do
