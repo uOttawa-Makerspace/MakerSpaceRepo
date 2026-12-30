@@ -22,12 +22,22 @@ function addEventButton() {
   );
 }
 
+// The button that opens the form, and that of the head of a phone.
+function offerAdding(offered) {
+  const heads = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll("[data-calendar-phone-action]")
+  );
+  [addEventButton(), ...heads].forEach(
+    (button) => (button.disabled = !offered),
+  );
+}
+
 // "Not ready" is the state at every start, including a page Turbo restored
 // from its cache: the modal is closed to every entry point until the
 // handlers below are attached again.
 function resetReadyState() {
   document.getElementById("eventModal").removeAttribute("data-ready");
-  addEventButton().disabled = true;
+  offerAdding(false);
   document.getElementById("staff_load_error").classList.add("d-none");
 }
 
@@ -300,5 +310,5 @@ onPageLoad("#eventModal", () => {
 
   // Every modal handler above is attached: the page may now open the modal.
   modal.dataset.ready = "true";
-  addEventButton().disabled = false;
+  offerAdding(true);
 });

@@ -18,10 +18,14 @@ export const CALENDAR_TEXTS = {
     publishDrafts: {
       timeGridWeek: "Publish This Week's Drafts",
       dayGridMonth: "Publish This Month's Drafts",
+      timeGridDay: "Publish This Day's Drafts",
+      listWeek: "Publish This Week's Drafts",
     },
     deleteDrafts: {
       timeGridWeek: "Delete This Week's Drafts",
       dayGridMonth: "Delete This Month's Drafts",
+      timeGridDay: "Delete This Day's Drafts",
+      listWeek: "Delete This Week's Drafts",
     },
     draftQuestion: {
       publish: {
@@ -89,10 +93,14 @@ export const CALENDAR_TEXTS = {
     publishDrafts: {
       timeGridWeek: "Publier les brouillons de cette semaine",
       dayGridMonth: "Publier les brouillons de ce mois-ci",
+      timeGridDay: "Publier les brouillons de cette journée",
+      listWeek: "Publier les brouillons de cette semaine",
     },
     deleteDrafts: {
       timeGridWeek: "Supprimer les brouillons de cette semaine",
       dayGridMonth: "Supprimer les brouillons de ce mois-ci",
+      timeGridDay: "Supprimer les brouillons de cette journée",
+      listWeek: "Supprimer les brouillons de cette semaine",
     },
     draftQuestion: {
       publish: {

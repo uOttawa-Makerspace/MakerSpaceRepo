@@ -99,7 +99,17 @@ vi.mock("@fullcalendar/interaction", () => ({ default: {} }));
 const tooltips = [];
 // the elements whose tooltip was asked to close
 const closed = [];
+// the elements whose dropdown was asked to close
+const hidden = [];
 vi.mock("bootstrap", () => ({
+  Dropdown: {
+    getInstance: (el) =>
+      el.dataset.adminCalendarKindParam === "publish"
+        ? null
+        : {
+            hide: () => hidden.push(el.id || el.dataset.adminCalendarKindParam),
+          },
+  },
   Tooltip: class {
     // the imported calendar's sign has none
     static getInstance(el) {
@@ -143,6 +153,7 @@ function page({
   lang = "en",
   newLook = false,
   stay = false,
+  head = false,
 } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
@@ -168,7 +179,7 @@ function page({
     <input class="view_start_date" data-admin-calendar-target="viewStart"><input class="view_end_date" data-admin-calendar-target="viewEnd">
     <div id="calendar" data-admin-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </section>
-  <div id="spinner_container" data-admin-calendar-target="spinner"></div>
+  <div id="spinner_container" data-admin-calendar-target="spinner"></div>${head ? '<div id="head" data-admin-calendar-target="phoneHead"></div>' : ""}
   <div id="failures" data-admin-calendar-target="failures" hidden></div>
   <div id="busy" data-admin-calendar-target="loading" hidden></div>
   <div id="eventModal" data-admin-calendar-target="dialog"></div>
@@ -298,11 +309,12 @@ async function boot({
   lang,
   newLook,
   stay,
+  head,
   asked = true,
 } = {}) {
   window.happyDOM.setURL(url);
   document.documentElement.lang = lang ?? "en";
-  document.body.innerHTML = page({ hidden, lang, newLook, stay });
+  document.body.innerHTML = page({ hidden, lang, newLook, stay, head });
   created.length = 0;
   application = Application.start();
   application.register("admin-calendar", AdminCalendar);
@@ -1001,6 +1013,22 @@ describe("the question of a drafts button", () => {
     return el;
   }
 
+  // a page restored from Turbo's cache holds the menu as it was left
+  it("offers nothing by a button left shown from an earlier visit", async () => {
+    await boot();
+    drafts.delete = ["event-1"];
+    await open("delete");
+    expect(confirm("delete").hidden).toBe(false);
+
+    application.stop();
+    application = Application.start();
+    application.register("admin-calendar", AdminCalendar);
+    application.register("calendar-saved", CalendarSaved);
+    await settle();
+
+    expect(confirm("delete").hidden).toBe(true);
+  });
+
   it("counts again when what is shown changes under an open menu, offering nothing until then", async () => {
     const calendar = await boot();
     drafts.delete = ["event-1"];
@@ -1014,6 +1042,21 @@ describe("the question of a drafts button", () => {
 
     await settle();
     expect(question("delete").textContent).toContain("Delete 2 drafts?");
+  });
+
+  it("closes its drafts menus when the day turns under them", async () => {
+    await boot();
+    hidden.length = 0;
+
+    application
+      .getControllerForElementAndIdentifier(
+        document.querySelector('[data-controller="admin-calendar"]'),
+        "admin-calendar",
+      )
+      .dayTurned();
+
+    // only one that has been opened has something to close
+    expect(hidden).toHaveLength(1);
   });
 
   it("asks the server about the dates the form will send, offering nothing until it answers", async () => {
@@ -1351,6 +1394,118 @@ describe("the new look", () => {
       row.end,
       row.extendedProps.away.count,
     ]);
+  // The controller of the page, for what the phone asks of it.
+  const controller = () =>
+    application.getControllerForElementAndIdentifier(
+      document.querySelector('[data-controller="admin-calendar"]'),
+      "admin-calendar",
+    );
+
+  it("takes the phone's layout with the new look only, and brings its head into view", async () => {
+    const narrow = Object.assign(new EventTarget(), { matches: true });
+    const media = window.matchMedia;
+    window.matchMedia = () => narrow;
+    onTestFinished(() => (window.matchMedia = media));
+    const scrolled = vi.spyOn(window, "scrollTo");
+
+    const calendar = await boot({ newLook: true, head: true, asked: false });
+
+    const root = document.querySelector('[data-controller="admin-calendar"]');
+    expect(root.classList.contains("calendar-phone")).toBe(true);
+    expect(calendar.options.initialView).toBe("timeGridDay");
+    expect(scrolled).toHaveBeenLastCalledWith({
+      top: -8,
+      behavior: "instant",
+    });
+
+    application.stop();
+    const old = await boot({ head: true });
+    expect(old.options.initialView).toBe("timeGridWeek");
+  });
+
+  it("on a phone gives the hours of the week shown, whichever view is on", async () => {
+    const narrow = Object.assign(new EventTarget(), { matches: true });
+    const media = window.matchMedia;
+    window.matchMedia = () => narrow;
+    onTestFinished(() => (window.matchMedia = media));
+    const calendar = await boot({ newLook: true, head: true, asked: false });
+    calendar.getDate = () => new Date("2027-03-16T00:00:00Z");
+    calendar.changeView = () => {};
+    calendar.view = {
+      type: "timeGridDay",
+      activeStart: new Date("2027-03-16T00:00:00Z"),
+      activeEnd: new Date("2027-03-17T00:00:00Z"),
+    };
+    calendar.options.eventsSet([
+      {
+        start: new Date("2027-03-19T13:00:00Z"),
+        end: new Date("2027-03-19T15:00:00Z"),
+        extendedProps: { assignedUsers: [{ id: 5 }], hours: 2 },
+      },
+    ]);
+
+    expect(document.querySelector("[data-user-id]").textContent).toBe("2 hrs");
+  });
+
+  it("draws the day as the week, and lists the events with who is away", async () => {
+    const calendar = await week();
+    const { views } = calendar.options;
+    expect(views.timeGridDay).toBe(views.timeGridWeek);
+
+    await show(calendar, "listWeek");
+
+    expect(pieces(calendar)).toEqual([]);
+    const rows = calendar.drawn.unavailabilities;
+    expect(rows.map((row) => row.display)).toEqual(rows.map(() => "none"));
+    const label = (startStr, endStr) =>
+      controller().listEntry({ startStr, endStr, allDay: false, extendedProps })
+        .away;
+    const extendedProps = {};
+    expect(label("2027-03-15T10:30:00", "2027-03-15T11:00:00")).toBe("2 away");
+    expect(label("2027-03-20T02:00:00", "2027-03-20T03:00:00")).toBe("");
+  });
+
+  it("says of a row its title, the people by name and whether it opens", async () => {
+    await week();
+    const times = {
+      startStr: "2027-03-16T09:00:00",
+      endStr: "2027-03-16T10:00:00",
+    };
+    const event = {
+      ...times,
+      title: "Shift for Bo",
+      extendedProps: {
+        titleAlone: "Shift",
+        eventType: "shift",
+        assignedUsers: [
+          { id: 5, name: "Bo Lee" },
+          { id: 0 },
+          { id: null, name: null },
+        ],
+      },
+    };
+
+    expect(controller().listEntry(event)).toEqual({
+      title: "Shift",
+      detail: "Bo Lee, Unassigned",
+      away: "",
+      opens: true,
+    });
+    expect(
+      controller().listEntry({
+        ...times,
+        title: "Outside",
+        extendedProps: {},
+      }),
+    ).toEqual({ title: "Outside", detail: "", away: "", opens: false });
+  });
+
+  it("names its dialog as what a chosen time opens", async () => {
+    await boot({ newLook: true });
+
+    expect(controller().formElement()).toBe($("eventModal"));
+  });
+
   const drawing = (calendar) => calendar.options.views.timeGridWeek;
   const button = (calendar, { allDay, extendedProps }) =>
     drawing(calendar)

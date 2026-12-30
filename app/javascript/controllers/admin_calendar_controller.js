@@ -1,5 +1,5 @@
 import interactionPlugin from "@fullcalendar/interaction";
-import { Tooltip } from "bootstrap";
+import { Dropdown, Tooltip } from "bootstrap";
 import { canShowNewLook, newLook } from "../src/admin_calendar_new_look.js";
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
@@ -17,6 +17,8 @@ const TypedController = /** @type {new () => CalendarFrameController & {
   dialogTarget: HTMLElement,
   publishDraftsTarget: HTMLElement,
   deleteDraftsTarget: HTMLElement,
+  publishDraftsTargets: HTMLElement[],
+  deleteDraftsTargets: HTMLElement[],
   allStaffTarget: HTMLInputElement,
   allStaffEventsTarget: HTMLInputElement,
   staffTargets: HTMLInputElement[],
@@ -69,6 +71,7 @@ export default class extends TypedController {
     // the open drafts menu, and whether a feed of the calendar is loading
     this.menu = null;
     this.loading = false;
+    this.hideConfirms();
     this.paintFilters();
     // what the new look does in its own way, for those who have it
     this.look = this.newLookValue && canShowNewLook() ? newLook(this) : null;
@@ -84,11 +87,36 @@ export default class extends TypedController {
   // page is still moving lands on whatever passes under it.
   bringIntoView() {
     if (this.stayValue) return;
+    const [top, room] = this.phone?.active
+      ? [this.phoneHeadTarget, 8]
+      : [this.calendarTarget, 180];
     window.scrollTo({
-      top:
-        this.calendarTarget.getBoundingClientRect().top + window.scrollY - 180,
+      top: top.getBoundingClientRect().top + window.scrollY - room,
       behavior: "instant",
     });
+  }
+
+  // Only the new look has the layout of a phone.
+  phoneAllowed() {
+    return Boolean(this.look) && super.phoneAllowed();
+  }
+
+  formElement() {
+    return this.dialogTarget;
+  }
+
+  listEntry(event, day) {
+    const { titleAlone, assignedUsers, eventType } = event.extendedProps;
+    const names = (assignedUsers ?? [])
+      .map(({ id, name }) => (id === 0 ? this.texts.nobodyAssigned : name))
+      .filter(Boolean)
+      .join(", ");
+    return {
+      title: titleAlone ?? event.title,
+      detail: names,
+      away: this.look.awayLabel(event, day),
+      opens: Boolean(eventType),
+    };
   }
 
   plugins() {
@@ -181,6 +209,26 @@ export default class extends TypedController {
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
     this.recount();
+  }
+
+  // A page restored from Turbo's cache holds the menus as they were left.
+  hideConfirms() {
+    [...this.publishDraftsTargets, ...this.deleteDraftsTargets].forEach(
+      (toggle) => {
+        const confirm = /** @type {HTMLElement | null | undefined} */ (
+          toggle.closest("form")?.querySelector("[type=submit]")
+        );
+        if (confirm) confirm.hidden = true;
+      },
+    );
+  }
+
+  // The day turned under a phone, which nobody did: a drafts menu left open
+  // closes, so that its question is asked again before anything is sent.
+  dayTurned() {
+    [...this.publishDraftsTargets, ...this.deleteDraftsTargets].forEach(
+      (toggle) => Dropdown.getInstance(toggle)?.hide(),
+    );
   }
 
   // Asks again for a menu that is open: what it would act on has changed.
@@ -411,12 +459,19 @@ export default class extends TypedController {
     this.recount();
   }
 
-  // Each staff member's hours in the events shown that lie within the view, to
-  // a tenth of an hour in the page's language. An event's hours are its real
-  // length, as the feed sends it: its times on the calendar are clock faces,
-  // which skip or repeat an hour on the nights the clocks change.
-  showHours(events) {
+  hoursRange() {
+    if (this.phone?.active) return this.phone.weekShown();
     const { activeStart, activeEnd } = this.calendar.view;
+    return { start: activeStart, end: activeEnd };
+  }
+
+  // Each staff member's hours in the events shown that lie within the view (on
+  // a phone, within its week, whichever of its two views is on), to a tenth of
+  // an hour in the page's language. An event's hours are its real length, as
+  // the feed sends it: its times on the calendar are clock faces, which skip or
+  // repeat an hour on the nights the clocks change.
+  showHours(events) {
+    const { start: activeStart, end: activeEnd } = this.hoursRange();
     // FullCalendar drops an end that is no later than the start on the Toronto
     // clock (an hour from the first 1:30 of the night the clocks go back): such
     // an event is within the view when its start is.

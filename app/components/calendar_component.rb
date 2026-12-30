@@ -11,18 +11,23 @@
 #
 # Every id the frame writes comes from `id`, so two frames on a page take two ids.
 #
-# The `above` slot goes over the calendar (a button). The `sidebar` slot is a column beside it.
+# The `above` slot goes over the calendar (a button). The `sidebar` slot is a column beside it. A page given
+# `phone_views` (CalendarPhoneHeadComponent::VIEWS, or its own) has the head of a phone with those views and shows a
+# day or a list on a narrow window; the `phone_action` slot is the head's main button, which carries
+# data-calendar-phone-action.
 #
 # A page may also pass the attributes and layout classes of ApplicationComponent.
 class CalendarComponent < ApplicationComponent
   renders_one :above
   renders_one :sidebar
+  renders_one :phone_action
 
-  def initialize(controller:, id:, drawable: true, **attributes)
+  def initialize(controller:, id:, drawable: true, phone_views: nil, **attributes)
     super(**attributes)
     @controller = controller
     @id = id
     @drawable = drawable
+    @phone_views = phone_views
   end
 
   private

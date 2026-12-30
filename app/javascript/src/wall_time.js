@@ -94,6 +94,12 @@ export function startOfDay(wallMs) {
   return wallMs - (wallMs % DAY_MS);
 }
 
+// The Sunday midnight of the week of a wall time.
+export function weekStart(wallMs) {
+  const midnight = startOfDay(wallMs);
+  return midnight - new Date(midnight).getUTCDay() * DAY_MS;
+}
+
 const hasOffset = (value) => /(Z|[+-]\d{2}:\d{2})$/.test(value);
 
 /*

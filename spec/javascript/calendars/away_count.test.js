@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countAway } from "../../../app/javascript/src/away_count.js";
+import { countAway, mostAway } from "../../../app/javascript/src/away_count.js";
 import {
   DAY_MS,
   fieldValue,
@@ -366,4 +366,83 @@ describe("a crowded week", () => {
       3,
     );
   });
+});
+
+describe("the most away while something runs", () => {
+  const most = (rows, start, end, extra = {}) =>
+    mostAway(countAway(rows, { ...WEEK, from: 0, to: DAY_MS }).bar, {
+      start,
+      end,
+      ...extra,
+    });
+  const morning = [at(1, "09:00", "10:00"), at(2, "09:30", "11:00")];
+  const time = (hour, day = "15") => `2027-03-${day}T${hour}:00-04:00`;
+
+  it("is the highest number of any piece it runs over, not their sum", () => {
+    expect(most(morning, time("09:00"), time("12:00"))).toBe(2);
+    expect(most(morning, time("10:00"), time("11:00"))).toBe(1);
+  });
+
+  it("leaves out a piece that only touches its start or its end", () => {
+    expect(most(morning, time("11:00"), time("12:00"))).toBe(0);
+    expect(most(morning, time("08:00"), time("09:00"))).toBe(0);
+    expect(most(morning, time("10:59"), time("12:00"))).toBe(1);
+  });
+
+  it("counts both sides of midnight", () => {
+    const rows = [
+      row(1, time("23:00"), time("23:30")),
+      at(2, "00:00", "01:00", "16"),
+      at(3, "00:00", "01:00", "16"),
+    ];
+
+    expect(most(rows, time("23:00"), time("01:00", "16"))).toBe(2);
+    expect(most(rows, time("23:00"), time("00:00", "16"))).toBe(1);
+  });
+
+  it("looks only at the day asked about, of something over several", () => {
+    const rows = [at(1, "22:00", "23:00")];
+    const bar = countAway(rows, { ...WEEK, from: 0, to: DAY_MS }).bar;
+    const night = { start: time("22:00"), end: time("02:00", "16") };
+
+    expect(mostAway(bar, night, "2027-03-15")).toBe(1);
+    expect(mostAway(bar, night, "2027-03-16")).toBe(0);
+  });
+
+  it("takes an hour for something without an end, and a day for a whole one", () => {
+    const rows = [at(1, "09:30", "10:00")];
+
+    expect(most(rows, time("09:00"), "")).toBe(1);
+    expect(most(rows, time("08:00"), "")).toBe(0);
+    expect(most(rows, "2027-03-15", "", { allDay: true })).toBe(1);
+    expect(most(rows, "2027-03-14", "", { allDay: true })).toBe(0);
+  });
+
+  it.each([
+    ["forward", "2027-03-14", "-05:00", "-04:00"],
+    ["back", "2027-11-07", "-04:00", "-05:00"],
+  ])(
+    "goes by the clock on the night the clocks go %s",
+    (_, day, before, after) => {
+      const shown = {
+        ...dates(day, `${day}T23:59`),
+        from: 0,
+        to: DAY_MS,
+      };
+      const rows = [
+        row(1, `${day}T00:00:00${before}`, `${day}T03:30:00${after}`),
+        row(2, `${day}T03:30:00${after}`, `${day}T05:00:00${after}`),
+      ];
+      const { bar: pieces } = countAway(rows, shown);
+      const during = (from, to) =>
+        mostAway(pieces, {
+          start: `${day}T${from}:00${after}`,
+          end: `${day}T${to}:00${after}`,
+        });
+
+      expect(during("03:00", "03:30")).toBe(1);
+      expect(during("03:30", "04:00")).toBe(1);
+      expect(during("05:00", "06:00")).toBe(0);
+    },
+  );
 });

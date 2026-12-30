@@ -1,12 +1,21 @@
-// The new look of the admin calendar, for those who turned it on. Only the week
-// view differs: it counts who is away instead of drawing each unavailability,
-// and draws events muted (event_look.js). The page draws the rest as before.
+// The new look of the admin calendar, for those who turned it on. The week view
+// (and a phone's day) counts who is away instead of drawing each
+// unavailability, and draws events muted (event_look.js); a phone's list says
+// how many are away beside each event. The month is drawn as before.
 import { awayEvents, isAway, tintAway } from "./away_events.js";
 import { awayElement } from "./away_list_markup.js";
+import { countAway, mostAway } from "./away_count.js";
 import { awayWords } from "./away_words.js";
+import { counted } from "./counted.js";
+import { PHONE_DAY, PHONE_LIST } from "./calendar_address.js";
 import { eventClick } from "./calendar_helper.js";
 import { mutedWeek } from "./event_look.js";
-import { fieldValue, wallFromCalendar, wallFromString } from "./wall_time.js";
+import {
+  DAY_MS,
+  fieldValue,
+  wallFromCalendar,
+  wallFromString,
+} from "./wall_time.js";
 
 // Its lists are popovers, which a browser of before 2024 may not have: such a
 // browser keeps the look it had.
@@ -36,9 +45,27 @@ function awayNodes(page, event) {
   return { domNodes: [awayElement(words)] };
 }
 
+// The bar pieces of the whole days of a range, for the counts of a list. The
+// bar of a day shows its own hours of them.
+const wholeDays = (rows, shown) =>
+  countAway(rows, { ...shown, from: 0, to: DAY_MS }).bar;
+
 // `page` is the admin-calendar controller.
 export function newLook(page) {
   const events = mutedWeek(page);
+  // the pieces the counts of the list are read from
+  let listed = [];
+  const timeGrid = {
+    eventContent: (info) =>
+      isAway(info.event)
+        ? awayNodes(page, info.event)
+        : events.eventContent(info),
+    eventDidMount(info) {
+      if (isAway(info.event)) return tintAway(info);
+      page.markDrawn(info);
+      events.eventDidMount(info);
+    },
+  };
 
   return {
     // The calendar options that differ.
@@ -48,27 +75,27 @@ export function newLook(page) {
       // are asked at every change of view. They answer from the rows they hold
       // (range_source.js).
       lazyFetching: false,
-      views: {
-        timeGridWeek: {
-          eventContent: (info) =>
-            isAway(info.event)
-              ? awayNodes(page, info.event)
-              : events.eventContent(info),
-          eventDidMount(info) {
-            if (isAway(info.event)) return tintAway(info);
-            page.markDrawn(info);
-            events.eventDidMount(info);
-          },
-        },
-      },
+      views: { timeGridWeek: timeGrid, [PHONE_DAY]: timeGrid },
     },
     // The unavailabilities as the view shown draws them. `unreadable` are the
     // people whose linked calendar could not be read. A feed may answer after the
     // page was left.
-    shape: (rows, range, unreadable) =>
-      page.calendar?.view.type === "timeGridWeek"
+    shape(rows, range, unreadable) {
+      const view = page.calendar?.view.type;
+      if (view === PHONE_LIST) {
+        listed = wholeDays(rows, shownIn(page.calendar, range));
+        return rows.map((row) => ({ ...row, display: "none" }));
+      }
+      return view === "timeGridWeek" || view === PHONE_DAY
         ? awayEvents(rows, shownIn(page.calendar, range), unreadable)
-        : rows,
+        : rows;
+    },
+    // How many are away while an event of the list runs, if anybody is.
+    awayLabel({ startStr, endStr, allDay }, day) {
+      const times = { start: startStr, end: endStr, allDay };
+      const most = mostAway(listed, times, day);
+      return most ? counted(page.texts.away.count, most, page.language) : "";
+    },
     // A row picked in an away list: opened as a click on it would. While a feed
     // loads, the calendar can hold other rows than the list was made of. Only a
     // stored unavailability has a type; an outside calendar picks its own ids.

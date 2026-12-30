@@ -33,29 +33,77 @@ function addressDay(params: URLSearchParams) {
   return day && dateValue(day) === params.get("date") ? day : undefined;
 }
 
-// What view= calls each view of a calendar page.
-const VIEW_NAMES: Record<string, string> = {
-  timeGridWeek: "week",
-  dayGridMonth: "month",
+// The two views of a phone (phone_calendar.ts).
+export const PHONE_DAY = "timeGridDay";
+export const PHONE_LIST = "listWeek";
+
+// The views of a calendar page: what view= calls each, the width that offers it
+// and the view that stands for it on the other width.
+const VIEWS: Record<
+  string,
+  { name: string; on: "phone" | "wide"; other?: string }
+> = {
+  timeGridWeek: { name: "week", on: "wide", other: PHONE_DAY },
+  dayGridMonth: { name: "month", on: "wide", other: PHONE_DAY },
+  [PHONE_DAY]: { name: "day", on: "phone", other: "timeGridWeek" },
+  [PHONE_LIST]: { name: "list", on: "phone", other: "timeGridWeek" },
 };
+
+// Every calendar has these; any other view only where its options name it.
+const EVERYWHERE = ["timeGridWeek", "dayGridMonth"];
+
+const isPhoneView = (type: string) => VIEWS[type]?.on === "phone";
 
 // The view view= names, if any.
 const addressView = (params: URLSearchParams) =>
-  Object.keys(VIEW_NAMES).find(
-    (type) => VIEW_NAMES[type] === params.get("view"),
-  );
+  Object.keys(VIEWS).find((type) => VIEWS[type].name === params.get("view"));
 
-// The address names the calendar's date (date=2026-12-14) only while the week
-// or month shown does not hold today, so a page left on the current one moves
-// on with the time, and its view (view=month) only while that is not the usual
-// one. The calendar's dates read as Toronto wall time.
-function keepPlace(
+// A view, or the one that stands for it on this width, if the calendar has it.
+function viewFor(type: string, width: "phone" | "wide", views: object) {
+  const view = VIEWS[type];
+  const match = view?.on === width ? type : view?.other;
+  if (match && (EVERYWHERE.includes(match) || match in views)) return match;
+}
+
+// The view to open in: the one the address names, or else the usual one, as
+// this width shows it. views are those of the calendar's options.
+export function openingView(
+  phone: boolean,
+  usualView: string | undefined,
+  views: object = {},
+) {
+  const view = addressView(new URLSearchParams(window.location.search));
+  const width = phone ? "phone" : "wide";
+  const named = view && viewFor(view, width, views);
+  if (named) return named;
+  return phone ? usualOnPhone(usualView, views) : usualView;
+}
+
+// The view of a phone that stands for the usual one.
+function usualOnPhone(usualView: string | undefined, views: object) {
+  return viewFor(usualView ?? "", "phone", views) ?? PHONE_DAY;
+}
+
+// The day in date=, as written, if it names one.
+export function addressDate() {
+  const day = addressDay(new URLSearchParams(window.location.search));
+  return day && dateValue(day);
+}
+
+// The address names the calendar's date (date=2026-12-14) only while the day,
+// week or month shown does not hold today (on a phone: is not today), so a
+// page left on the current one moves on with the time, and its view
+// (view=month) only while that is not the usual one. The calendar's dates read
+// as Toronto wall time.
+export function keepPlace(
   { type, calendar, currentStart, currentEnd }: ViewApi,
   usualView: string | undefined,
 ) {
   const now = today();
-  const current = dateValue(currentStart) <= now && now < dateValue(currentEnd);
-  const view = type === usualView ? undefined : VIEW_NAMES[type];
+  const current = isPhoneView(type)
+    ? dateValue(calendar.getDate()) === now
+    : dateValue(currentStart) <= now && now < dateValue(currentEnd);
+  const view = type === usualView ? undefined : VIEWS[type]?.name;
   replaceAddress((params) => {
     if (current) params.delete("date");
     else params.set("date", dateValue(calendar.getDate()));
@@ -66,17 +114,25 @@ function keepPlace(
 
 // The options of a calendar that opens in the view and on the date its address
 // names, or else in its usual view and on today in Toronto, and keeps the
-// address up to date.
-export function keptInAddress(options: CalendarOptions): CalendarOptions {
+// address up to date. A phone's views write nothing by themselves: the address
+// changes when something is chosen there (phone_calendar.ts), so that one
+// opened at a week or month keeps it for a wider window. Nothing is written
+// while `turning` says the window is crossing the border of a phone either.
+export function keptInAddress(
+  options: CalendarOptions,
+  phone = false,
+  turning?: () => boolean,
+): CalendarOptions {
   const params = new URLSearchParams(window.location.search);
   return {
     ...options,
-    initialView: addressView(params) ?? options.initialView,
+    initialView: openingView(phone, options.initialView, options.views),
     initialDate: addressDay(params) ?? today(),
     // the page's own work first: the browser may refuse the address change
     datesSet: (info) => {
       options.datesSet?.(info);
-      keepPlace(info.view, options.initialView);
+      if (!isPhoneView(info.view.type) && !turning?.())
+        keepPlace(info.view, options.initialView);
     },
   };
 }

@@ -24,9 +24,13 @@ en:
     publish_drafts:
       time_grid_week: "Publish This Week's Drafts"
       day_grid_month: "Publish This Month's Drafts"
+      time_grid_day: "Publish This Day's Drafts"
+      list_week: "Publish This Week's Drafts"
     delete_drafts:
       time_grid_week: "Delete This Week's Drafts"
       day_grid_month: "Delete This Month's Drafts"
+      time_grid_day: "Delete This Day's Drafts"
+      list_week: "Delete This Week's Drafts"
     # What a drafts button asks in its menu; "%{count}" is filled in by the script.
     draft_question:
       publish:
@@ -72,6 +76,17 @@ en:
       calendar: "Your calendar could not be loaded. Try reloading the page."
     hours: "{hours} hrs"
     book: "Book"
+  # The head of a calendar on a phone (CalendarPhoneHeadComponent).
+  calendar_phone_head:
+    day: "Day"
+    list: "List"
+    views: "View"
+    days: "Day of the week"
+    previous_week: "Previous week"
+    next_week: "Next week"
+    today: "today"
+    today_button: "Today"
+    add: "+ Add"
 fr:
   calendar_texts:
     hints:
@@ -91,9 +106,13 @@ fr:
     publish_drafts:
       time_grid_week: "Publier les brouillons de cette semaine"
       day_grid_month: "Publier les brouillons de ce mois-ci"
+      time_grid_day: "Publier les brouillons de cette journée"
+      list_week: "Publier les brouillons de cette semaine"
     delete_drafts:
       time_grid_week: "Supprimer les brouillons de cette semaine"
       day_grid_month: "Supprimer les brouillons de ce mois-ci"
+      time_grid_day: "Supprimer les brouillons de cette journée"
+      list_week: "Supprimer les brouillons de cette semaine"
     draft_question:
       publish:
         ask:
@@ -134,3 +153,13 @@ fr:
       calendar: "Votre calendrier n'a pas pu être chargé. Essayez de recharger la page."
     hours: "{hours} h"
     book: "Réserver"
+  calendar_phone_head:
+    day: "Jour"
+    list: "Liste"
+    views: "Affichage"
+    days: "Jour de la semaine"
+    previous_week: "Semaine précédente"
+    next_week: "Semaine suivante"
+    today: "aujourd'hui"
+    today_button: "Aujourd'hui"
+    add: "+ Ajouter"

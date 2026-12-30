@@ -33,7 +33,7 @@ interface Page {
 
 // The staff colours of the server's background (each stripe names its colour
 // twice), else the colour of an imported calendar.
-function coloursOf({ backgroundColor, extendedProps }: EventApi) {
+export function coloursOf({ backgroundColor, extendedProps }: EventApi) {
   const named = extendedProps.background?.match(/#[0-9a-f]+/gi);
   if (named) return named.filter((_: string, i: number) => i % 2 === 0);
   return isHexColour(backgroundColor) ? [backgroundColor] : [];

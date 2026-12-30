@@ -48,13 +48,15 @@ const isReadable = (value: unknown) => /^\d{4}-/.test(value as string);
 // A row's times, by the rules the calendar draws them with: an entry with no
 // end it can read, or one not after its start, takes an hour (a day when it is
 // all day). `hasEnd` tells such an end from the row's own.
-function spanOf(row: Row): Span {
+function timesOf(row: Pick<Row, "start" | "end" | "allDay">) {
   const start = wallFromCalendar(row.start);
   const end = isReadable(row.end) ? wallFromCalendar(row.end as string) : start;
   const hasEnd = end > start;
   const least = row.allDay ? DAY_MS : HOUR_MS;
-  return { start, end: hasEnd ? end : start + least, hasEnd, row };
+  return { start, end: hasEnd ? end : start + least, hasEnd };
 }
+
+const spanOf = (row: Row): Span => ({ ...timesOf(row), row });
 
 // The midnights of the days shown that a span takes any part of.
 function daysOf(span: Span, shown: Shown) {
@@ -154,4 +156,27 @@ export function countAway(rows: Row[], shown: Shown) {
       })),
     allDay: [...wholeDays].flatMap(wholeDayPiece),
   };
+}
+
+// The part of a time on a day, or all of it when no day is given.
+function onDay(times: { start: number; end: number }, day?: string) {
+  if (!day) return times;
+  const midnight = wallFromCalendar(`${day}T00:00:00`);
+  const start = Math.max(times.start, midnight);
+  return { start, end: Math.min(times.end, midnight + DAY_MS) };
+}
+
+// The most away at once while something runs from `start` to `end`, read off
+// the pieces of the bar, so that it agrees with them. A piece that ends as it
+// starts, or starts as it ends, is not while it runs. With a `day` ("2027-03-16"),
+// only what runs on that day is looked at.
+export function mostAway(
+  bar: { start: number; end: number; count: number }[],
+  times: Pick<Row, "start" | "end" | "allDay">,
+  day?: string,
+) {
+  const { start, end } = onDay(timesOf(times), day);
+  return bar
+    .filter((piece) => piece.start < end && piece.end > start)
+    .reduce((most, piece) => Math.max(most, piece.count), 0);
 }
