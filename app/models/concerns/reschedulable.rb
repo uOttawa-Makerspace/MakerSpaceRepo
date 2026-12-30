@@ -33,7 +33,7 @@ module Reschedulable
   def update_from_dialog!(attributes, opened: nil, series: false)
     transaction do
       held = self.class.lock.find(id)
-      next false unless series ? held.movable_from?(opened) : held.single_on?(opened)
+      next false unless held.takes_save?(opened, attributes[:recurrence_rule], series: series)
 
       attributes = with_stored_repeat(held, attributes)
       update!(attributes)
@@ -70,14 +70,22 @@ module Reschedulable
 
   protected
 
+  # Whether the entry is still what the dialog showed, so that its save may be written: a single entry on the day
+  # opened, or for "Update all events" a `series`.
+  def takes_save?(day, repeat, series:) = series ? takes_series_save?(day, repeat) : single_on?(day)
+
   # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
   def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
 
-  # Whether "Update all events" may change the times: a series still has the day opened, at that time. An entry made
-  # single since keeps to its own day.
-  def movable_from?(day) = day.nil? || recurrence_rule.blank? || occurs_at?(day)
-
   private
+
+  # A series still has to have the day opened, at that time, when one is given. An entry made single since keeps to its
+  # own clock time, and `repeat`, a rule to store, does not make it a series again.
+  def takes_series_save?(day, repeat)
+    return repeat.blank? && (day.nil? || clock_time(start_time) == clock_time(day)) if recurrence_rule.blank?
+
+    day.nil? || occurs_at?(day)
+  end
 
   # The attributes of a save without a repeat, with what it writes of the stored one.
   def with_stored_repeat(held, attributes)

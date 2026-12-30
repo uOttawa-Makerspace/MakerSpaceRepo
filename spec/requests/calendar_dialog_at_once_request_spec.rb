@@ -41,8 +41,8 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
   end
 
   # "Update all events" from a page that read the series before `meanwhile` was written, with the repeat left alone.
-  def save_all_while(record, meanwhile, times:, **extra)
-    path, fields = dialog_of(record, times)
+  def save_all_while(record, meanwhile, times:, repeat: rule, **extra)
+    path, fields = dialog_of(record, times, repeat)
     other = -> { record.class.where(id: record.id).update_all(meanwhile) }
     while_another_writes(other) do
       patch path, params: { **fields, update_scope: "all", keep_series_repeat: "1", **extra }, headers: turbo
@@ -50,8 +50,8 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
     record.class.uncached { record.class.find(record.id) }
   end
 
-  def dialog_of(record, times)
-    fields = { title: "Renamed", recurrence_rule: rule, **times }
+  def dialog_of(record, times, repeat = rule)
+    fields = { title: "Renamed", recurrence_rule: repeat, **times }
     return [staff_unavailability_path(record), { staff_unavailability: fields }] unless record.is_a?(Event)
 
     [admin_event_path(record), { event: fields.merge(event_type: "meeting", space_id: space.id) }]
@@ -95,6 +95,14 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
         saved = save_all_while(record, moved, times: to_noon, start_date: "2027-04-19T14:00:00Z")
 
         expect(saved).to have_attributes(title: record.title, **moved)
+        expect(response.body).to include(I18n.t("calendar_dialog.entry_changed"))
+      end
+
+      it "does not make an entry a series again that was made a single one meanwhile" do
+        saved = save_all_while(record, { recurrence_rule: nil }, times: ten, keep_series_times: "1",
+                                                                  keep_series_repeat: "0", repeat: cut)
+
+        expect(saved).to have_attributes(title: record.title, recurrence_rule: nil)
         expect(response.body).to include(I18n.t("calendar_dialog.entry_changed"))
       end
 

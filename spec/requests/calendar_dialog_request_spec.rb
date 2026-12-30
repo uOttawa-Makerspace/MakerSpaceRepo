@@ -572,6 +572,36 @@ RSpec.describe "Calendar dialog answers",
       expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
     end
 
+    it "refuses All events with a repeat to store, which would make it a series again" do
+      [event, unavailability].each do |record|
+        save(record, update_scope: "all", start_date: later_day, keep_series_times: "1")
+
+        expect_refusal(changed)
+        expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
+      end
+    end
+
+    # Such a page sends no opened day and no marks: a change of the title alone posts the repeat too.
+    it "refuses All events from a page opened before the release" do
+      [event, unavailability].each do |record|
+        save(record, update_scope: "all")
+
+        expect_refusal(changed)
+        expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
+      end
+    end
+
+    it "refuses changed times for All events when it was moved to another clock time" do
+      [event, unavailability].each do |record|
+        record.update!(start_time: record.start_time + 4.hours, end_time: record.end_time + 4.hours)
+
+        save(record, fields: later(15), update_scope: "all", start_date: later_day, keep_series_repeat: "1")
+
+        expect_refusal(changed)
+        expect(stored(record)).to have_attributes(title: "Kept", start_time: Time.utc(2027, 4, 5, 18))
+      end
+    end
+
     it "does not bring the repeat back when This event only names the day it has" do
       [event, unavailability].each do |record|
         save(record, fields: { utc_start_time: own_day }, update_scope: "this", start_date: own_day, **as_left_alone)
