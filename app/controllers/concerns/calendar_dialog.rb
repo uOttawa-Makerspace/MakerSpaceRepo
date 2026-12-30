@@ -51,7 +51,7 @@ module CalendarDialog
     when "non-recurring" then update_single_entry
     when "all" then update_series
     when "this" then update_this_occurrence
-    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
+    when nil then refuse_changed_entry # posted by the dialog of an entry that did not repeat
     else dialog_done(alert: "Invalid update scope.")
     end
   end
@@ -85,10 +85,10 @@ module CalendarDialog
 
   def unreadable_occurrence_start? = params[:start_date].present? && !opened_occurrence_start
 
-  # The answers for a `start_date` that is missing or no time, and for a day the entry no longer has.
+  # The answers for a `start_date` that is missing or no time, and for an entry that is not what the dialog showed.
   def refuse_unreadable_start = dialog_done(alert: t("admin_events.start_date_required"))
 
-  def refuse_gone_occurrence = dialog_done(alert: t("admin_events.occurrence_gone"))
+  def refuse_changed_entry = dialog_done(alert: t("calendar_dialog.entry_changed"))
 
   # A delete of an entry that does not repeat. A page that still shows it as a series names one of that series' days,
   # which has to be the entry's own: yields the day named, or nil for "All events", for the delete to check.
@@ -118,7 +118,7 @@ module CalendarDialog
   def save_or_refuse(key)
     return true if yield
 
-    refuse_gone_occurrence
+    refuse_changed_entry
     false
   rescue ActiveRecord::RecordInvalid => e
     dialog_done(alert: validation_message(e.record, key))

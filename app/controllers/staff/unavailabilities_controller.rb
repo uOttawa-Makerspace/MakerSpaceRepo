@@ -204,7 +204,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
   def update_single_entry
     return refuse_unreadable_start if unreadable_occurrence_start?
-    return refuse_gone_occurrence if series_page_repeat?(staff_params[:recurrence_rule])
+    return refuse_changed_entry if series_page_repeat?(staff_params[:recurrence_rule])
 
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?)
     save_unavailability("Unavailability updated successfully.", start_time: start, end_time: finish,
@@ -252,7 +252,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
   end
 
   def remove_unavailability(notice, opened: nil)
-    return refuse_gone_occurrence unless @staff_unavailability.destroy_from_dialog!(opened: opened)
+    return refuse_changed_entry unless @staff_unavailability.destroy_from_dialog!(opened: opened)
 
     dialog_done(notice: notice)
   end

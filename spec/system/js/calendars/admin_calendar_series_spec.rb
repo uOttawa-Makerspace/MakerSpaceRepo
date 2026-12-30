@@ -415,7 +415,7 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
 
       within("#eventModal") { click_button "Update" }
 
-      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger", text: I18n.t("calendar_dialog.entry_changed"))
       expect(Event.sole).to have_attributes(recurrence_rule: rule, draft: false)
     end
   end
@@ -453,7 +453,7 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
       end
 
       expect(page).to have_css("#calendar_dialog_alert",
-                               text: "This entry is no longer on that day and time, so nothing was changed.")
+                               text: "This page is no longer up to date, so nothing was changed.")
       expect(page).to have_css("#eventModal.show")
       expect(weekly.reload.recurrence_rule).to eq(stored)
     end

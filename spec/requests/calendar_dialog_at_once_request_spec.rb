@@ -95,7 +95,7 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
         saved = save_all_while(record, moved, times: to_noon, start_date: "2027-04-19T14:00:00Z")
 
         expect(saved).to have_attributes(title: record.title, **moved)
-        expect(response.body).to include(I18n.t("admin_events.occurrence_gone"))
+        expect(response.body).to include(I18n.t("calendar_dialog.entry_changed"))
       end
 
       it "moves the stored repeat to a new clock time" do

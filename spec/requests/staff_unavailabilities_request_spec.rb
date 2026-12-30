@@ -402,7 +402,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
 
         it "a missing scope on a recurring record is also invalid" do
           patch staff_unavailability_path(series), params: payload(title: "Zzz")
-          expect(flash[:alert]).to eq(I18n.t("admin_events.occurrence_gone"))
+          expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
         end
       end
     end

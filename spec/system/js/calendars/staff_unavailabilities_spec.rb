@@ -81,7 +81,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
 
       within("#unavailabilityModal") { click_button "Update" }
 
-      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger", text: I18n.t("calendar_dialog.entry_changed"))
       expect(StaffUnavailability.sole.recurrence_rule).to eq(rule)
     end
   end

@@ -418,7 +418,7 @@ RSpec.describe "Admin events gaps",
 
       following.call("2025-06-02T15:00:00Z")
 
-      expect(flash[:alert]).to eq(I18n.t("admin_events.occurrence_gone"))
+      expect(flash[:alert]).to eq(I18n.t("calendar_dialog.entry_changed"))
       expect(series.reload.recurrence_rule).to eq(cut)
     end
 

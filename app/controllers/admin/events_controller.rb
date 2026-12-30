@@ -209,7 +209,7 @@ class Admin::EventsController < AdminAreaController
 
   def update_single_entry
     return refuse_unreadable_start if unreadable_occurrence_start?
-    return refuse_gone_occurrence if series_page_repeat?(event_params[:recurrence_rule])
+    return refuse_changed_entry if series_page_repeat?(event_params[:recurrence_rule])
 
     start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
     save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
@@ -231,7 +231,7 @@ class Admin::EventsController < AdminAreaController
 
     opened = opened_occurrence_start
     excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?, opened: opened)
-    return refuse_gone_occurrence unless excluded
+    return refuse_changed_entry unless excluded
 
     replacement = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
                             recurrence_rule: nil, created_by_id: current_user.id)
@@ -289,7 +289,7 @@ class Admin::EventsController < AdminAreaController
   end
 
   def remove_event(notice, opened: nil)
-    return refuse_gone_occurrence unless @event.destroy_from_dialog!(opened: opened)
+    return refuse_changed_entry unless @event.destroy_from_dialog!(opened: opened)
 
     @event.sync_to_google_later
     dialog_done(notice: notice)

@@ -220,7 +220,7 @@ RSpec.describe "Calendar dialog answers",
   end
 
   describe "deleting a day from a page that still shows it" do
-    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    let(:changed) { I18n.t("calendar_dialog.entry_changed") }
     let(:unavailability) do
       create(:staff_unavailability, user: admin, start_time: series.start_time, end_time: series.end_time,
                                     recurrence_rule: series.recurrence_rule)
@@ -237,7 +237,7 @@ RSpec.describe "Calendar dialog answers",
 
           delete path, params: { scope: scope, start_date: "2027-04-19T14:00:00Z" }, headers: turbo
 
-          expect_refusal(gone)
+          expect_refusal(changed)
           expect(record.reload.recurrence_rule).to eq(rule)
         end
       end
@@ -245,7 +245,7 @@ RSpec.describe "Calendar dialog answers",
   end
 
   describe "deleting a day of an entry that does not repeat (any more)" do
-    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    let(:changed) { I18n.t("calendar_dialog.entry_changed") }
     # Monday 5 April 2027, 10:00 Toronto time. A page still showing its old series offers 19 April.
     let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
     let(:event) { create(:event, space: space, created_by: admin, **times) }
@@ -263,7 +263,7 @@ RSpec.describe "Calendar dialog answers",
     end
 
     def expect_kept(record)
-      expect_refusal(gone)
+      expect_refusal(changed)
       expect(record.class.exists?(record.id)).to be(true)
     end
 
@@ -519,7 +519,7 @@ RSpec.describe "Calendar dialog answers",
   end
 
   describe "saving from a page that still shows a series, after the entry was made a single one" do
-    let(:gone) { I18n.t("admin_events.occurrence_gone") }
+    let(:changed) { I18n.t("calendar_dialog.entry_changed") }
     # Monday 5 April 2027, 10:00 Toronto time. The page still holds the weekly series and offers 19 April.
     let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
     let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
@@ -566,7 +566,7 @@ RSpec.describe "Calendar dialog answers",
       [event, unavailability].each do |record|
         save(record, update_scope: "this", start_date: later_day, **as_left_alone)
 
-        expect_refusal(gone)
+        expect_refusal(changed)
         expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
       end
       expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
@@ -596,7 +596,7 @@ RSpec.describe "Calendar dialog answers",
         save(record, fields: { utc_start_time: own_day, utc_end_time: "2027-04-05T15:00:00Z" },
                      update_scope: "this", start_date: own_day)
 
-        expect_refusal(gone)
+        expect_refusal(changed)
         expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
       end
     end
@@ -620,7 +620,7 @@ RSpec.describe "Calendar dialog answers",
 
         save(record, update_scope: "this", start_date: own_day, keep_series_times: "1")
 
-        expect_refusal(gone)
+        expect_refusal(changed)
         expect(stored(record).title).to eq("Kept")
       end
     end
@@ -633,7 +633,7 @@ RSpec.describe "Calendar dialog answers",
 
         save(record, update_scope: "this", start_date: own_day, keep_series_times: "1")
 
-        expect_refusal(gone)
+        expect_refusal(changed)
         allow(record.class).to receive(:find).and_call_original
         expect(stored(record).title).to eq("Kept")
       end
@@ -648,7 +648,7 @@ RSpec.describe "Calendar dialog answers",
 
         save(record, fields: { utc_start_time: own_day }, update_scope: "this", start_date: own_day)
 
-        expect_refusal(gone)
+        expect_refusal(changed)
         allow(record.class).to receive(:find).and_call_original
         expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil)
       end
@@ -716,7 +716,7 @@ RSpec.describe "Calendar dialog answers",
 
         saved = save_all(record)
 
-        expect_refusal(I18n.t("admin_events.occurrence_gone"))
+        expect_refusal(I18n.t("calendar_dialog.entry_changed"))
         expect(saved).to have_attributes(title: record.title, **moved)
       end
     end
@@ -766,7 +766,7 @@ RSpec.describe "Calendar dialog answers",
 
           patch path, params: { **params, start_date: "2027-04-05T14:00:00Z", keep_series_times: "1" }, headers: turbo
 
-          expect_refusal(I18n.t("admin_events.occurrence_gone"))
+          expect_refusal(I18n.t("calendar_dialog.entry_changed"))
           expect(record.class.find(record.id)).to have_attributes(title: "Kept", recurrence_rule: rule)
         end
       expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
@@ -868,7 +868,7 @@ RSpec.describe "Calendar dialog answers",
       delete delete_with_scope_admin_event_path(series),
              params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
 
-      expect_refusal(I18n.t("admin_events.occurrence_gone"))
+      expect_refusal(I18n.t("calendar_dialog.entry_changed"))
       expect(Event.where(id: series.id).pick(:recurrence_rule)).to eq(rule)
     end
   end
