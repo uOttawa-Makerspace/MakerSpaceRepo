@@ -366,6 +366,48 @@ RSpec.describe RecurrenceRule do
     end
   end
 
+  describe "#moved_to",
+           mutant_expression: ["RecurrenceRule#moved_to", "RecurrenceRule#at_time_of",
+                               "RecurrenceRule#through_end_date"] do
+    let(:eleven) { Time.utc(2027, 4, 5, 15) }
+    let(:start_line) { "DTSTART;TZID=America/Toronto:20270405T100000" }
+
+    def moved(text) = described_class.new(text, Time.utc(2027, 4, 5, 14)).moved_to(eleven)
+
+    def rrule_after(rrule) = moved("#{start_line}\nRRULE:#{rrule}").lines(chomp: true).last
+
+    it "moves the start and each exclusion to the new clock time" do
+      stored = "#{start_line}\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270412T140000Z,20270419T140000Z"
+
+      expect(moved(stored)).to eq("DTSTART;TZID=America/Toronto:20270405T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO\n" \
+                                  "EXDATE:20270412T150000Z\nEXDATE:20270419T150000Z")
+    end
+
+    it "adds no start line to a rule stored without one" do
+      expect(moved("RRULE:FREQ=DAILY\nEXDATE:20270412T140000Z")).to eq("RRULE:FREQ=DAILY\nEXDATE:20270412T150000Z")
+    end
+
+    it "leaves a text with no rule line as it is" do
+      ["", "FREQ=DAILY", "EXDATE:20270412T140000Z"].each { |text| expect(moved(text)).to eq(text) }
+      expect(moved(nil)).to be_nil
+    end
+
+    %w[20270419 20270419T140000Z 20270419T100000].each do |stored_end|
+      it "writes the end #{stored_end} as the last second of its date in Toronto" do
+        Time.use_zone("Asia/Tokyo") do
+          expect(rrule_after("FREQ=DAILY;UNTIL=#{stored_end};INTERVAL=2"))
+            .to eq("RRULE:FREQ=DAILY;UNTIL=20270420T035959Z;INTERVAL=2")
+        end
+      end
+    end
+
+    it "leaves an end that is no date, and a rule with no end, as they are" do
+      ["FREQ=DAILY;UNTIL=20271399T000000Z", "FREQ=DAILY;UNTIL=T", "FREQ=DAILY;COUNT=3"].each do |rrule|
+        expect(rrule_after(rrule)).to eq("RRULE:#{rrule}")
+      end
+    end
+  end
+
   describe "#with_time_from" do
     it "takes the Toronto time of day of the new start, to the second, whatever the app's zone" do
       # 17:45:30Z on 2027-03-22 is 13:45:30 daylight time; the series starts on 2027-03-01, in standard time
