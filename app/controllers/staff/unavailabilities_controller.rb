@@ -134,10 +134,10 @@ class Staff::UnavailabilitiesController < StaffAreaController
   # Why the posted form cannot be saved over the entry, whose type and person stay what they are; nil when it can.
   def refusal_of_change
     type = staff_params[:event_type]
-    return "Cannot change an unavailability to another event type." if type.present? && type != "unavailability"
+    return "Cannot change an unavailability to another event type." unless type.blank? || type == "unavailability"
 
     person = staff_params[:user_id]
-    t("calendar_dialog.person_locked") if person.present? && person.to_i != @staff_unavailability.user_id
+    t("calendar_dialog.person_locked") unless person.blank? || person.to_i == @staff_unavailability.user_id
   end
 
   # Returns the user whose unavailability is being managed

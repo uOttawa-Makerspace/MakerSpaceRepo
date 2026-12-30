@@ -30,18 +30,11 @@ module Reschedulable
   # changes stay. Without a :recurrence_rule the stored repeat stays. Yields inside the transaction; a refusal raises
   # RecordInvalid. `opened` is the day the dialog was opened on; `series` is "Update all events". False, and nothing
   # saved, when the entry is not what the dialog showed any more.
-  def update_from_dialog!(attributes, opened: nil, series: false)
+  def update_from_dialog!(attributes, opened: nil, series: false, &block)
     transaction do
       held = self.class.lock.find(id)
-      next false unless held.takes_save?(opened, attributes[:recurrence_rule], series: series)
-
-      # A publish or unpublish made since this copy was loaded decides what the save is checked as.
-      take_stored(held, :draft) if has_attribute?(:draft)
-      attributes = keeping_stored_repeat(held, attributes) unless attributes.key?(:recurrence_rule)
-      update!(attributes)
-      refuse_stored_times_out_of_order!
-      yield if block_given?
-      true
+      takes = held.takes_save?(opened, attributes[:recurrence_rule], series: series)
+      takes ? write_over(held, attributes, &block) : false
     end
   end
 
@@ -52,10 +45,7 @@ module Reschedulable
   def cut_series!(change, start, **attributes)
     with_lock do
       occurrence = recurrence_rule.present? && occurrence_opened_at(start)
-      next false unless occurrence
-
-      rule = RecurrenceRule.new(recurrence_rule, start_time).public_send(change, occurrence.starts_at)
-      shorten_or_destroy!(rule, **attributes)
+      occurrence ? cut_at!(occurrence, change, **attributes) : false
     end
   end
 
@@ -63,10 +53,7 @@ module Reschedulable
   # as in update_from_dialog!. False, and nothing deleted, when the entry is not on that day alone any more.
   def destroy_from_dialog!(opened: nil)
     with_lock do
-      next false unless single_on?(opened)
-
-      destroy!
-      true
+      single_on?(opened) ? destroy!.destroyed? : false
     end
   end
 
@@ -85,7 +72,23 @@ module Reschedulable
   private
 
   # Whether the entry is still a single one on the day a dialog was opened on; true when no day is given.
-  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurs_at?(day))
+  def single_on?(day) = day.nil? || (recurrence_rule.blank? && occurrence_opened_at(day))
+
+  # The write of update_from_dialog!, once the stored entry, `held`, was found to take the save.
+  def write_over(held, attributes)
+    # A publish or unpublish made since this copy was loaded decides what the save is checked as.
+    take_stored(held, :draft) if has_attribute?(:draft)
+    attributes = keeping_stored_repeat(held, attributes) unless attributes.key?(:recurrence_rule)
+    update!(attributes)
+    refuse_stored_times_out_of_order!
+    yield if block_given?
+    true
+  end
+
+  def cut_at!(occurrence, change, **attributes)
+    rule = RecurrenceRule.new(recurrence_rule, start_time).public_send(change, occurrence.starts_at)
+    shorten_or_destroy!(rule, **attributes)
+  end
 
   # Reads a stored value into this copy, so that the save does not write it back.
   def take_stored(held, name)
@@ -98,7 +101,7 @@ module Reschedulable
   def keeping_stored_repeat(held, attributes)
     take_stored(held, :recurrence_rule)
     start = attributes.fetch(:start_time, start_time)
-    return attributes if start == start_time || recurrence_rule.blank?
+    return attributes if start == start_time
 
     attributes.merge(recurrence_rule: RecurrenceRule.new(recurrence_rule, held.start_time).moved_to(start))
   end
@@ -135,9 +138,7 @@ module Reschedulable
 
   # Asked under the row's lock: whether it is still a series with the day a dialog was opened on. A page that named
   # none is taken at its word.
-  def repeats_on?(day) = recurrence_rule.present? && (day.nil? || occurs_at?(day))
-
-  def occurs_at?(instant) = occurrence_opened_at(instant).present?
+  def repeats_on?(day) = recurrence_rule.present? && (day.nil? || occurrence_opened_at(day))
 
   # The series' repeat as the feeds send it for the dialog. It is read from the rule alone, so no start is given.
   def dialog_repeat = RecurrenceRule.new(recurrence_rule, nil).dialog_fields

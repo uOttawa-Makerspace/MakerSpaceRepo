@@ -60,19 +60,22 @@ module CalendarDialog
   # Whether a page that showed a series would make this single entry one again: it posts "this" with a repeat to store.
   # A page opened before single entries stopped posting "this" is refused too, until it is refreshed.
   def series_page_repeat?(posted)
-    params[:update_scope] == "this" && posted.present? && params[:keep_series_repeat] != "1"
+    params[:update_scope] == "this" && posted.present? && !keep_dialog_repeat?
   end
 
   # Whether the dialog sent its time fields as it filled them from the clicked entry.
   def keep_dialog_times? = params[:keep_series_times] == "1"
 
+  # Whether the dialog sent its repeat fields as it filled them.
+  def keep_dialog_repeat? = params[:keep_series_repeat] == "1"
+
   # The day "Update all events" has to find its series on: the one the dialog was opened on, when its times were changed.
   def day_of_changed_times = (opened_occurrence_start unless keep_dialog_times?)
 
-  # What a save writes of the repeat: nothing when the dialog sent its repeat fields as it filled them, so the stored
-  # one stays, else the posted one, `posted`, for a save that starts at `start`.
+  # What a save writes of the repeat: nothing (nil) when the dialog sent its repeat fields as it filled them, so the
+  # stored one stays, else the posted one, `posted`, for a save that starts at `start`.
   def series_repeat(record, posted, start)
-    return {} if params[:keep_series_repeat] == "1"
+    return if keep_dialog_repeat?
 
     { recurrence_rule: RecurrenceRule.new(record.recurrence_rule, record.start_time).with_time_from(posted, at: start) }
   end
@@ -94,10 +97,10 @@ module CalendarDialog
   # A delete of an entry that does not repeat. A page that still shows it as a series names one of that series' days,
   # which has to be the entry's own: yields the day named, or nil for "All events", for the delete to check.
   def removing_opened_day
-    return yield(nil) if params[:scope] == "all"
-    return refuse_unreadable_start if unreadable_occurrence_start?
+    every_day = params[:scope] == "all"
+    return refuse_unreadable_start if !every_day && unreadable_occurrence_start?
 
-    yield opened_occurrence_start
+    yield((opened_occurrence_start unless every_day))
   end
 
   # Cuts the series of `record` (change: :without_occurrence or :ending_before) at the occurrence the dialog was

@@ -164,9 +164,11 @@ class Event < ApplicationRecord
   # Tells Google of this event as it is stored: the removal of its copy once destroyed, else a push. It is read again,
   # because it may have been published or unpublished since this copy was loaded. Call it after the commit.
   def sync_to_google_later
-    return self.class.remove_from_google_later(google_copy) if destroyed?
-
-    self.class.uncached { self.class.find_by(id: id) }&.push_to_google_later
+    if destroyed?
+      self.class.remove_from_google_later(google_copy)
+    else
+      self.class.uncached { self.class.find_by(id: id) }&.push_to_google_later
+    end
   end
 
   # The Google calendar that holds this event's Google copy: the recorded one, else the calendar of its space.

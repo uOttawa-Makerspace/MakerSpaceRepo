@@ -153,8 +153,10 @@ class RecurrenceRule
 
   def through_end_date(rrule)
     rrule.sub(/(?<=UNTIL=)[\dTZ]+/) do |stamp|
-      date = toronto_date(stamp)
-      date.is_a?(Date) ? ZONE.local(date.year, date.month, date.day).end_of_day.utc.strftime(STAMP) : stamp
+      case date = toronto_date(stamp)
+      when Date then ZONE.local(date.year, date.month, date.day).end_of_day.utc.strftime(STAMP)
+      else stamp
+      end
     end
   end
 
