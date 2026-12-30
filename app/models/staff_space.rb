@@ -84,6 +84,11 @@ class StaffSpace < ApplicationRecord
     rows.sort_by { |row| name_order(row[:name]) }.partition { |row| row[:unavailableStarts].empty? }.flatten(1)
   end
 
+  # The sidebar's members by name alone (id, name, colour): the rows of the admin calendar's staff view.
+  def self.staff_view_rows(sidebar)
+    sidebar.sort_by { |member| name_order(member.fetch(:name)) }.map { |member| member.slice(:id, :name, :color) }
+  end
+
   # How the staff lists order names: whatever the case, an accented letter as its letter. A letter the table does not
   # have stays itself.
   def self.name_order(name) = I18n.transliterate(name, replacement: :none).downcase

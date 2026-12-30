@@ -119,7 +119,11 @@
     --bs-btn-font-size: 0.875rem;
   }
 
-  // Equal buttons in one row, with room for more views.
+  // Equal buttons in one row; with large text a third goes under the others.
+  .calendar-phone-views {
+    flex-wrap: wrap;
+  }
+
   .calendar-phone-views .btn {
     flex: 1 1 0;
 

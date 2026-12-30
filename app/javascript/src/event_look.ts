@@ -1,8 +1,8 @@
-// How the new look draws an event in the week view of any calendar page: a
-// muted fill in its staff colours (stripes for several people), a strong edge
-// in the first one, and its title, time and first names, each on one line. The
-// share of the colour in the fill is a token, small enough for the text to read
-// on any colour.
+// How the new look draws an event in the week view of any calendar page (and
+// in the staff view of the admin calendar): a muted fill in its staff colours
+// (stripes for several people), a strong edge in the first one, and its title,
+// time and first names, each on one line. The share of the colour in the fill
+// is a token, small enough for the text to read on any colour.
 import type {
   EventApi,
   EventContentArg,
@@ -18,9 +18,13 @@ interface Assigned {
   name: string | null;
 }
 
+// What an event's look is made from: the calendar's own event, or what the
+// staff view holds of one.
+type Looked = Pick<EventApi, "backgroundColor" | "extendedProps">;
+
 // What the words of an event are made from.
 interface Drawn {
-  event: EventApi;
+  event: Pick<EventApi, "title" | "extendedProps">;
   timeText: string;
 }
 
@@ -33,7 +37,7 @@ interface Page {
 
 // The staff colours of the server's background (each stripe names its colour
 // twice), else the colour of an imported calendar.
-export function coloursOf({ backgroundColor, extendedProps }: EventApi) {
+export function coloursOf({ backgroundColor, extendedProps }: Looked) {
   const named = extendedProps.background?.match(/#[0-9a-f]+/gi);
   if (named) return named.filter((_: string, i: number) => i % 2 === 0);
   return isHexColour(backgroundColor) ? [backgroundColor] : [];
@@ -53,7 +57,7 @@ function fillOf(colours: string[]) {
 
 // An event with no colour of its own keeps the calendar's. A draft is marked,
 // for an outline that does not rest on colour.
-function paint({ el, event }: EventMountArg) {
+export function paint({ el, event }: { el: HTMLElement; event: Looked }) {
   const colours = coloursOf(event);
   if (!colours.length) return;
   el.style.background = fillOf(colours);
@@ -66,7 +70,7 @@ const firstName = (name: string | null) => name?.split(" ")[0];
 // An event says who is on it on a line of its own, so its title leaves them
 // out. `nobody` is the page's word for an event without anybody (the server
 // sends one with the id 0 for it), `written` how a name is written.
-function wordsOf(
+export function wordsOf(
   { event, timeText }: Drawn,
   nobody: string,
   written: (name: string | null) => string | null | undefined = (name) => name,
@@ -81,6 +85,11 @@ function wordsOf(
       .join(", "),
   };
 }
+
+// The parts of a sentence that says what something is, those without words left
+// out.
+export const sentence = (...parts: unknown[]) =>
+  parts.filter(Boolean).join(" · ");
 
 // The lines of an event, those it has no words for left out.
 function eventLines(info: Drawn, nobody: string) {
@@ -106,6 +115,6 @@ export const mutedWeek = (page: Page) => ({
     if (info.isMirror) return page.decorate(info);
     paint(info);
     const { title, time, names } = wordsOf(info, page.texts.nobodyAssigned);
-    page.addTooltip(info, [title, time, names].filter(Boolean).join(" · "));
+    page.addTooltip(info, sentence(title, time, names));
   },
 });

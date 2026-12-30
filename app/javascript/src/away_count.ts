@@ -48,7 +48,7 @@ const isReadable = (value: unknown) => /^\d{4}-/.test(value as string);
 // A row's times, by the rules the calendar draws them with: an entry with no
 // end it can read, or one not after its start, takes an hour (a day when it is
 // all day). `hasEnd` tells such an end from the row's own.
-function timesOf(row: Pick<Row, "start" | "end" | "allDay">) {
+export function timesOf(row: Pick<Row, "start" | "end" | "allDay">) {
   const start = wallFromCalendar(row.start);
   const end = isReadable(row.end) ? wallFromCalendar(row.end as string) : start;
   const hasEnd = end > start;

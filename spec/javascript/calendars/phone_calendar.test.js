@@ -20,7 +20,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const address = () => window.location.search;
-const PHONE_VIEWS = { timeGridDay: {}, listWeek: {} };
+const PHONE_VIEWS = {
+  timeGridDay: {},
+  listWeek: {},
+  staffDay: {},
+  staffWeek: {},
+};
 const open = (search) => window.history.replaceState(null, "", search);
 
 describe("the view a calendar opens in", () => {
@@ -30,6 +35,8 @@ describe("the view a calendar opens in", () => {
     ["?view=month", "timeGridDay", "dayGridMonth"],
     ["?view=day", "timeGridDay", "timeGridWeek"],
     ["?view=list", "listWeek", "timeGridWeek"],
+    ["?view=staff", "staffDay", "staffWeek"],
+    ["?view=staffday", "staffDay", "staffWeek"],
   ])("opens %s as %s on a phone and %s elsewhere", (search, phone, wide) => {
     open(`/calendar${search}`);
 

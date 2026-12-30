@@ -1,7 +1,8 @@
 // The new look of the admin calendar, for those who turned it on. The week view
 // (and a phone's day) counts who is away instead of drawing each
-// unavailability, and draws events muted (event_look.js); a phone's list says
-// how many are away beside each event. The month is drawn as before.
+// unavailability, and draws events muted (event_look.ts); a phone's list says
+// how many are away beside each event. It also has a view with one row for each
+// person (staff_view.ts). The month is drawn as before.
 import { awayEvents, isAway, tintAway } from "./away_events.js";
 import { awayElement } from "./away_list_markup.js";
 import { countAway, mostAway } from "./away_count.js";
@@ -10,20 +11,18 @@ import { counted } from "./counted.js";
 import { PHONE_DAY, PHONE_LIST } from "./calendar_address.js";
 import { eventClick } from "./calendar_helper.js";
 import { mutedWeek } from "./event_look.js";
+import { rangeSource, unticked } from "./range_source.js";
+import { staffView } from "./staff_view.js";
 import {
   DAY_MS,
   fieldValue,
+  sinceMidnight,
   wallFromCalendar,
-  wallFromString,
 } from "./wall_time.js";
 
 // Its lists are popovers, which a browser of before 2024 may not have: such a
 // browser keeps the look it had.
 export const canShowNewLook = () => "showPopover" in HTMLElement.prototype;
-
-// A time of day of the calendar's options ("07:00:00"), in milliseconds after
-// midnight.
-const sinceMidnight = (time) => wallFromString(`1970-01-01T${time}`);
 
 // What the week view shows (countAway): the dates its source was asked for, and
 // the hours of the calendar's options.
@@ -50,9 +49,47 @@ function awayNodes(page, event) {
 const wholeDays = (rows, shown) =>
   countAway(rows, { ...shown, from: 0, to: DAY_MS }).bar;
 
+// The events of other spaces that keep this space's staff, which only the staff
+// view shows: asked when it is shown, answered by nothing in another view, each
+// person's by their "Staff events" box. A failure is told only while the view
+// is shown.
+function elsewhereSource(page) {
+  const source = rangeSource(
+    "elsewhere",
+    page.elsewhereUrlValue,
+    (rows) => rows,
+    (rows, range) => {
+      page.rowsByFeed.elsewhere = { rows, range };
+      const hidden = unticked(page.staffEventsTargets);
+      return (
+        rows
+          .filter(
+            ({ extendedProps }) =>
+              !hidden.has(String(extendedProps.elsewhere.userId)),
+          )
+          // in the calendar, and drawn by no view as an event
+          .map((row) => ({ ...row, display: "none" }))
+      );
+    },
+  );
+  const shown = () => page.calendar?.view.type.startsWith("staff");
+  return {
+    ...source,
+    // the calendar asks a source before it has taken the view it changes to
+    events: (info, success, failure) =>
+      queueMicrotask(() => {
+        if (!shown()) return success([]);
+        source.events(info, success, (error) =>
+          shown() ? failure(error) : success([]),
+        );
+      }),
+  };
+}
+
 // `page` is the admin-calendar controller.
 export function newLook(page) {
   const events = mutedWeek(page);
+  const staff = staffView(page);
   // the pieces the counts of the list are read from
   let listed = [];
   const timeGrid = {
@@ -68,14 +105,32 @@ export function newLook(page) {
   };
 
   return {
+    // the feeds only this look has
+    feeds: () => [elsewhereSource(page)],
+    plugins: [staff.plugin],
+    // the toolbar's buttons beside the week and the month; staffDay, the same
+    // view of one day, is offered by no button
+    views: ["staffWeek"],
+    // a feed has answered or failed
+    settled: staff.settled,
     // The calendar options that differ.
-    options: {
-      defaultRangeSeparator: " – ",
-      // The week and the month make different rows of one feed, so the sources
-      // are asked at every change of view. They answer from the rows they hold
-      // (range_source.js).
-      lazyFetching: false,
-      views: { timeGridWeek: timeGrid, [PHONE_DAY]: timeGrid },
+    // A getter: the page reads its words only after this is made.
+    get options() {
+      return {
+        defaultRangeSeparator: " – ",
+        buttonText: { staffWeek: page.texts.staffView.button },
+        // The week and the month make different rows of one feed, so the sources
+        // are asked at every change of view. They answer from the rows they hold
+        // (range_source.js).
+        lazyFetching: false,
+        views: {
+          // named so that the address may open them (calendar_address.ts)
+          staffWeek: {},
+          staffDay: {},
+          timeGridWeek: timeGrid,
+          [PHONE_DAY]: timeGrid,
+        },
+      };
     },
     // The unavailabilities as the view shown draws them. `unreadable` are the
     // people whose linked calendar could not be read. A feed may answer after the

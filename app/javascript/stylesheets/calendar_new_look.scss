@@ -1,5 +1,6 @@
-// The new look of a calendar's week view, for those who turned it on: the
-// element around the calendar has the class.
+// The new look of a calendar's week view (and the admin calendar's staff view),
+// for those who turned it on: the element around the calendar has the class.
+
 .new-look {
   // The away bar: its width, and the room on each side of it.
   --away-width: 1.75rem;
@@ -10,10 +11,6 @@
   // hour.
   .fc-event[data-muted] {
     --fc-event-text-color: var(--mr-color-event-text);
-    border-width: 0 0 0 4px;
-    // an edge of its own: a staff colour near the page's fades into it
-    box-shadow: 0 0 0 1px var(--mr-color-border);
-
     .fc-event-main {
       overflow: hidden;
       padding: 0.125rem 0.25rem;
@@ -34,6 +31,14 @@
       font-size: inherit;
       font-weight: 700;
     }
+  }
+
+  // A muted event or block has a strong edge at the left, and one of its own
+  // around it: a staff colour near the page's fades into it.
+  .fc-event[data-muted],
+  .staff-block[data-muted] {
+    border-width: 0 0 0 4px;
+    box-shadow: 0 0 0 1px var(--mr-color-border);
   }
 
   // A short event shows only the lines it has room for, at any size of the
@@ -57,7 +62,9 @@
   }
 
   // The ring of the focus takes the place of its outline.
-  .fc-event[data-muted="draft"]:not(:focus-visible) {
+  .fc-event[data-muted="draft"]:not(:focus-visible),
+  .staff-block[data-muted="draft"]:not(:focus-visible),
+  .staff-out[data-muted="draft"]:not(:focus-visible) {
     outline: 2px dashed var(--mr-color-event-text);
     outline-offset: -3px;
   }
@@ -215,13 +222,17 @@
     text-align: start;
   }
 
-  .away-swatch {
+  .away-swatch,
+  .staff-swatch {
     flex: none;
-    align-self: center;
     width: 0.75rem;
     height: 0.75rem;
     border: 1px solid var(--mr-color-border-control);
     border-radius: 2px;
+  }
+
+  .away-swatch {
+    align-self: center;
   }
 
   .away-again {

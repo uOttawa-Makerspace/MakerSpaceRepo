@@ -45,6 +45,40 @@ RSpec.shared_context "with the calendar of a space" do
     JS
   end
 
+  # The staff view, with an hour at each end of the day drawn (7 to 22) and something beyond that end in the same row.
+  def shifts_at_both_edges(early, late)
+    shift("Dawn shift", 7, early)
+    away(early, 5, 6, title: "Early")
+    shift("Late shift", 21, late)
+    away(late, 22, 23, title: "Late")
+    Event.update_all(description: nil)
+  end
+
+  # Whether a press on its middle reaches it: nothing lies over it there.
+  def reached?(element)
+    element.execute_script("this.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    element.evaluate_script(<<~JS)
+      (() => { const r = this.getBoundingClientRect();
+        return this.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()
+    JS
+  end
+
+  # How far each hour label of a day of the staff view stands from its line in a row's bar: a line every two hours,
+  # drawn over what the cell's padding leaves.
+  def labels_off_their_lines(head, track)
+    head.evaluate_script(<<~JS, track)
+      ((track) => {
+        const bar = track.getBoundingClientRect();
+        const step = Number(this.closest("table").style.getPropertyValue("--step"));
+        if (getComputedStyle(track.parentElement).backgroundOrigin !== "content-box") return ["lines"];
+        return [...this.querySelectorAll(".staff-hours span")]
+          .map((label, i) => [label, Math.abs(label.getBoundingClientRect().left - bar.left - i * step * bar.width)])
+          .filter(([label, off]) => label.getClientRects().length && off > 1.5)
+          .map(([label]) => label.textContent);
+      })(arguments[0])
+    JS
+  end
+
   def press_key(key) = page.driver.browser.action.send_keys(key).perform
 
   def drag(from, by)

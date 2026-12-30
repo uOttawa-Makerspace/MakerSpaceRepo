@@ -2,7 +2,7 @@ class Admin::CalendarController < AdminAreaController
   include CalendarWindowed
   layout "admin_area"
 
-  before_action :require_space_id, only: %i[unavailabilities_json imported_calendars_json]
+  before_action :require_space_id, only: %i[unavailabilities_json imported_calendars_json events_elsewhere_json]
 
   def index
     @spaces = current_user.calendar_spaces
@@ -13,6 +13,7 @@ class Admin::CalendarController < AdminAreaController
     load_sidebar
     @look = NewLook.new(:calendar)
     @new_look = @look.on_for?(current_user)
+    @staff_rows = StaffSpace.staff_view_rows(@sidebar_staff.to_a) if @new_look
   end
 
   # Per staff member of the space: the occurrences of their unavailabilities in the window (CalendarWindow, required),
@@ -29,6 +30,11 @@ class Admin::CalendarController < AdminAreaController
   def imported_calendars_json
     window = CalendarWindow.bounded(params)
     render json: StaffNeededCalendar.where(space_id: params[:id]).linked.map { |calendar| calendar.admin_feed_source(window) }
+  end
+
+  # The events of other spaces in the window (CalendarWindow) that keep the space's staff, for the staff view.
+  def events_elsewhere_json
+    render json: Event.rows_elsewhere(params[:id], CalendarWindow.bounded(params))
   end
 
   def update_color
