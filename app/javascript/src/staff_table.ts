@@ -193,20 +193,32 @@ function dayCell(page: Page, row: Row<StaffEntry>, i: number, axis: Axis) {
       ),
     );
   };
-  const blocks = placeDay(row.days[i], axis, row.others).map((block) =>
+  const placed = placeDay(row.days[i], axis, row.others);
+  const blocks = placed.map((block) =>
     blockElement(page, block, key(block.entry), member),
   );
-  return element(
-    "td",
-    { role: "cell" },
-    element(
-      "div",
-      { class: "staff-track" },
-      ...marks("before"),
-      ...blocks,
-      ...marks("after"),
-    ),
+  const before = marks("before");
+  const after = marks("after");
+  const track = element(
+    "div",
+    { class: "staff-track" },
+    ...before,
+    ...blocks,
+    ...after,
   );
+  markShared(
+    track,
+    Math.max(before.length, after.length, ...placed.map(({ lanes }) => lanes)),
+  );
+  return element("td", { role: "cell" }, track);
+}
+
+// How many things share a row's height at most: a phone gives each room for a
+// finger (calendar_staff_view.scss).
+function markShared(track: HTMLElement, most: number) {
+  if (most < 2) return;
+  track.dataset.shared = "";
+  track.style.setProperty("--most", String(most));
 }
 
 // A day with a mark at an edge keeps that edge free of the hours, in its header

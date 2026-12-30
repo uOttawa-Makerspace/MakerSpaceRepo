@@ -625,15 +625,6 @@ RSpec.describe "The staff view of the admin calendar", type: :system, skip_bulle
     expect(page).to have_css("#checkbox_container [data-question]", exact_text: "Publish 1 draft?")
   end
 
-  it "has no button below 768 px", js: true do
-    page.current_window.resize_to(390, 844)
-    open_calendar
-
-    expect(page).to have_css(".calendar-phone-head")
-    expect(page).to have_no_css("#calendar .fc-staffWeek-button")
-    expect(page).to have_no_css(".calendar-phone-views button", text: "Staff")
-  end
-
   it "is in French on a French page", js: true do
     log_in_as(admin, to: admin_calendar_index_path(date: "2027-03-16", view: "staff", locale: "fr"))
     wait_for_admin_calendar_scripts

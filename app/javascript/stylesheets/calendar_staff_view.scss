@@ -10,19 +10,7 @@ body:has(.staff-view) {
 }
 
 .new-look {
-  // The staff view (staff_view.ts): one row for each person. It has no phone
-  // layout, so its button is not offered in a narrow window.
-  @include media-breakpoint-down(md) {
-    .fc-staffWeek-button {
-      display: none;
-    }
-
-    // the month is then the last button of its group
-    .fc .fc-button-group > .fc-button.fc-dayGridMonth-button {
-      border-start-end-radius: 0.25em;
-      border-end-end-radius: 0.25em;
-    }
-  }
+  // The staff view (staff_view.ts): one row for each person.
 
   // The calendar is at least as tall as the rows, so that they scroll with the
   // page and nothing lies over what follows. FullCalendar sizes its element from
@@ -435,6 +423,78 @@ body:has(.staff-view) {
   // that would allow it does nothing there.
   .fc:has(.staff-view) .fc-toggleEventOverlap-button {
     display: none;
+  }
+
+  // On a phone (phone_calendar.ts) the view shows one day: each name lies over
+  // its own bar, which takes the whole width, and the hours stand once, on top.
+  &.calendar-phone {
+    // wide enough for a finger
+    .staff-view {
+      --staff-mark-width: 24px;
+    }
+
+    .fc .staff-view .staff-table {
+      display: block;
+      min-width: 0;
+      border: 0;
+
+      thead,
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+        width: auto;
+        border: 0;
+      }
+
+      // the head's week says the day, and each name says whose row it is
+      .staff-corner,
+      .staff-day > span:first-child {
+        @include visually-hidden;
+      }
+
+      thead {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+
+      thead th,
+      tbody th {
+        position: static;
+      }
+
+      tbody tr {
+        padding: 0.25rem 0;
+        border-bottom: 1px solid var(--mr-color-border-control);
+      }
+    }
+
+    .staff-person {
+      padding: 0;
+    }
+
+    // as tall as its labels' line, which else hangs into the first row
+    .staff-hours {
+      height: 1.5em;
+    }
+
+    .staff-track {
+      margin: 0.25rem 0 0;
+    }
+
+    // Each of what shares a time is high enough for a finger: 44px for two,
+    // never under 24px.
+    .staff-track[data-shared] {
+      height: max(5.5rem, calc(var(--most) * 24px));
+    }
+
+    // nothing stands at the left of the blocks here
+    .staff-block,
+    .staff-out {
+      scroll-margin: 2rem 0 0;
+    }
   }
 
   // Backgrounds are left out of a print unless told: an absence is one.

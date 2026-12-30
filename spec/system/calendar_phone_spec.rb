@@ -79,7 +79,7 @@ RSpec.describe "The admin calendar on a phone", type: :system, skip_bullet: true
       expect(page).to have_no_css("#addEventButton")
       targets = page.all(".calendar-phone-head button, .calendar-phone-filters")
       heights = targets.map { |target| target.evaluate_script("this.offsetHeight") }
-      expect(heights.size).to eq(13)
+      expect(heights.size).to eq(14)
       expect(heights.min).to be >= 44
       expect(past_the_window).to eq([])
       # one line: the month, its arrows and the button
@@ -472,14 +472,18 @@ RSpec.describe "The admin calendar on a phone", type: :system, skip_bullet: true
     open_phone(date: "2027-03-16")
     expect(page).to have_css("#calendar .away-piece")
 
-    untitled = page.evaluate_script(<<~JS)
+    list, untitled = page.evaluate_script(<<~JS)
       (() => {
-        [...document.querySelectorAll(".calendar-phone-views button")].at(-1).click();
-        return [...document.querySelectorAll("#calendar .fc-list-event")]
-          .filter((row) => row.getClientRects().length && !row.querySelector(".phone-row-title")?.textContent).length;
+        document.querySelector(".calendar-phone-views [data-calendar-phone-head-view-param='listWeek']").click();
+        return [
+          Boolean(document.querySelector("#calendar .fc-listWeek-view")),
+          [...document.querySelectorAll("#calendar .fc-list-event")]
+            .filter((row) => row.getClientRects().length && !row.querySelector(".phone-row-title")?.textContent).length,
+        ];
       })()
     JS
 
+    expect(list).to be(true)
     expect(untitled).to eq(0)
   end
 

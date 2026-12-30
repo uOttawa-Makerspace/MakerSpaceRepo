@@ -110,6 +110,7 @@ en:
   calendar_phone_head:
     day: "Day"
     list: "List"
+    staff: "Staff"
     views: "View"
     days: "Day of the week"
     previous_week: "Previous week"
@@ -216,6 +217,7 @@ fr:
   calendar_phone_head:
     day: "Jour"
     list: "Liste"
+    staff: "Personnel"
     views: "Affichage"
     days: "Jour de la semaine"
     previous_week: "Semaine précédente"

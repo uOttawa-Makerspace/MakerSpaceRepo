@@ -41,7 +41,7 @@
   }) if @space_id %>>
 <%# the head of a phone is for those with the new look: the old one stays as it is at every width %>
 <% phone = @new_look && @space_id.present? %>
-<%= render CalendarComponent.new(controller: "admin-calendar", id: "calendar", drawable: @spaces.any?, phone_views: (CalendarPhoneHeadComponent::VIEWS if phone)) do |frame| %>
+<%= render CalendarComponent.new(controller: "admin-calendar", id: "calendar", drawable: @spaces.any?, phone_views: (CalendarPhoneHeadComponent::VIEWS.merge("staffDay" => :staff) if phone)) do |frame| %>
     <% if phone %>
         <% frame.with_phone_action do %>
             <button type="button" class="btn calendar-phone-action" data-calendar-phone-action disabled aria-label="<%= t('admin.calendar_page.add_event') %>" data-action="admin-calendar#addOnPhone">

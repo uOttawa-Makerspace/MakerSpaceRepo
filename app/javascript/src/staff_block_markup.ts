@@ -1,6 +1,7 @@
 // The blocks of the staff view and their words, and the marks of what lies
 // outside the hours drawn.
 import { EventImpl } from "@fullcalendar/core/internal";
+import { Tooltip } from "bootstrap";
 
 import { rowTimes } from "./away_words.js";
 import { eventClick } from "./calendar_helper.js";
@@ -160,7 +161,13 @@ function entryButton(
   const el = element("button", { type: "button", class: className });
   el.dataset.key = key;
   dress(el, entry);
-  if (opens(entry)) el.addEventListener("click", () => press(page, entry));
+  if (opens(entry))
+    el.addEventListener("click", () => {
+      // a finger never leaves a button, so its tooltip would stay over the
+      // dialog; Bootstrap shows it from a timer, which may not have run yet
+      setTimeout(() => Tooltip.getInstance(el)?.hide());
+      press(page, entry);
+    });
   else el.setAttribute("aria-disabled", "true");
   if (marked.away || marked.elsewhere) el.dataset.clash = "";
   const { text, name, title } = textsOf(page, marked);

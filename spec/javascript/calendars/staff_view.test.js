@@ -9,11 +9,12 @@ vi.mock("@fullcalendar/core", () => ({
 }));
 
 const tooltips = new Map();
+const hidden = [];
 vi.mock("bootstrap", () => ({
   Tooltip: class {
     static getInstance(el) {
       return tooltips.has(el)
-        ? { dispose: () => tooltips.delete(el) }
+        ? { dispose: () => tooltips.delete(el), hide: () => hidden.push(el) }
         : undefined;
     }
   },
@@ -363,6 +364,17 @@ describe("the staff view", () => {
     expect(eventClick.mock.calls).toMatchObject([
       [{ context: "data", def: absence.def, instance: absence.instance }],
     ]);
+  });
+
+  it("hides a block's tooltip as it opens, which a finger does not leave", async () => {
+    await draw(pageOf(), [eventOf("09:00", "10:00", [1])]);
+    const [block] = blocks(0);
+
+    block.click();
+    await settle();
+
+    expect(hidden).toContain(block);
+    expect(eventClick).toHaveBeenCalledOnce();
   });
 
   it("says that an absence of a linked calendar opens nothing", async () => {
@@ -898,6 +910,19 @@ describe("what lies outside the hours, in the staff view", () => {
       Array.from({ length: rows }, (_, row) => [row, 2]),
     );
     expect(marked("before")).toEqual([]);
+  });
+
+  it("says in a row how many share its height, the marks of one edge too", async () => {
+    await draw(pageOf(), [
+      eventOf("22:00", "23:00", [1]),
+      eventOf("22:30", "23:30", [1]),
+      eventOf("09:00", "10:00", [2]),
+    ]);
+
+    const track = (row) => cell(row, 1).querySelector(".staff-track");
+    expect(track(0).dataset.shared).toBe("");
+    expect(track(0).style.getPropertyValue("--most")).toBe("2");
+    expect(track(1).dataset.shared).toBeUndefined();
   });
 
   it("drops the marks' tooltips with the blocks'", async () => {
