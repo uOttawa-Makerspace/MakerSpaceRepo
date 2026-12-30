@@ -142,6 +142,12 @@ RSpec.describe "Calendar dialog parameters", type: :request do
         expect_saved
         expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: nil)
 
+        # any scope but "this", or none
+        save(record, fields: { recurrence_rule: rule }, update_scope: "non-recurring")
+        expect_saved
+        expect(stored(record).recurrence_rule).to eq(rule)
+
+        stored(record).update!(recurrence_rule: nil)
         save(record, fields: { recurrence_rule: rule })
         expect_saved
         expect(stored(record).recurrence_rule).to eq(rule)
