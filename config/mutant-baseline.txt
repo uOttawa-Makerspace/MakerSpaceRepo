@@ -400,6 +400,7 @@
 9	BulkMailRun#reset
 1	CalendarDialog#keep_dialog_times?
 1	CalendarDialog#parse_time
+1	CalendarDialog#refuse_gone_entry
 25	CalendarHelper#contrast_with_white
 13	CalendarHelper#generate_color_from_id
 8	CalendarHelper#hsl_to_rgb
@@ -1534,6 +1535,7 @@
 5	SamlIdpController#sign_in_error_message
 5	SamlIdpController#user_for_submit
 5	SamlIdpController#valid_saml_request?
+4	ScheduleValidations#repeat_must_have_a_day
 2	ScheduleValidations#start_time_must_be_before_end_time
 1	ScheduleValidations#weekly_frequency_must_contain_days
 1	SchemaDrift::ColumnOrder.columns
