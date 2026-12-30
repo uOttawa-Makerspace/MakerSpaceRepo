@@ -180,6 +180,11 @@ export default class extends TypedController {
     closeSaved(this.dialogTarget);
     this.edited.forEach((source) => source.forget());
     this.calendar.refetchEvents();
+    this.recount();
+  }
+
+  // Asks again for a menu that is open: what it would act on has changed.
+  recount() {
     if (!this.menu) return;
     const { toggle: target, kind } = this.menu;
     this.countDrafts({ target, params: { kind } });
@@ -403,6 +408,7 @@ export default class extends TypedController {
     const { publishDrafts, deleteDrafts } = this.texts;
     this.publishDraftsTarget.innerText = publishDrafts[info.view.type];
     this.deleteDraftsTarget.innerText = deleteDrafts[info.view.type];
+    this.recount();
   }
 
   // Each staff member's hours in the events shown that lie within the view, to

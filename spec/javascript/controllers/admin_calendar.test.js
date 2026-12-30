@@ -1001,6 +1001,21 @@ describe("the question of a drafts button", () => {
     return el;
   }
 
+  it("counts again when what is shown changes under an open menu, offering nothing until then", async () => {
+    const calendar = await boot();
+    drafts.delete = ["event-1"];
+    await open("delete");
+    expect(question("delete").textContent).toContain("Delete 1 draft?");
+
+    drafts.delete = ["event-1", "event-2"];
+    calendar.options.datesSet({ view: shownView("timeGridWeek") });
+    expect(question("delete").textContent).toBe("Counting drafts…");
+    expect(confirm("delete").hidden).toBe(true);
+
+    await settle();
+    expect(question("delete").textContent).toContain("Delete 2 drafts?");
+  });
+
   it("asks the server about the dates the form will send, offering nothing until it answers", async () => {
     await boot();
     fetchMock.mockClear();
