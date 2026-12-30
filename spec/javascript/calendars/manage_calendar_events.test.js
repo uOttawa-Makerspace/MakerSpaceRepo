@@ -504,6 +504,21 @@ describe("the end of a repeat", () => {
     expect(messageHidden()).toBe(true);
   });
 
+  it("asks for a weekday only of a weekly repeat, and forgets it once closed", async () => {
+    const hidden = () => $("day_freq_error").classList.contains("d-none");
+    await newDailyRepeat();
+    change("recurrence_until", "2099-01-01");
+    expect(hidden()).toBe(true);
+
+    change("recurrence_frequency", "WEEKLY");
+    const ticked = document.querySelector(".dayCheckbox:checked");
+    ticked.checked = false;
+    fire(ticked, "change");
+    expect(hidden()).toBe(false);
+    fire($("eventModal"), "hidden.bs.modal");
+    expect(hidden()).toBe(true);
+  });
+
   it("holds Save back for a new repeat before its start, with the message tied to the field", async () => {
     await newDailyRepeat();
     change("recurrence_until", "2027-01-01");

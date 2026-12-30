@@ -277,7 +277,9 @@ export default class extends TypedController {
 
   snapToAllDay() {
     this.fillWholeDay(wallOfField(this.startTimeTarget.value));
-    if (this.weekly) this.tickOnly(this.startWeekday);
+    if (!this.weekly) return;
+    this.tickOnly(this.startWeekday);
+    this.dayFreqErrorTarget.classList.add("d-none");
   }
 
   // The whole Toronto day of a wall time, with the end locked.
@@ -324,9 +326,11 @@ export default class extends TypedController {
     });
   }
 
-  // After the repeat's end or days changed.
+  // After the repeat's end or days changed: a weekly repeat needs a day.
   repeatChanged() {
-    const none = this.dayCheckboxTargets.every((checkbox) => !checkbox.checked);
+    const none =
+      this.weekly &&
+      this.dayCheckboxTargets.every((checkbox) => !checkbox.checked);
     this.dayFreqErrorTarget.classList.toggle("d-none", !none);
     this.validateSchedule();
   }
@@ -352,6 +356,7 @@ export default class extends TypedController {
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");
     markWrong(this.untilTarget, this.untilErrorTarget, false);
+    this.dayFreqErrorTarget.classList.add("d-none");
     this.enableSave(true);
     // close the recurrence options
     showIf(this.optionsTarget, false);

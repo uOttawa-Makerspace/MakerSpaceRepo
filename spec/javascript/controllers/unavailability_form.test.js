@@ -137,6 +137,7 @@ describe("repeat options", () => {
   });
 
   it("warns when no weekday is ticked, and clears the warning when one is", () => {
+    $("recurrence_frequency").value = "WEEKLY";
     fire($("day_MO"), "change");
     expect($("day_freq_error").classList.contains("d-none")).toBe(false);
     $("day_MO").checked = true;
@@ -144,9 +145,33 @@ describe("repeat options", () => {
     expect($("day_freq_error").classList.contains("d-none")).toBe(true);
   });
 
+  it("takes the warning away when All Day ticks the start's weekday", () => {
+    $("recurrence_frequency").value = "WEEKLY";
+    fire($("day_MO"), "change");
+    $("start_time_field").value = "2027-03-17T10:30";
+    $("all_day_checkbox").checked = true;
+    fire($("all_day_checkbox"), "change");
+    expect($("day_WE").checked).toBe(true);
+    expect($("day_freq_error").classList.contains("d-none")).toBe(true);
+  });
+
   it("also checks the weekdays when the end date changes", () => {
+    $("recurrence_frequency").value = "WEEKLY";
     fire($("recurrence_until"), "change");
     expect($("day_freq_error").classList.contains("d-none")).toBe(false);
+  });
+
+  it("asks for a weekday only of a weekly repeat, and forgets it once closed", () => {
+    const hidden = () => $("day_freq_error").classList.contains("d-none");
+    $("recurrence_frequency").value = "DAILY";
+    fire($("recurrence_until"), "change");
+    expect(hidden()).toBe(true);
+
+    $("recurrence_frequency").value = "WEEKLY";
+    fire($("day_MO"), "change");
+    expect(hidden()).toBe(false);
+    fire($("unavailabilityModal"), "hidden.bs.modal");
+    expect(hidden()).toBe(true);
   });
 
   it("does not let a click on the scope radios close the menu", () => {

@@ -133,6 +133,7 @@ onPageLoad("#eventModal", () => {
     if (frequency.value === "WEEKLY") {
       clearWeekdays();
       tickWeekday(startDate);
+      dayFreqError.classList.add("d-none");
     }
   }
 
@@ -229,7 +230,9 @@ onPageLoad("#eventModal", () => {
   // Manage when the until date or checkboxes change
   [untilInput, ...dayCheckboxes].forEach((el) => {
     el.addEventListener("change", () => {
-      const noDay = dayCheckboxes.every((checkbox) => !checkbox.checked);
+      const noDay =
+        frequency.value === "WEEKLY" &&
+        dayCheckboxes.every((checkbox) => !checkbox.checked);
       dayFreqError.classList.toggle("d-none", !noDay);
       scheduleChanged();
     });
@@ -276,6 +279,7 @@ onPageLoad("#eventModal", () => {
     modal.querySelector("#calendar_dialog_alert").replaceChildren();
     timeError.classList.add("d-none");
     markWrong(untilInput, untilError, false);
+    dayFreqError.classList.add("d-none");
     saveButton.disabled = false;
     saveButton.classList.remove("disabled");
     // close accordion
