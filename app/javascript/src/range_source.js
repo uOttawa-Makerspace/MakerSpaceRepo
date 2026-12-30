@@ -17,7 +17,9 @@ const covers = (held, asked) =>
 // A calendar source that asks the feed once per range and draws the rows
 // `visible` makes of them, so a filter checkbox redraws without asking again,
 // and so does a week of the month it holds. `visible` is given the rows held,
-// which may run past the range asked for, and that range. A failed request is
+// which may run past the range asked for, and that range. `rowsOf` may give the
+// rows in an object, beside what else the body says (whose calendar could not
+// be read), which `visible` then takes apart at each draw. A failed request is
 // forgotten, so the next redraw asks again; `forget` drops the rows too, for
 // when the feed has changed.
 export function rangeSource(id, url, rowsOf, visible) {

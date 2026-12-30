@@ -11,6 +11,7 @@ import {
 import { Application } from "@hotwired/stimulus";
 
 import { textsAttribute } from "../calendars/calendar_texts_fixture.js";
+import { shownView } from "../calendars/shown_view_fixture.js";
 
 // A stand-in for FullCalendar that records its options and lets the test play
 // the calendar's part: ask each source for a range, refetch one source.
@@ -96,8 +97,15 @@ vi.mock("@fullcalendar/daygrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/interaction", () => ({ default: {} }));
 
 const tooltips = [];
+// the elements whose tooltip was asked to close
+const closed = [];
 vi.mock("bootstrap", () => ({
   Tooltip: class {
+    // the imported calendar's sign has none
+    static getInstance(el) {
+      if (el.id === "unreadable-cal3") return null;
+      return { hide: () => closed.push(el.id) };
+    }
     constructor(el, options) {
       tooltips.push({ el, options });
     }
@@ -153,6 +161,8 @@ function page({
     ${box("eventType", "checkbox-shift", "shift", "toggleEventType", { checked: shown("hidden_events", "shift") })}
     ${box("eventType", "checkbox-training", "training", "toggleEventType")}
     ${box("importedCalendar", "checkbox-cal1", "cal1", "toggleImportedCalendar")}
+    ${[5, 6].map((id) => `<span id="unreadable-${id}" data-admin-calendar-target="unreadableStaff" data-id="${id}" hidden></span>`).join("")}
+    <span id="unreadable-cal3" data-admin-calendar-target="unreadableCalendar" data-id="cal3" hidden></span>
     ${draftsForm("publish")}
     ${draftsForm("delete")}
     <input class="view_start_date" data-admin-calendar-target="viewStart"><input class="view_end_date" data-admin-calendar-target="viewEnd">
@@ -319,6 +329,7 @@ async function click(id) {
 beforeEach(() => {
   localStorage.clear();
   tooltips.length = 0;
+  closed.length = 0;
   eventClick.mockClear();
   eventCreate.mockClear();
   window.scrollTo = vi.fn();
@@ -663,17 +674,11 @@ describe("calendar options", () => {
       "Activer le chevauchement des événements",
     );
 
-    const view = (type) => ({
-      type,
-      currentStart: new Date(),
-      currentEnd: new Date(Date.now() + 1),
-      calendar: { getDate: () => new Date() },
-    });
-    calendar.options.datesSet({ view: view("timeGridWeek") });
+    calendar.options.datesSet({ view: shownView("timeGridWeek") });
     expect($("publish").innerText).toBe(
       "Publier les brouillons de cette semaine",
     );
-    calendar.options.datesSet({ view: view("dayGridMonth") });
+    calendar.options.datesSet({ view: shownView("dayGridMonth") });
     expect($("delete").innerText).toBe(
       "Supprimer les brouillons de ce mois-ci",
     );
@@ -817,12 +822,7 @@ describe("calendar options", () => {
     calendar.options.datesSet({
       startStr: "a",
       endStr: "b",
-      view: {
-        type: "dayGridMonth",
-        currentStart: new Date(),
-        currentEnd: new Date(Date.now() + 1),
-        calendar: { getDate: () => new Date() },
-      },
+      view: shownView("dayGridMonth"),
     });
     expect($("delete").innerText).toBe("Delete This Month's Drafts");
   });
@@ -1317,15 +1317,9 @@ describe("the new look", () => {
     });
   });
 
-  const view = (type) => ({
-    type,
-    calendar: { getDate: () => new Date() },
-    currentStart: new Date(),
-    currentEnd: new Date(Date.now() + 1),
-  });
   async function show(calendar, type) {
     calendar.view.type = type;
-    calendar.options.datesSet({ view: view(type) });
+    calendar.options.datesSet({ view: shownView(type) });
     calendar.askAll(WEEK);
     await settle();
   }
@@ -1411,6 +1405,47 @@ describe("the new look", () => {
       ["2027-03-16", undefined, 1],
       ["2027-03-17", undefined, 1],
     ]);
+  });
+
+  it("ends each list with who may be missing from it, unless their box is unticked", async () => {
+    staff.push({
+      id: 9,
+      name: "Dana D.",
+      color: "#000",
+      unreadableCalendars: 1,
+      unavailabilities: [],
+    });
+    onTestFinished(() => staff.pop());
+    const calendar = await week();
+    const lines = () =>
+      pieces(calendar).map(
+        (piece) =>
+          button(calendar, piece)
+            .closest(".away")
+            .querySelector(".away-not-counted")?.textContent,
+      );
+    const line =
+      "Not counted: Dana D., who has a linked calendar that cannot be read.";
+    expect(lines()).toEqual([line, line, line, line]);
+    // each list is described by its own last line
+    const described = pieces(calendar).map((piece) => {
+      const list = button(calendar, piece)
+        .closest(".away")
+        .querySelector(".away-list");
+      const id = list.getAttribute("aria-describedby");
+      expect(list.querySelector(".away-not-counted").id).toBe(id);
+      return id;
+    });
+    expect(new Set(described).size).toBe(4);
+
+    $("checkbox-5").insertAdjacentHTML(
+      "afterend",
+      box("staff", "checkbox-9", 9, "toggleStaff", { checked: false }),
+    );
+    await click("checkbox-9");
+    $("checkbox-9").checked = false;
+    await click("checkbox-5");
+    expect(lines().filter(Boolean)).toEqual([]);
   });
 
   it("does not count unticked staff", async () => {
@@ -1543,5 +1578,75 @@ describe("the new look", () => {
     );
     expect(calendar.options).not.toHaveProperty("views");
     expect(calendar.options).not.toHaveProperty("defaultRangeSeparator");
+  });
+});
+
+describe("linked calendars that could not be read", () => {
+  const signs = () =>
+    ["unreadable-5", "unreadable-6", "unreadable-cal3"].map(
+      (id) => !$(id).hidden,
+    );
+  // Ann's linked calendar and one imported calendar cannot be read, or can.
+  function answer(unreadable) {
+    const answers = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url) => {
+      const response = await answers(url);
+      const body = await response.json();
+      if (url.includes("unavailabilities_json")) {
+        body[1].unreadableCalendars = unreadable ? 1 : 0;
+      } else if (url.includes("imported_calendars_json") && unreadable) {
+        body.push({ id: "cal3", color: "#000", events: [], unreadable: true });
+      }
+      return { ...response, json: async () => body };
+    });
+  }
+
+  it("shows the signs when a feed says so and takes them away when a later answer is fine", async () => {
+    const answers = fetchMock.getMockImplementation();
+    answer(true);
+    const calendar = await boot();
+    expect(signs()).toEqual([true, false, true]);
+
+    fetchMock.mockImplementation(answers);
+    answer(false);
+    closed.length = 0;
+    calendar.askAll({
+      startStr: "2027-04-04T00:00:00",
+      endStr: "2027-04-11T00:00:00",
+    });
+    await settle();
+    expect(signs()).toEqual([false, false, false]);
+    // and closes a tooltip open on a sign it takes away
+    expect(closed).toContain("unreadable-5");
+  });
+
+  it("keeps the signs while a feed fails", async () => {
+    answer(true);
+    const calendar = await boot();
+    stubFetch({ ok: false });
+    calendar.askAll({
+      startStr: "2027-04-04T00:00:00",
+      endStr: "2027-04-11T00:00:00",
+    });
+    await settle();
+
+    expect(signs()).toEqual([true, false, true]);
+  });
+
+  it("asks a feed that failed again at the next change of view, and no other", async () => {
+    stubFetch({ ok: false });
+    const calendar = await boot();
+    const failures = () => $("failures").children.length;
+    calendar.options.eventSources.forEach((source) =>
+      source.id === "events" ? source.failure() : source.success(),
+    );
+    expect(failures()).toBe(1);
+    stubFetch();
+    calendar.options.datesSet({ view: shownView("timeGridWeek") });
+    await settle();
+
+    expect(fetchMock.mock.calls.map(([url]) => url.split("?")[0])).toEqual([
+      "/admin/events/json/7",
+    ]);
   });
 });

@@ -130,8 +130,8 @@ export const UNAVAILABILITY_MODAL_HTML = `
   </form>
   <div id="delete_forms" style="display: none" ${T("deleteChoices")}>
     <form id="delete_single_form" action="#" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("occurrenceStart")}></form>
-    <form id="delete_following_form" action="#" data-repeating-only="true" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("occurrenceStart")}></form>
-    <form id="delete_all_form" action="#" data-repeating-only="true" ${T("deleteForm")}></form>
+    <form id="delete_following_form" action="#" data-offered-for="readable-series" ${T("deleteForm")}><input class="delete_start_date" name="start_date" ${T("occurrenceStart")}></form>
+    <form id="delete_all_form" action="#" data-offered-for="any-series" ${T("deleteForm")}></form>
   </div>
 </div>
 </div>`;

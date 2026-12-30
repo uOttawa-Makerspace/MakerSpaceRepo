@@ -171,3 +171,33 @@ describe("the list of an away piece", () => {
     expect(time({ end: undefined })).toBe("10:00am");
   });
 });
+
+describe("who a list may leave out", () => {
+  const dana = { id: 9, name: "Dana D." };
+  const note = (unreadable, lang = "en") => {
+    const [away] = countAway([bobs()], SHOWN).bar;
+    const piece = {
+      allDay: false,
+      extendedProps: { away: { ...away, unreadable } },
+    };
+    return awayWords(piece, context(lang)).notCounted;
+  };
+
+  it("names those whose linked calendar could not be read", () => {
+    expect(note([dana])).toBe(
+      "Not counted: Dana D., who has a linked calendar that cannot be read.",
+    );
+    expect(note([{ id: 8, name: "Zed $&" }, dana])).toBe(
+      "Not counted: Dana D. and Zed $&, who have linked calendars that cannot be read.",
+    );
+    expect(note([dana], "fr")).toBe(
+      "Hors décompte : Dana D., dont un calendrier lié ne peut pas être lu.",
+    );
+  });
+
+  it("says nothing when there is nobody to name, or the piece counts them", () => {
+    expect(note(undefined)).toBe("");
+    expect(note([])).toBe("");
+    expect(note([{ id: 6, name: "Bob" }])).toBe("");
+  });
+});

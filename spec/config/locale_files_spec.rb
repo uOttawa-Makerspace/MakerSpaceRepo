@@ -43,6 +43,7 @@ RSpec.describe "Locale files" do
   # text that writes the number itself would say one where there is none.
   it "shows the count in every French one: text, or says why it need not" do
     need_no_count = {
+      "calendar_texts.away.not_counted" => "written only when there is somebody to name",
       "admin.users.inspections.memberships.latest" => "shown only when there is a membership or payment",
       "memberships.purchase.active.heading" => "shown only when a membership is active",
       "users.identity_readable.student_year" => "used only for a year of study above zero",

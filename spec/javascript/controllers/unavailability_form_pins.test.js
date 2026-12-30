@@ -217,6 +217,13 @@ describe("editing an entry", () => {
     expect(ticked()).toEqual([]);
   });
 
+  it("offers only the whole series beside this one when the repeat cannot be read", () => {
+    controller().openForEdit(entry({ unreadableSeries: true }));
+    expect($("delete_all_form").style.display).toBe("block");
+    expect($("delete_following_form").style.display).toBe("none");
+    expect($("update_dropdown").style.display).toBe("none");
+  });
+
   it("puts the save button back below the form when a single entry is opened after a series", () => {
     const series = { frequency: "DAILY", weekdays: [], until: null };
     controller().openForEdit(entry({ series }));

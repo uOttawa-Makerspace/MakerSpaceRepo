@@ -136,7 +136,7 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(body.size).to eq(1)
       staff_entry = body.first
       expect(staff_entry.keys)
-        .to eq(%w[id name color unavailabilities])
+        .to eq(%w[id name color unavailabilities unreadableCalendars])
       expect(staff_entry["id"]).to eq(staff.id)
       expect(staff_entry["color"]).to eq("#3788d8")
 

@@ -38,7 +38,11 @@ const personElement = (person) =>
     ...person.entries.map((each, i) => entryElement(each, person, i > 0)),
   );
 
-export function awayElement({ text, name, heading, people }) {
+// Numbers the last lines, so that each list can name its own as what describes
+// it: a screen reader reads it as the list is entered.
+let lastLines = 0;
+
+export function awayElement({ text, name, heading, people, notCounted }) {
   const button = element(
     "button",
     {
@@ -71,6 +75,11 @@ export function awayElement({ text, name, heading, people }) {
     element("p", { class: "away-heading" }, heading),
     names,
   );
+  if (notCounted) {
+    const id = `away-not-counted-${++lastLines}`;
+    list.setAttribute("aria-describedby", id);
+    list.append(element("p", { class: "away-not-counted", id }, notCounted));
+  }
   // Its rows are made as it opens for the first time: a crowded week has
   // hundreds of pieces, and the calendar draws them all again at every change.
   list.addEventListener(

@@ -30,8 +30,8 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
 // What the calendar pages share: a FullCalendar drawn in the frame of
 // CalendarComponent and destroyed when the element leaves the page. A page's
 // controller extends this one and adds to plugins(), calendarOptions(),
-// setLoading() and decorate(); Stimulus merges its targets and values with
-// these.
+// setLoading(), showRange() and decorate(); Stimulus merges its targets and
+// values with these.
 export default class CalendarFrameController extends TypedController {
   static targets = ["calendar", "container", "spinner", "failures", "loading"];
 
@@ -71,7 +71,20 @@ export default class CalendarFrameController extends TypedController {
       eventDidMount: (info) => this.decorate(info),
       eventWillUnmount: (info) => Tooltip.getInstance(info.el)?.dispose(),
       loading: (isLoading) => this.setLoading(isLoading),
+      // bound, so that a page's own is given FullCalendar's info
+      datesSet: this.showRange.bind(this),
     };
+  }
+
+  // Another view or range is shown. FullCalendar counts the range of a feed that
+  // failed as fetched, so it would not ask again for a week or view of it. Each
+  // feed whose request failed is asked; one that answered is redrawn from what
+  // it holds. A page's own takes FullCalendar's words for what is shown
+  // (datesSet).
+  showRange() {
+    this.failedFeeds.forEach((lines, feed) => {
+      if (lines.length) this.calendar.getEventSourceById(feed)?.refetch();
+    });
   }
 
   // Shows the sign over the calendar while a feed is on its way.

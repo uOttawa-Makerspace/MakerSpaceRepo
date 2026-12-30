@@ -26,6 +26,13 @@ function showIf(element, shown, display = "block") {
   element.style.display = shown ? display : "none";
 }
 
+// Whether a delete form is offered for the entry: "readable-series" only for a
+// repeat that can be read, "any-series" also for one that cannot.
+function isOffered({ dataset }, { series, unreadableSeries }) {
+  if (dataset.offeredFor === "readable-series") return Boolean(series);
+  return Boolean(series || unreadableSeries);
+}
+
 // Stimulus defines the target accessors at runtime; this tells the type checker.
 const TypedController = /** @type {new () => Controller<HTMLElement> & {
   exitMessageValue: string,
@@ -189,13 +196,12 @@ export default class extends TypedController {
   }
 
   showDeleteChoices(entry) {
-    const repeats = Boolean(entry.series);
     const id = encodeURIComponent(entry.id);
     const path = `${COLLECTION_PATH}/${id}/delete_with_scope`;
     this.deleteFormTargets.forEach((form) => {
       form.action = path;
-      // Only a repeating entry can be deleted from here on or as a series
-      if (form.dataset.repeatingOnly) showIf(form, repeats);
+      // the form for one day is offered for every entry
+      if (form.dataset.offeredFor) showIf(form, isOffered(form, entry));
     });
     showIf(this.deleteChoicesTarget, true, "flex");
 

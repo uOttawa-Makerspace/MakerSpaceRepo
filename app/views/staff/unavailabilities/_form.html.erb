@@ -131,13 +131,13 @@
                             <%= submit_tag "This event", class: "dropdown-item py-2 text-start" %>
                         <% end %>
 
-                        <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_following_form", data: { unavailability_form_target: "deleteForm", repeating_only: true } } do %>
+                        <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_following_form", data: { unavailability_form_target: "deleteForm", offered_for: "readable-series" } } do %>
                             <%= hidden_field_tag :scope, "following" %>
                             <%= hidden_field_tag :start_date, nil, class: "delete_start_date", data: { unavailability_form_target: "occurrenceStart" } %>
                             <%= submit_tag "This and following events", class: "dropdown-item py-2 text-start" %>
                         <% end %>
 
-                        <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_all_form", data: { unavailability_form_target: "deleteForm", repeating_only: true } } do %>
+                        <%= form_with url: "#", method: :delete, local: false, html: { class: "useTurbo", id: "delete_all_form", data: { unavailability_form_target: "deleteForm", offered_for: "any-series" } } do %>
                             <%= hidden_field_tag :scope, "all" %>
                             <%= submit_tag "All events", class: "dropdown-item py-2 text-start" %>
                         <% end %>

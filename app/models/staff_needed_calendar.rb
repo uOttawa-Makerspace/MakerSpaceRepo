@@ -44,11 +44,18 @@ class StaffNeededCalendar < ApplicationRecord
   # The colour its rows and its filter are drawn in: its own, or one made from its link.
   def display_color = color.presence || ApplicationController.helpers.generate_color_from_id(calendar_url.to_s)
 
-  # Its feed's occurrences in the window (a CalendarWindow), as the calendar pages draw them: one source with the
-  # calendar's id, colour and rows, or none when the server gave no body.
-  def feed_sources(window, name: display_name)
-    calendar = ImportedCalendar.load(calendar_url, name: name, color: display_color)
-    calendar.fetched? ? [{ id: calendar.id, color: calendar.color, events: calendar.feed_rows(window) }] : []
+  # Its source for the public opening hours, with its occurrences in the window (a CalendarWindow) under its space's
+  # name: the calendar's id, colour and rows. Nil when the server gave no body.
+  def hours_feed_source(window)
+    calendar = imported_calendar(hours_name)
+    feed_source(calendar, window) if calendar.fetched?
+  end
+
+  # Its source for the admin calendar, with whether the calendar could not be read (`unreadable`). It is sent then too,
+  # without rows, so that the page can name it.
+  def admin_feed_source(window)
+    calendar = imported_calendar(display_name)
+    feed_source(calendar, window).merge(unreadable: calendar.failed?)
   end
 
   # The id the rows of this calendar carry (their groupId), as ImportedCalendar makes it from the link.
@@ -57,4 +64,10 @@ class StaffNeededCalendar < ApplicationRecord
   validates :role, inclusion: { in: [nil, "", "open_hours"], allow_nil: true }
   validates :space_id, uniqueness: { scope: :role }, if: -> {
  role == "open_hours" }
+
+  private
+
+  def imported_calendar(name) = ImportedCalendar.load(calendar_url, name: name, color: display_color)
+
+  def feed_source(calendar, window) = { id: calendar.id, color: calendar.color, events: calendar.feed_rows(window) }
 end

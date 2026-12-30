@@ -4,7 +4,8 @@ import { startOfDay } from "./wall_time.js";
 
 const filled = (text, values) =>
   Object.entries(values).reduce(
-    (result, [name, value]) => result.replace(`%{${name}}`, value),
+    // by a function, so that a "$" in a value stays itself
+    (result, [name, value]) => result.replace(`%{${name}}`, () => value),
     text,
   );
 
@@ -80,12 +81,26 @@ function allDayWords({ start, count }, { words, lang, format }) {
   };
 }
 
+// The last line of a list: who it may leave out, by name, because their linked
+// calendar could not be read. Nobody the piece counts is among them.
+function notCounted({ spans, unreadable = [] }, { words, lang }) {
+  const listed = new Set(spans.map(({ row }) => row.extendedProps.userId));
+  const names = unreadable
+    .filter(({ id }) => !listed.has(id))
+    .map(({ name }) => name)
+    .sort((a, b) => a.localeCompare(b, lang));
+  if (!names.length) return "";
+  const list = new Intl.ListFormat(lang).format(names);
+  return filled(counted(words.notCounted, names.length, lang), { names: list });
+}
+
 // What the button and list of one piece say. `context` holds the page's words
 // and language and the calendar's `format(wall, formatter)`. `people` is asked
 // for when the list opens.
 export function awayWords({ allDay, extendedProps: { away } }, context) {
   return {
     ...(allDay ? allDayWords : barWords)(away, context),
+    notCounted: notCounted(away, context),
     people: () => byPerson(away.spans, context),
   };
 }

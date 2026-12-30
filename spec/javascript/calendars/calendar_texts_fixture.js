@@ -62,6 +62,11 @@ export const CALENDAR_TEXTS = {
       heading: "Away, %{start} to %{end}",
       headingAllDay: "Away all day",
       allDay: "All day",
+      notCounted: {
+        one: "Not counted: %{names}, who has a linked calendar that cannot be read.",
+        other:
+          "Not counted: %{names}, who have linked calendars that cannot be read.",
+      },
     },
     nobodyAssigned: "Unassigned",
     hours: "{hours} hrs",
@@ -135,6 +140,11 @@ export const CALENDAR_TEXTS = {
       heading: "Absences, de %{start} à %{end}",
       headingAllDay: "Absences toute la journée",
       allDay: "Toute la journée",
+      notCounted: {
+        one: "Hors décompte : %{names}, dont un calendrier lié ne peut pas être lu.",
+        other:
+          "Hors décompte : %{names}, dont des calendriers liés ne peuvent pas être lus.",
+      },
     },
     nobodyAssigned: "Non assigné",
     hours: "{hours} h",

@@ -47,6 +47,22 @@ body:has(#admin_calendar) .container {
     width: 20px;
     height: 20px;
   }
+
+  // A name in the sidebar takes what is left of its line, or a line of its own
+  // when its longest word does not fit there: a word is broken only when it is
+  // longer than the whole line. In a person's row the name and the hours are
+  // such a pair too, so the hours go under the name when there is no room.
+  .sidebar-name {
+    flex: 1 1 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  // a label is an inline block: without a limit of its own it stays as wide as
+  // its longest word
+  .sidebar-name label {
+    max-width: 100%;
+  }
 }
 
 // The description of an imported event keeps its line breaks.

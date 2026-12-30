@@ -230,10 +230,12 @@ RSpec.describe StaffSpace, ".conflicts_for",
     busy(amy, [2027, 3, 1, 9], [2027, 3, 1, 12])
 
     expect(ranking([2027, 3, 1, 10], [2027, 3, 1, 11])).to eq([
-      { id: fay.id, name: "Fay", color: "#444444", unavailableStarts: [] },
-      { id: zed.id, name: "zed", color: "#111111", unavailableStarts: [] },
-      { id: amy.id, name: "amy", color: "#333333", unavailableStarts: ["2027-03-01T15:00:00Z"] },
-      { id: emile.id, name: "Émile", color: "#222222", unavailableStarts: ["2027-03-01T15:00:00Z"] }
+      { id: fay.id, name: "Fay", color: "#444444", unavailableStarts: [], unreadableCalendars: 0 },
+      { id: zed.id, name: "zed", color: "#111111", unavailableStarts: [], unreadableCalendars: 0 },
+      { id: amy.id, name: "amy", color: "#333333", unavailableStarts: ["2027-03-01T15:00:00Z"],
+        unreadableCalendars: 0 },
+      { id: emile.id, name: "Émile", color: "#222222", unavailableStarts: ["2027-03-01T15:00:00Z"],
+        unreadableCalendars: 0 }
     ])
   end
 
