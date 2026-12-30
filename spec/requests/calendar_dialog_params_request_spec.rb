@@ -68,6 +68,15 @@ RSpec.describe "Calendar dialog parameters", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "is said in the signed-in person's language" do
+      admin.update!(locale: "fr")
+      event.destroy!
+
+      save(event)
+
+      expect_refused(I18n.t("calendar_dialog.entry_gone", locale: :fr))
+    end
+
     # No dialog looks anything else up: the answer for that is stated here through the lookup itself.
     it "is the 404 for anything a dialog does not name" do
       allow(Event).to receive(:find).and_raise(ActiveRecord::RecordNotFound.new(nil, "Space"))
@@ -86,6 +95,10 @@ RSpec.describe "Calendar dialog parameters", type: :request do
       expect_saved
       expect(response.body).to include("Event updated successfully.")
       expect(response.body).not_to include("calendar-saved-reveal")
+      expect(response.body).not_to include("alert-danger")
+
+      get admin_calendar_index_path
+      expect(response.body).not_to include("Event updated successfully.")
     end
 
     it "brings the message into view after a day of a published series was changed" do
@@ -128,7 +141,7 @@ RSpec.describe "Calendar dialog parameters", type: :request do
         expect_saved
         expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: nil)
 
-        save(record, fields: { recurrence_rule: rule }, update_scope: "non-recurring")
+        save(record, fields: { recurrence_rule: rule })
         expect_saved
         expect(stored(record).recurrence_rule).to eq(rule)
       end
@@ -159,7 +172,7 @@ RSpec.describe "Calendar dialog parameters", type: :request do
 
     it "are written when the dialog marks them as changed, or not at all" do
       [event, unavailability].product([{}, { keep_series_repeat: "0" }]).each do |record, mark|
-        record.update!(recurrence_rule: rule)
+        stored(record).update!(recurrence_rule: rule)
 
         save(record, fields: { recurrence_rule: daily }, update_scope: "all", keep_series_times: "1", **mark)
 
