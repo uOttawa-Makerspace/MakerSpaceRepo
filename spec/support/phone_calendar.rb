@@ -146,6 +146,19 @@ module PhoneCalendarHelpers
     end
   end
 
+  # Whether the first element matching `css` shows in the window: what is drawn at its middle is part of it, so that
+  # it is neither scrolled out of sight nor under something else.
+  def in_sight?(css)
+    page.evaluate_script(<<~JS, css)
+      (() => {
+        const element = document.querySelector(arguments[0]);
+        if (!element) return false;
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      })()
+    JS
+  end
+
   # Returns once what a touch queued has run.
   def after_the_touch
     page.evaluate_async_script("const done = arguments[0]; requestAnimationFrame(() => setTimeout(done));")

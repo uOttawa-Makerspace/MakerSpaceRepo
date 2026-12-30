@@ -164,6 +164,37 @@ RSpec.describe "The admin calendar on a phone", type: :system, skip_bullet: true
     expect(page).to have_no_css(".phone-row-away", text: "2 away")
   end
 
+  { "day" => "#calendar .fc-timegrid-event", "list" => "#calendar .fc-list-event" }.each do |view, entry|
+    it "shows that a changed day of a published series is a draft now, saved from the #{view}", js: true do
+      create(:event, space: space, title: "Weekly huddle", event_type: "shift", draft: false,
+                     start_time: at(15), end_time: at(16),
+                     recurrence_rule: "DTSTART;TZID=America/Toronto:20270316T150000\nRRULE:FREQ=WEEKLY;BYDAY=TU")
+      open_phone(date: "2027-03-16", view: view)
+      open_from(entry, "Weekly huddle")
+      find("#update_dropdown > button").click
+      click_button "Update"
+
+      expect(page).to have_css("#flash .alert", text: "is now a draft")
+      expect(page).to have_no_css("#eventModal.show")
+      wait_until("the message is not in sight") { in_sight?("#flash .alert") }
+    end
+  end
+
+  it "shows a refusal in the dialog after Save at the dialog's end", js: true do
+    open_phone(date: "2027-03-16", height: 640)
+    open_from("#calendar .fc-timegrid-event", "Build shift")
+    Event.find_by!(title: "Build shift").update_columns(start_time: at(9), end_time: at(12))
+
+    within("#eventModal") { click_button "Update" }
+
+    wait_until("the refusal is not in sight") { in_sight?("#calendar_dialog_alert .alert-danger") }
+  end
+
+  def open_from(entry, title)
+    find(entry, text: title).click
+    expect(page).to have_css("#eventModal[data-shown='true']")
+  end
+
   it "keeps the view and the day over a reload and Back", js: true do
     open_phone(date: "2027-03-16")
     day_button("2027-03-17").click
