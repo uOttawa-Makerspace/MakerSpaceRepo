@@ -1,6 +1,7 @@
 import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
+import { addTemplateRow } from "../src/template_row";
 // Colours each status button by its status.
 function colourStatusButton(element: Element) {
   if (element.innerHTML === "Revoked") {
@@ -63,19 +64,9 @@ const bindRequirementDelete = oncePerElement((rows: HTMLElement) =>
 );
 
 // The new requirement button adds an empty copy of the requirement row.
-const bindNewRequirement = oncePerElement((newTr: HTMLElement) => {
-  newTr.addEventListener("click", () => {
-    const clone = document
-      .getElementById("new-link-input")!
-      .cloneNode(true) as HTMLElement;
-    document.getElementById("link-container")!.append(clone);
-    clone.removeAttribute("id");
-    clone.querySelectorAll("input").forEach((input) => {
-      input.value = "";
-    });
-    clone.style.visibility = "visible";
-  });
-});
+const bindNewRequirement = oncePerElement((newTr: HTMLElement) =>
+  newTr.addEventListener("click", addTemplateRow),
+);
 
 onEveryPageLoad(() => {
   bindRequirementDelete(document.getElementById("link-container"));

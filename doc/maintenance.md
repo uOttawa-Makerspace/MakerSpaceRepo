@@ -145,7 +145,7 @@ No CI job needs the credentials key: the test environment uses the made-up crede
 
 The accessibility reports and failure screenshots are uploaded per shard (`axe-report-shard-N`, `capybara-failures-shard-N`). To run one shard locally, use `SPEC_SHARD=2/4 bin/parallel_rspec`; without `SPEC_SHARD` the script runs the whole suite as before. The status checks are named `test (shard 1/4)` to `test (shard 4/4)` and `coverage`; a branch rule that requires a check named `test` has to list these instead.
 
-Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that), and `yarn dup:js` runs jscpd on `app/javascript` with the settings in `.jscpd.json`.
+`yarn dup:js` runs jscpd on the scripts in `app/javascript` and `app/components` with the settings in `.jscpd.json`, and the `js` CI job fails when it finds a copied block (at least 50 tokens and 5 lines). Share the block: a function in `app/javascript/src`, or a Stimulus controller. For two blocks that look alike and must stay apart, put `// jscpd:ignore-start` and `// jscpd:ignore-end` around one of them, with the reason. `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that); it is a local report, not a CI check.
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 

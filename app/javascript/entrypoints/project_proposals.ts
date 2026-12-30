@@ -2,19 +2,23 @@ import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import "../src/file_upload.js";
 
+// Adds a link field at the end of the list.
+function addLinkField(placeholder: string, url = "") {
+  const item = document.createElement("li");
+  const box = document.createElement("div");
+  const input = document.createElement("input");
+  box.classList.add("mb-3");
+  input.classList.add("form-control");
+  input.type = "text";
+  input.placeholder = placeholder;
+  input.value = url;
+  box.append(input);
+  item.append(box);
+  document.getElementsByClassName("main_ul")[0].append(item);
+}
+
 const bindAddLink = oncePerElement((button: HTMLElement) =>
-  button.addEventListener("click", function () {
-    let listItem = document.createElement("li");
-    let listDiv = document.createElement("div");
-    let listInput = document.createElement("input");
-    listDiv.classList.add("mb-3");
-    listInput.classList.add("form-control");
-    listInput.setAttribute("type", "text");
-    listInput.placeholder = "https://...";
-    listDiv.appendChild(listInput);
-    listItem.appendChild(listDiv);
-    document.getElementsByClassName("main_ul")[0].appendChild(listItem);
-  }),
+  button.addEventListener("click", () => addLinkField("https://...")),
 );
 
 const bindRemoveLink = oncePerElement((button: HTMLElement) =>
@@ -99,17 +103,7 @@ const showSavedLinks = oncePerElement((savedLinks: HTMLInputElement) => {
   const [, ...links] = savedLinks.value.split("|");
   for (const url of links.join(",").split(",")) {
     if (url == "") continue;
-    let listItem = document.createElement("li");
-    let listDiv = document.createElement("div");
-    let listInput = document.createElement("input");
-    listDiv.classList.add("mb-3");
-    listInput.classList.add("form-control");
-    listInput.setAttribute("type", "text");
-    listInput.placeholder = savedLinks.dataset.linkPlaceholder!;
-    listInput.value = url;
-    listDiv.appendChild(listInput);
-    listItem.appendChild(listDiv);
-    list.appendChild(listItem);
+    addLinkField(savedLinks.dataset.linkPlaceholder!, url);
   }
 });
 

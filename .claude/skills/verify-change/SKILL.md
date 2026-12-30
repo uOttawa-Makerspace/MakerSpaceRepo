@@ -30,7 +30,7 @@ Include uncommitted files. Group them: Ruby (`*.rb`, `*.rake`), templates (`app/
 
 - Ruby: `bin/ruby-lint` (RuboCop on the whole repository against the committed baseline, as CI runs it). It fails on any new offence, on a method newly over a complexity of 7, and on one already over it that grew. `bundle exec rubocop <file>` shows a file's offences.
 - Templates changed: `bin/erb-lint` (it lints all of `app/views` against the committed baseline).
-- JavaScript changed: `yarn vitest run <matching spec/javascript files>`, then `yarn lint:js` and `yarn typecheck:js`. For coverage thresholds as CI runs them: `yarn test:js:coverage`.
+- JavaScript changed: `yarn vitest run <matching spec/javascript files>`, then `yarn lint:js`, `yarn typecheck:js` and `yarn dup:js`. For coverage thresholds as CI runs them: `yarn test:js:coverage`.
 
 ## 4. Security
 
