@@ -121,6 +121,7 @@ export default class extends TypedController {
     this.returnFocusTo = returnFocusTo;
     this.filledTimes = null;
     this.filledRepeat = null;
+    this.offerScope(false);
     this.formTarget.action = COLLECTION_PATH;
     this.methodFieldTarget.disabled = true;
 
@@ -161,7 +162,18 @@ export default class extends TypedController {
     this.labelTarget.textContent = "Edit Unavailability";
     this.saveButtonTarget.value = "Update";
     this.placeSaveButton(repeats);
+    // an unreadable repeat keeps its choice, and so the answer about its rule
+    this.offerScope(Boolean(entry.series || entry.unreadableSeries));
     this.showDeleteChoices(entry);
+  }
+
+  // The scope of a save is asked of a series alone: with the choices off, a
+  // save posts none.
+  offerScope(offered) {
+    const radios = /** @type {NodeListOf<HTMLInputElement>} */ (
+      this.element.querySelectorAll('input[name="update_scope"]')
+    );
+    radios.forEach((radio) => (radio.disabled = !offered));
   }
 
   get modal() {

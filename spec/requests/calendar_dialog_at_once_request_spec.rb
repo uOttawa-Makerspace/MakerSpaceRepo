@@ -71,7 +71,7 @@ RSpec.describe "Calendar dialog saves at the same moment as another",
       fields.values.first[:recurrence_rule] = ""
 
       while_another_writes(-> { model.where(id: record.id).update_all(shortened) }) do
-        patch path, params: { **fields, update_scope: "this", start_date: ten[:utc_start_time] }, headers: turbo
+        patch path, params: { **fields, start_date: ten[:utc_start_time] }, headers: turbo
       end
 
       saved = model.uncached { model.find(record.id) }

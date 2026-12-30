@@ -36,6 +36,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     when "non-recurring" then update_single_unavailability
     when "all" then update_all_occurrences
     when "this" then update_this_occurrence
+    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
     else dialog_done(alert: "Invalid update scope.")
     end
   end
@@ -209,6 +210,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
 
   def update_single_unavailability
     return refuse_unreadable_start if unreadable_occurrence_start?
+    return refuse_gone_occurrence if series_page_repeat?(staff_params[:recurrence_rule])
 
     start, finish = @staff_unavailability.times_after_update(*dialog_times, keep: keep_dialog_times?)
     save_unavailability("Unavailability updated successfully.", start_time: start, end_time: finish,

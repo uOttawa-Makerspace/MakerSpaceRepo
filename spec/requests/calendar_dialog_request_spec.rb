@@ -580,13 +580,24 @@ RSpec.describe "Calendar dialog answers",
       end
     end
 
-    # A dialog opened on a single entry posts "this" (the choice it starts with), its own start and no marks.
+    # A dialog opened on a single entry posts no scope, its own start and no marks.
     it "saves from a dialog opened on the single entry, which may make it repeat" do
       [event, unavailability].each do |record|
+        save(record, fields: { utc_start_time: own_day, utc_end_time: "2027-04-05T15:00:00Z" }, start_date: own_day)
+
+        expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: rule)
+      end
+    end
+
+    { "Event" => :event, "StaffUnavailability" => :unavailability }.each do |name, entry|
+      it "does not make the #{name} repeat again when This event only comes with a changed repeat" do
+        record = send(entry)
+
         save(record, fields: { utc_start_time: own_day, utc_end_time: "2027-04-05T15:00:00Z" },
                      update_scope: "this", start_date: own_day)
 
-        expect(stored(record)).to have_attributes(title: "Renamed", recurrence_rule: rule)
+        expect_refusal(gone)
+        expect(stored(record)).to have_attributes(title: "Kept", recurrence_rule: nil, **times)
       end
     end
 
@@ -732,6 +743,33 @@ RSpec.describe "Calendar dialog answers",
         expect_refusal(I18n.t("admin_events.start_date_required"))
         expect(saved.title).to eq(record.title)
       end
+    end
+  end
+
+  # The dialog of a single entry posts no scope. A page opened before that was so still posts "this".
+  describe "saving from a dialog of a single entry that is a series now" do
+    let(:times) { { start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15) } }
+    let(:rule) { "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+    let(:sent) do
+      { title: "Renamed", recurrence_rule: "", utc_start_time: "2027-04-05T14:00:00Z",
+        utc_end_time: "2027-04-05T15:00:00Z" }
+    end
+
+    it "refuses it and leaves the series as it is, on both calendars" do
+      event = create(:event, space: space, created_by: admin, title: "Kept", draft: false, **times)
+      unavailability = create(:staff_unavailability, user: admin, title: "Kept", **times)
+
+      { event => [admin_event_path(event), { event: event_params[:event].merge(sent) }],
+        unavailability => [staff_unavailability_path(unavailability), { staff_unavailability: sent }] }
+        .each do |record, (path, params)|
+          record.update!(recurrence_rule: rule)
+
+          patch path, params: { **params, start_date: "2027-04-05T14:00:00Z", keep_series_times: "1" }, headers: turbo
+
+          expect_refusal(I18n.t("admin_events.occurrence_gone"))
+          expect(record.class.find(record.id)).to have_attributes(title: "Kept", recurrence_rule: rule)
+        end
+      expect([Event.count, StaffUnavailability.count]).to eq([1, 1])
     end
   end
 

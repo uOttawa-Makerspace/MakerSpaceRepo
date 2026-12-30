@@ -70,6 +70,22 @@ RSpec.describe "Staff unavailabilities page", type: :system do
     end
   end
 
+  describe "an entry opened as a single one, made a series before it was saved" do
+    it "refuses the save and leaves the series as it is", js: true, skip_bullet: true do
+      once = create(:staff_unavailability, user: staff, title: "Once", start_time: eastern.local(2027, 3, 17, 13),
+                                           end_time: eastern.local(2027, 3, 17, 15))
+      open_page
+      open_entry("Once")
+      rule = "DTSTART:20270317T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE"
+      once.update!(recurrence_rule: rule)
+
+      within("#unavailabilityModal") { click_button "Update" }
+
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      expect(StaffUnavailability.sole.recurrence_rule).to eq(rule)
+    end
+  end
+
   describe "the calendar" do
     it "shows only the signed-in staff member's unavailabilities", js: true, skip_bullet: true do
       create(:staff_unavailability, user: staff, title: "Lecture",

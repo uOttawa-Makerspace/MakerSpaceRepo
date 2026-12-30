@@ -349,6 +349,25 @@ describe("keeping the series' own times", () => {
   });
 });
 
+describe("the scope of a save", () => {
+  const offered = () =>
+    [...document.querySelectorAll('[name="update_scope"]')].map(
+      (radio) => !radio.disabled,
+    );
+
+  it("is sent only while the dialog shows a series", () => {
+    controller().openForEdit(entry());
+    expect(offered()).toEqual([false]);
+    controller().openForEdit(entry({ series: weekly() }));
+    expect(offered()).toEqual([true]);
+    controller().openForAdd();
+    expect(offered()).toEqual([false]);
+    // a repeat that cannot be read is still answered about its rule
+    controller().openForEdit(entry({ unreadableSeries: true }));
+    expect(offered()).toEqual([true]);
+  });
+});
+
 describe("the end of a repeat", () => {
   const change = (id, value) => {
     $(id).value = value;

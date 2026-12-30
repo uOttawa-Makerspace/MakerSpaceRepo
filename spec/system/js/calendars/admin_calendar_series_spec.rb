@@ -403,6 +403,23 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  describe "an entry opened as a single one, made a series before it was saved" do
+    it "refuses the save and leaves the series as it is", js: true, skip_bullet: true do
+      once = create(:event, space: space, title: "Once", event_type: "other", draft: false,
+                            start_time: at(4, 13, 9), end_time: at(4, 13, 10))
+      open_admin_calendar(drawn: "Once")
+      find("#calendar .fc-timegrid-event", text: "Once", visible: :all).click
+      expect(page).to have_css("#eventModal[data-shown='true']")
+      rule = "DTSTART:#{stamp(once.start_time)}\nRRULE:FREQ=WEEKLY;BYDAY=TU"
+      once.update!(recurrence_rule: rule)
+
+      within("#eventModal") { click_button "Update" }
+
+      expect(page).to have_css("#calendar_dialog_alert .alert-danger")
+      expect(Event.sole).to have_attributes(recurrence_rule: rule, draft: false)
+    end
+  end
+
   describe "deleting from the first day on" do
     it "deletes the whole series and says so", js: true, skip_bullet: true do
       weekly = series("Weekly", at(4, 13, 9), at(4, 13, 10), "FREQ=WEEKLY;BYDAY=TU", who: [yara])

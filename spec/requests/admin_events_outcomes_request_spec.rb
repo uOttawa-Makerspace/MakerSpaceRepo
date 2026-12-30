@@ -114,7 +114,7 @@ RSpec.describe "Admin events outcomes", type: :request do
 
     it "asks for a scope before changing a series" do
       patch admin_event_path(series), params: { event: event_attrs }
-      expect(flash[:alert]).to eq("Invalid update scope.")
+      expect(flash[:alert]).to eq(I18n.t("admin_events.occurrence_gone"))
       expect(series.reload.title).to eq("Series")
     end
 

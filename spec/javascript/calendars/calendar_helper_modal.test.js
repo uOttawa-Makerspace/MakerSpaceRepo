@@ -511,6 +511,26 @@ describe("eventClick", () => {
   });
 });
 
+describe("the scope of a save", () => {
+  const offered = () =>
+    [...document.querySelectorAll('[name="update_scope"]')].map(
+      (radio) => !radio.disabled,
+    );
+  const series = { frequency: "DAILY", weekdays: [], until: null };
+
+  it("is sent only while the dialog shows a series", () => {
+    eventClick(fcEvent());
+    expect(offered()).toEqual([false, false]);
+    eventClick(fcEvent({ props: { series } }));
+    expect(offered()).toEqual([true, true]);
+    addEventClick();
+    expect(offered()).toEqual([false, false]);
+    // a repeat that cannot be read is still answered about its rule
+    eventClick(fcEvent({ props: { unreadableSeries: true } }));
+    expect(offered()).toEqual([true, true]);
+  });
+});
+
 describe("eventCreate", () => {
   it("copies the dragged range into the form, clicks the add button and resets", () => {
     const click = vi.fn();

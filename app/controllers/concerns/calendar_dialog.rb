@@ -45,6 +45,12 @@ module CalendarDialog
     record.recurrence_rule.present? || params[:update_scope] == "all" ? params[:update_scope] : "non-recurring"
   end
 
+  # A dialog posts "this" only while it shows a series (a page opened before that was so posts it always). With a
+  # repeat to store for an entry that repeats no more, saving would make it a series again.
+  def series_page_repeat?(posted)
+    params[:update_scope] == "this" && posted.present? && params[:keep_series_repeat] != "1"
+  end
+
   # Whether the dialog sent its time fields as it filled them from the clicked entry.
   def keep_dialog_times? = params[:keep_series_times] == "1"
 

@@ -30,6 +30,7 @@ class Admin::EventsController < AdminAreaController
     when "non-recurring" then update_single_event
     when "all" then update_series
     when "this" then update_this_occurrence
+    when nil then refuse_gone_occurrence # posted by the dialog of an entry that did not repeat
     else dialog_done(alert: "Invalid update scope.")
     end
   end
@@ -214,6 +215,7 @@ class Admin::EventsController < AdminAreaController
 
   def update_single_event
     return refuse_unreadable_start if unreadable_occurrence_start?
+    return refuse_gone_occurrence if series_page_repeat?(event_params[:recurrence_rule])
 
     start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
     save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
