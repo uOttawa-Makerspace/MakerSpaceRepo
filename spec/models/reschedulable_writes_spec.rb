@@ -60,6 +60,26 @@ RSpec.describe Reschedulable, "#update_from_dialog!",
     end
   end
 
+  describe "from a copy loaded before another save" do
+    it "asks of the stored entry whether it is still a single one" do
+      single = entry
+      copy = stored(single)
+      single.update!(recurrence_rule: rule)
+
+      expect_refused(single, copy.update_from_dialog!({ title: "New" }, opened: at(5, 14)))
+    end
+
+    it "judges the save as what the event is now, a draft unpublished since or a published one" do
+      event = create(:event, draft: false, event_type: "meeting", start_time: at(5, 14), end_time: at(5, 15))
+      copy = stored(event)
+      event.update_columns(draft: true)
+
+      # a draft may be a training with no training chosen yet
+      expect(copy.update_from_dialog!({ event_type: "training" })).to be(true)
+      expect(stored(event)).to have_attributes(event_type: "training", draft: true)
+    end
+  end
+
   describe "for all events of a series" do
     it "saves on a day the series has, with a repeat to store" do
       repeating = series

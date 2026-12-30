@@ -31,7 +31,7 @@ RSpec.describe ScheduleValidations, "#repeat_must_have_a_day",
   end
 
   it "leaves a repeat that is refused already to what is said of it" do
-    errors = errors_of("RRULE:FREQ=HOURLY;UNTIL=20270404T235959Z")
+    errors = errors_of("#{no_day};BYHOUR=9")
 
     expect(errors[:recurrence_rule]).to be_present
     expect(errors[:base]).to be_empty
@@ -86,6 +86,7 @@ RSpec.describe RecurringSeries, "#any_occurrence?" do
 
   it "says whether the series has a day left" do
     expect(series("RRULE:FREQ=DAILY;COUNT=2").any_occurrence?).to be(true)
+    expect(series("RRULE:FREQ=DAILY;COUNT=2\nEXDATE:20270405T140000Z").any_occurrence?).to be(true)
     expect(series("RRULE:FREQ=DAILY;COUNT=1\nEXDATE:20270405T140000Z").any_occurrence?).to be(false)
   end
 end
